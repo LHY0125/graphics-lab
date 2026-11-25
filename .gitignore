@@ -1,0 +1,19 @@
+# 构建产物
+target/
+**/target/
+
+# 渲染中间产物：PPM 体积大，需要时重渲
+*.ppm
+
+# 第三方参考实现与下载归档：本地保留，不入库
+tools/
+refs/*.tar.gz
+refs/*.zip
+
+# 一次性精度实验副本
+experiments/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
