@@ -55,6 +55,7 @@ main (parse_args)
 | `blackhole/src/`          | 8 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `post` `image`    | 是              |
 | `blackhole/target/` | 构建产物（约 2 MB），可随时删除重建 | 生成物 |
 | `gpu/` | CuPy 内核（`tracer.py`）与 GPU 渲染入口（`render.py`），f32 移植 | 是 |
+| `assets/` | 程序化生成的 OBJ 模型（`ship.obj`），随仓库分发 | 是 |
 | `docs/`                   | `选题申请.md`、`黑洞渲染调研.md`、两份官方 DOCX、`assets/` 报告插图 | 是（DOCX 除外） |
 | `refs/`                   | `paper/` 论文 PDF 与官方图、`stills/` 剧照与参考视频、`baseline/` `gr_raytracer_interstellar_a06.png`、`notes/` 调研初稿 | **否** |
 | `renders/`                | 渲染输出（`frame_960.png` 等），PPM 不入库 | 是 |
