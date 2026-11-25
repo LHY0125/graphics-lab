@@ -92,7 +92,22 @@ PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
 CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0) `--bloom`(0.35) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.45) `--contrast`(1.08) `--aperture`(0.08) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。
 光栅段另有 `--ship 1`（静态飞船）、`--cockpit`（单帧座舱）、`--cockpit-dir/--cockpit-out/--cockpit-frames`（座舱序列）、`--ship-dir/--ship-out/--ship-frames`（飞行段环状飞船叠加）。未知参数直接 panic。
 
-**体积盘模型（v2）**：云顶高度场 `top = 0.6·(0.45 + 1.55·h1 + 0.45·(h2-0.5))`，密度为峰状噪声 `billow²×(0.30+0.45·clump+0.25·fine)×vert×taper`；发光为 `密度×(0.55+2.6·rim)×(0.30+0.70·光深)×浮雕`，**不再用密度²主导**（那会把云切成发光细丝）。另有包裹黑洞的大气辉光 `0.035·e^(-d/5)` 与逃逸光线的天空辉光 `bb(3000)·(0.030·e^(-5|v_y|)+0.012)`，星点压到 6%。吸收系数是运行时参数 `abs_scale`（默认 0.7）。
+**体积盘模型（v3）**：云顶高度场 `top = 0.6·(0.45 + 1.55·h1 + 0.45·(h2-0.5))`，其中 `h1` 混入脊状项 `1-|2h-1|`（系数 0.7）；密度 `pow(billow²×(0.30+0.45·clump+0.25·fine), 1.8) × vert × taper`，噪声频率 3.2、共转剪切 0.8。发光为 `密度×(0.55+2.6·rim)×(0.30+0.70·光深)×浮雕`，**不用密度²主导**（那会把云切成发光细丝）。另有包裹黑洞的大气辉光 `0.035·e^(-d/5)` 与逃逸光线的天空辉光 `bb(3000)·(0.030·e^(-5|v_y|)+0.012)`，星点压到 6%。吸收系数是运行时参数 `abs_scale`（默认 0.7）。
+
+**成片流水线**（每一环都要按顺序跑，参数见各脚本默认值）：
+
+```bash
+"$PY" gpu/render_film.py --frames 600 --out-dir renders/film4 --ext ppm          # 背景（GPU，约 58 min）
+blackhole-film.exe --ship-dir renders/film4 --ship-out renders/film4_ship --ship-frames 600   # 环状飞船叠加
+"$PY" gpu/grade_pass.py --dir renders/film4_ship --desat 0.45 --gain 1.4          # 去饱和 + 线性增益
+"$PY" gpu/render_cockpit_bg.py --samples 6 --exposure 1.15 --out-dir renders/cockpit_bg4      # 座舱背景
+"$PY" gpu/blur_pass.py --in-dir renders/cockpit_bg4 --out-dir renders/cockpit_bg4_blur        # 背景去噪（HUD 保锐）
+blackhole-film.exe --cockpit-dir renders/cockpit_bg4_blur --cockpit-out renders/cockpit_film4 --cockpit-frames 150
+"$PY" gpu/grade_pass.py --dir renders/cockpit_film4 --desat 0.45 --gain 1.4
+"$PY" gpu/assemble.py --cockpit-dir renders/cockpit_film4 --film-dir renders/film4_ship --film-ext ppm
+```
+
+**报告**：`docs/build_report.py` 从 `docs/计算机图形学考查报告模板.docx` 生成，配图在 `docs/assets/report/`。
 
 产物：`blackhole/target/release/blackhole-film.exe`。输出为 PPM(P6)，转 PNG 用 uv_env 的 Pillow：
 
