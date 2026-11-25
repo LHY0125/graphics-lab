@@ -13,6 +13,7 @@ refs/**/*.mp4
 
 # 测试渲染输出
 gpu/*.png
+renders/film/
 
 # 一次性精度实验副本
 experiments/
