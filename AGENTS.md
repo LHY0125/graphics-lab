@@ -43,13 +43,16 @@ main (parse_args)
 2. 薄盘是解析曲面：用 `y` 符号翻转 + 线性插值求交。**不要**在盘面附近加密步长——曾因此在地平线处留下一条硬边。
 3. 所有随机性由 `hash01(...)` 派生，禁止用系统时间或线程号做种子，否则换线程数图像就会变。
 
+**双实现**：`blackhole/`（Rust，f64，CPU）是权威实现；`gpu/`（CuPy，f32，GPU）是逐函数移植，命令行参数与 PPM 输出格式完全一致。改算法时必须两边同步，并用逐像素 PSNR 校验（1080p 实测 79.9 dB）。
+
 ## Key Directories
 
 
 | 路径                      | 用途                                                                            | 可写            |
 | --------------------------- | --------------------------------------------------------------------------------- | ----------------- |
 | `blackhole/src/`          | 8 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `post` `image`    | 是              |
-| `blackhole/target/`       | 构建产物（约 2 MB），可随时删除重建                                             | 生成物          |
+| `blackhole/target/` | 构建产物（约 2 MB），可随时删除重建 | 生成物 |
+| `gpu/` | CuPy 内核（`tracer.py`）与 GPU 渲染入口（`render.py`），f32 移植 | 是 |
 | `docs/`                   | `选题申请.md`、`黑洞渲染调研.md`、两份官方 DOCX                                 | 是（DOCX 除外） |
 | `refs/`                   | 论文 PDF、DNGR 参考图、`gr_raytracer_interstellar_a06.png` 对照基线、上游源码包 | **否**          |
 | `tools/gr_raytracer_src/` | 参考实现源码与场景（`scene-definitions/kerr-bl-interstellar-a06.toml`）         | **否**          |
@@ -71,6 +74,16 @@ cargo build --release --offline --frozen
 # 测试（crate 是 bin-only，测试必须内联）
 cargo test --release
 ```
+
+GPU 版（环境独立，不在仓库内，见 Runtime 一节）：
+
+```bash
+PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
+"$PY" gpu/render.py --width 1920 --height 1080 --samples 1 \
+  --bloom 0.35 --volume 1 --graze 1 --out frame.ppm
+```
+
+参数与 Rust 版同名同义：`--samples` 是每轴采样数（`3` 即 9 spp）。
 
 CLI 参数：`--width`(960) `--height`(540) `--samples`(1) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0)；未知参数直接 panic。
 
@@ -113,7 +126,9 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 | `blackhole/src/disk.rs`                                                  | 黑体色温、开普勒剪切、fBm 密度、外缘 taper                    |
 | `blackhole/src/sky.rs`                                                   | 立方体贴图星场与银河带                                        |
 | `blackhole/Cargo.toml`                                                   | 包定义与 release profile（lto、单 codegen unit、panic=abort） |
-| `blackhole/Cargo.lock`                                                   | 生成物，保留以锁定可复现构建，不要手改                        |
+| `blackhole/Cargo.lock` | 生成物，保留以锁定可复现构建，不要手改 |
+| `gpu/tracer.py` | CuPy 内核：与 `trace.rs` + `volume.rs` 一一对应的 f32 移植 |
+| `gpu/render.py` | GPU 渲染入口：相机基、泛光、ACES、PPM，参数与 Rust 版一致 |
 | `docs/选题申请.md`                                                       | 交教师的选题申请，含 14 项评分点映射与工期                    |
 | `docs/黑洞渲染调研.md`                                                   | 方案依据：DNGR 参数、开源实现横评、数学与风险                 |
 | `refs/gr_raytracer_interstellar_a06.png`                                 | 像素级对照基线（第三方产物，引用须标注）                      |
@@ -127,6 +142,8 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 - **crates.io**：全局 `CARGO_HOME/config.toml` 已配置南京大学镜像；本项目零依赖，可完全离线构建。参考实现有 270 个包，首次构建需联网。
 - **GitHub 直连不可用**：拉取上游用 `api.github.com` 的 tarball 或 release asset，不要用 `git clone`。
 - **只读边界**：`tools/` 与 `refs/` 不修改；`tools/gr_raytracer_src/resources/interstellar-disc.png` 是场景所需的生成贴图，属已知例外。
+- **GPU 环境**：`D:/Code/.venvs/bh-gpu`（Python 3.14 + CuPy 14.2 + pip 版 `nvidia-cuda-runtime` / `nvidia-cuda-nvrtc` / `nvidia-cublas`，CUDA 13）。**必须放在纯 ASCII 路径**：NVRTC 打不开中文路径下的 `cupy/complex.cuh`，报 `catastrophic error: cannot open source file`，而 `import cupy` 与设备枚举完全正常，极易误判成装坏了。
+- **不要装进 `uv_env` 或系统 Python**：CUDA 运行库约 2 GB，且会与系统里的 CUDA 11.6 混用。实测 f32 5.56 TFLOPS、f64 0.19 TFLOPS——消费级 Ada 的 FP64 只有 1/64，所以 GPU 侧只用 f32。
 
 ## Testing & QA
 
@@ -140,7 +157,9 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 | 阴影半径 | 相机 r=26.09、fov 34° → 理论 `b_c/r` 角半径 5.71°，换算 88.4 px | 实测首个非黑像素 dy=90，误差 ≤1.6 px |
 | 光子环   | 图中阴影边缘的细亮环，由算法自发产生                               | 目视确认                              |
 | 盘外缘   | 无硬边（taper 收敛）                                               | 目视确认                              |
-| 构建质量 | `cargo build --release`                                            | 零警告                                |
+| 构建质量 | `cargo build --release` | 零警告 |
+| CPU/GPU 一致性 | 同参数渲染后逐像素比对 | 480×270 **82.5 dB**；1080p **79.9 dB** |
+| CPU/GPU 速度 | 1080p、体积盘、1 spp | CPU 48.3 s → GPU 0.28 s（≈172×） |
 
 建议补的最小内联测试（`cd blackhole && cargo test --release`）：
 
