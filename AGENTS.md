@@ -89,7 +89,10 @@ PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
 
 参数与 Rust 版同名同义：`--samples` 是每轴采样数（`3` 即 9 spp）。
 
-CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0) `--bloom`(0.35) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.45) `--contrast`(1.08) `--aperture`(0.08) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。未知参数直接 panic。
+CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0) `--bloom`(0.35) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.45) `--contrast`(1.08) `--aperture`(0.08) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。
+光栅段另有 `--ship 1`（静态飞船）、`--cockpit`（单帧座舱）、`--cockpit-dir/--cockpit-out/--cockpit-frames`（座舱序列）、`--ship-dir/--ship-out/--ship-frames`（飞行段环状飞船叠加）。未知参数直接 panic。
+
+**体积盘模型（v2）**：云顶高度场 `top = 0.6·(0.45 + 1.55·h1 + 0.45·(h2-0.5))`，密度为峰状噪声 `billow²×(0.30+0.45·clump+0.25·fine)×vert×taper`；发光为 `密度×(0.55+2.6·rim)×(0.30+0.70·光深)×浮雕`，**不再用密度²主导**（那会把云切成发光细丝）。另有包裹黑洞的大气辉光 `0.035·e^(-d/5)` 与逃逸光线的天空辉光 `bb(3000)·(0.030·e^(-5|v_y|)+0.012)`，星点压到 6%。吸收系数是运行时参数 `abs_scale`（默认 0.7）。
 
 产物：`blackhole/target/release/blackhole-film.exe`。输出为 PPM(P6)，转 PNG 用 uv_env 的 Pillow：
 
