@@ -9,7 +9,7 @@ target/
 tools/
 refs/*.tar.gz
 refs/*.zip
-refs/*.mp4
+refs/**/*.mp4
 
 # 测试渲染输出
 gpu/*.png

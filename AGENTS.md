@@ -11,7 +11,8 @@
 | -------------- | -------------------------------------------------------------------------------- | ----------- |
 | `blackhole/` | 自研渲染器（Rust，零外部依赖），当前为第一周骨架：单帧引力透镜 + 吸积盘 + 星空 | 可运行    |
 | `docs/`      | 任务书、报告模板、调研、选题申请                                               | 只读/写作 |
-| `refs/`      | 论文、参考图、第三方源码包、对照基线 PNG                                       | 只读素材  |
+| `refs/`      | 只读参考：`paper/` 论文与官方图、`stills/` 剧照与参考视频、`baseline/` 对照基线、`notes/` 调研初稿 | 只读素材  |
+| `renders/`   | 渲染产出（PNG 入库，PPM 忽略） | 生成物 |
 | `tools/`     | 第三方参考实现 `mdreem/gr_raytracer`（MIT）的源码与预编译包                    | 只读      |
 
 硬约束：**不使用图形 API、不使用游戏引擎、不使用 GPU**；全部像素由 CPU 计算写出。
@@ -53,8 +54,9 @@ main (parse_args)
 | `blackhole/src/`          | 8 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `post` `image`    | 是              |
 | `blackhole/target/` | 构建产物（约 2 MB），可随时删除重建 | 生成物 |
 | `gpu/` | CuPy 内核（`tracer.py`）与 GPU 渲染入口（`render.py`），f32 移植 | 是 |
-| `docs/`                   | `选题申请.md`、`黑洞渲染调研.md`、两份官方 DOCX                                 | 是（DOCX 除外） |
-| `refs/`                   | 论文 PDF、DNGR 参考图、`gr_raytracer_interstellar_a06.png` 对照基线、上游源码包 | **否**          |
+| `docs/`                   | `选题申请.md`、`黑洞渲染调研.md`、两份官方 DOCX、`assets/` 报告插图 | 是（DOCX 除外） |
+| `refs/`                   | `paper/` 论文 PDF 与官方图、`stills/` 剧照与参考视频、`baseline/` `gr_raytracer_interstellar_a06.png`、`notes/` 调研初稿 | **否** |
+| `renders/`                | 渲染输出（`frame_960.png` 等），PPM 不入库 | 是 |
 | `tools/gr_raytracer_src/` | 参考实现源码与场景（`scene-definitions/kerr-bl-interstellar-a06.toml`）         | **否**          |
 | `tools/gr_raytracer_bin/` | 参考实现 Windows 预编译 exe                                                     | 只读            |
 
@@ -131,7 +133,7 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 | `gpu/render.py` | GPU 渲染入口：相机基、泛光、ACES、PPM，参数与 Rust 版一致 |
 | `docs/选题申请.md`                                                       | 交教师的选题申请，含 14 项评分点映射与工期                    |
 | `docs/黑洞渲染调研.md`                                                   | 方案依据：DNGR 参数、开源实现横评、数学与风险                 |
-| `refs/gr_raytracer_interstellar_a06.png`                                 | 像素级对照基线（第三方产物，引用须标注）                      |
+| `refs/baseline/gr_raytracer_interstellar_a06.png` | 像素级对照基线（第三方产物，引用须标注）                      |
 | `tools/gr_raytracer_src/scene-definitions/kerr-bl-interstellar-a06.toml` | 对照场景：`a = 0.3` 即 `a/M = 0.6`，切勿"修正"成 0.6          |
 
 ## Runtime/Tooling Preferences
@@ -171,4 +173,4 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 
 质量门槛（报告与答辩都用它）：光子球 `1.5 r_s`、临界碰撞参数 `2.598 r_s`、ISCO `3 r_s`、ISCO 轨道速度 `0.5c`。
 
-提交前检查：构建零警告；相机/盘参数与 `docs/` 一致；生成的图不要混入 `refs/`（那是只读基线）。
+提交前检查：构建零警告；相机/盘参数与 `docs/` 一致；生成的图放 `renders/` 或 `docs/assets/`，不要混入 `refs/`（那是只读基线）。
