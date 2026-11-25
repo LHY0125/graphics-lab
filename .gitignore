@@ -14,6 +14,10 @@ refs/**/*.mp4
 # 测试渲染输出
 gpu/*.png
 renders/film/
+renders/cockpit_bg/
+renders/cockpit_film/
+renders/*.mp4
+renders/_*
 
 # 一次性精度实验副本
 experiments/
