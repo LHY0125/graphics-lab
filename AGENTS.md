@@ -88,7 +88,7 @@ PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
 
 参数与 Rust 版同名同义：`--samples` 是每轴采样数（`3` 即 9 spp）。
 
-CLI 参数：`--width`(960) `--height`(540) `--samples`(1) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0)；未知参数直接 panic。
+CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0) `--bloom`(0.35) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.45) `--contrast`(1.08) `--aperture`(0.08) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。未知参数直接 panic。
 
 产物：`blackhole/target/release/blackhole-film.exe`。输出为 PPM(P6)，转 PNG 用 uv_env 的 Pillow：
 
