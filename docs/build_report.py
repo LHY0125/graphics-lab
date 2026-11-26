@@ -121,6 +121,11 @@ def main():
     cur = new_image(cur, os.path.join(ASSETS, "fig5_parity.png"), 14.5)
     cur = new_caption(cur, "图5 CPU（f64）与 GPU（f32）渲染对照，PSNR 85.00 dB")
 
+    cur = new_par(cur, "成片配乐使用 Kevin MacLeod 的《Impact Lento》（incompetech.com），按 Creative Commons "
+                       "Attribution 4.0 许可使用；截取第 5–30 秒，做 1.5 秒淡入与 2.5 秒淡出，并按 −16 LUFS 归一化。"
+                       "完整署名：\"Impact Lento\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: "
+                       "By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/")
+
     # ---------- 二、程序设计介绍 ----------
     cur = heads["程序设计介绍"]
     cur = new_par(cur, "程序分为三条互相独立的流水线，共用同一套数学与相机定义：", indent=True)

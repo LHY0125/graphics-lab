@@ -107,8 +107,10 @@ blackhole-film.exe --cockpit-dir renders/cockpit_bg4_blur --cockpit-out renders/
 "$PY" gpu/assemble.py --cockpit-dir renders/cockpit_film4 --film-dir renders/film4_ship --film-ext ppm
 ```
 
-**配乐**：`gpu/make_score.py` 合成 25 s 原创氛围音轨（D 小调持续音 + 铺底 + 噪声风 + 切点渐强/撞击），
-不依赖任何素材；混流用
+**配乐**：成片使用 Kevin MacLeod 的《Impact Lento》（incompetech.com，CC BY 4.0），
+截取第 5–30 秒 + 淡入淡出 + `loudnorm=I=-16:TP=-1.5`，源文件放在 `renders/_audio/`（不入库）。
+署名：“Impact Lento” Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License。
+`gpu/make_score.py` 仍保留为无版权依赖的备选（D 小调持续音 + 铺底 + 噪声风 + 切点渐强/撞击）。混流用
 `ffmpeg -i renders/blackhole_1080p30_final.mp4 -i renders/score.wav -c:v copy -c:a aac -b:a 192k -shortest renders/blackhole_1080p30_scored.mp4`。
 换成外部曲目只改第二个输入，并用 `-af "atrim=0:25,afade=t=out:st=23:d=2,loudnorm=I=-16:TP=-1.5"` 对齐时长与响度。
 
