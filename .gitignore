@@ -2,7 +2,8 @@
 target/
 **/target/
 
-# 渲染中间产物：PPM 体积大，需要时重渲
+# 渲染中间产物：帧序列、分段 MP4、临时分段，体积大，需要时重渲
+renders/**
 *.ppm
 
 # 第三方参考实现与下载归档：本地保留，不入库
@@ -11,15 +12,7 @@ refs/*.tar.gz
 refs/*.zip
 refs/**/*.mp4
 
-# 测试渲染输出
-gpu/*.png
-renders/film/
-renders/cockpit_bg/
-renders/cockpit_film/
-renders/*.mp4
-renders/_*
-
-# 一次性精度实验副本
+# 一次性探针脚本与实验输出
 experiments/
 
 # Python
