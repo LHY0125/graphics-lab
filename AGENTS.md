@@ -89,7 +89,7 @@ PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
 
 参数与 Rust 版同名同义：`--samples` 是每轴采样数（`3` 即 9 spp）。
 
-CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.0) `--bloom`(0.35) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.45) `--contrast`(1.08) `--aperture`(0.08) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。
+CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.55) `--bloom`(0.5) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.6) `--contrast`(1.08) `--aperture`(0.15) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。
 光栅段另有 `--ship 1`（静态飞船）、`--cockpit`（单帧座舱）、`--cockpit-dir/--cockpit-out/--cockpit-frames`（座舱序列）、`--ship-dir/--ship-out/--ship-frames`（飞行段环状飞船叠加）。未知参数直接 panic。
 
 **体积盘模型（v3）**：云顶高度场 `top = 0.6·(0.45 + 1.55·h1 + 0.45·(h2-0.5))`，其中 `h1` 混入脊状项 `1-|2h-1|`（系数 0.7）；密度 `pow(billow²×(0.30+0.45·clump+0.25·fine), 1.8) × vert × taper`，噪声频率 3.2、共转剪切 0.8。发光为 `密度×(0.55+2.6·rim)×(0.30+0.70·光深)×浮雕`，**不用密度²主导**（那会把云切成发光细丝）。另有包裹黑洞的大气辉光 `0.035·e^(-d/5)` 与逃逸光线的天空辉光 `bb(3000)·(0.030·e^(-5|v_y|)+0.012)`，星点压到 6%。吸收系数是运行时参数 `abs_scale`（默认 0.7）。
@@ -169,7 +169,7 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 
 ## Testing & QA
 
-**现状**：`blackhole` 没有任何自动化测试，`cargo test` 显示 0 tests；验证靠像素级对照与解析自检。
+**现状**：`cargo test --release` 有 4 条内联测试（相机中心射线、RK4 角动量守恒、视界捕获/逃逸、天球采样有限性），全绿；其余验证靠像素级对照与解析自检。
 
 已验证的验收方式（可复现）：
 
@@ -183,13 +183,14 @@ EXE="../gr_raytracer_bin/gr_raytracer-0.11.0-x86_64-pc-windows-msvc/gr_raytracer
 | CPU/GPU 一致性 | 同参数渲染后逐像素比对 | 480×270 **82.5 dB**；1080p **79.9 dB** |
 | CPU/GPU 速度 | 1080p、体积盘、1 spp | CPU 48.3 s → GPU 0.28 s（≈172×） |
 
-建议补的最小内联测试（`cd blackhole && cargo test --release`）：
+已实现的内联测试（`cd blackhole && cargo test --release`）：
 
-1. `camera::tests::center_ray_points_at_target` —— 中心射线方向、单位长度、`origin.length()`。
+1. `camera::tests::center_ray_points_at_target` —— 中心射线指向目标、单位长度、原点正确。
 2. `trace::tests::rk4_conserves_angular_momentum` —— 200 步后 `|p×v|` 相对误差 < 1e-9。
 3. `trace::tests::axial_ray_is_captured_and_outward_ray_escapes` —— 两个终止分支各一条断言。
-4. `trace::tests::shadow_edge_matches_critical_impact_parameter` —— 960×540 下 dy ∈ 88..=92。
-5. `sky::tests::sample_is_finite_over_the_sphere` —— 立方体 6 面采样有限且非负。
+4. `sky::tests::sample_is_finite_over_the_sphere` —— 天球 169 个方向采样有限且非负。
+
+待补：`shadow_edge_matches_critical_impact_parameter`（960×540 下 dy ∈ 88..=92，较慢，可标 `#[ignore]`）。
 
 质量门槛（报告与答辩都用它）：光子球 `1.5 r_s`、临界碰撞参数 `2.598 r_s`、ISCO `3 r_s`、ISCO 轨道速度 `0.5c`。
 
