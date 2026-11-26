@@ -107,6 +107,11 @@ blackhole-film.exe --cockpit-dir renders/cockpit_bg4_blur --cockpit-out renders/
 "$PY" gpu/assemble.py --cockpit-dir renders/cockpit_film4 --film-dir renders/film4_ship --film-ext ppm
 ```
 
+**配乐**：`gpu/make_score.py` 合成 25 s 原创氛围音轨（D 小调持续音 + 铺底 + 噪声风 + 切点渐强/撞击），
+不依赖任何素材；混流用
+`ffmpeg -i renders/blackhole_1080p30_final.mp4 -i renders/score.wav -c:v copy -c:a aac -b:a 192k -shortest renders/blackhole_1080p30_scored.mp4`。
+换成外部曲目只改第二个输入，并用 `-af "atrim=0:25,afade=t=out:st=23:d=2,loudnorm=I=-16:TP=-1.5"` 对齐时长与响度。
+
 **报告**：`docs/build_report.py` 从 `docs/计算机图形学考查报告模板.docx` 生成，配图在 `docs/assets/report/`。
 
 产物：`blackhole/target/release/blackhole-film.exe`。输出为 PPM(P6)，转 PNG 用 uv_env 的 Pillow：
