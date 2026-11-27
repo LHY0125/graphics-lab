@@ -105,7 +105,7 @@ def main():
     cur = new_par(cur, "光栅段与光追段共用同一台虚拟相机，但走的是完全不同的路径：透视投影、视口变换、"
                        "三角形重心坐标光栅化、深度缓冲与 Phong 着色全部由手写代码完成；座舱仪表则由"
                        "Bresenham 直线、中点圆与 Cohen–Sutherland 裁剪绘制。下图是光栅路径的独立演示："
-                       "524 个顶点、992 个三角形的 OBJ 网格，右上角的罗盘用中点圆画外圈、放射刻度用直线，"
+                       "2004 个顶点、3872 个三角形的 OBJ 网格，右上角的罗盘用中点圆画外圈、放射刻度用直线，"
                        "左下角的刻度尺经过 Cohen–Sutherland 裁剪。")
     cur = new_image(cur, os.path.join(ASSETS, "fig_raster_ship.png"), 14.5)
     cur = new_caption(cur, "图3 光栅段：OBJ 网格、Z-buffer 遮挡、Phong 着色与座舱 HUD")

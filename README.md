@@ -30,7 +30,8 @@
 3. **大气与天空**：包裹黑洞的稀薄辉光柔化阴影边缘，逃逸光线叠加贴近地平线的暖色天空辉光。
 4. **薄透镜景深**：光圈内抖动着色器原点并交于焦平面，近景自然化开。
 5. **光栅段**：`Mat4` 平移/旋转/缩放/透视/look_at、近平面裁剪、三角形重心坐标光栅化、
-   Z-buffer、Phong 着色；HUD 用 Bresenham 直线、中点圆与 Cohen–Sutherland 裁剪。
+   Z-buffer、Phong 着色与视线切向的轮廓光；飞船按 2×2 超采样后与背景合成，
+   HUD 用 Bresenham 直线、中点圆与 Cohen–Sutherland 裁剪。
 6. **双实现**：`blackhole/`（Rust，f64，权威）与 `gpu/`（CuPy，f32，CUDA 移植），
    同一采样序列下 4 spp 对齐 **PSNR 85.00 dB**。
 
@@ -45,11 +46,11 @@ blackhole/          Rust 权威实现（14 个模块，零依赖）
   src/camera.rs       相机与薄透镜
   src/post.rs         ACES、泛光、去饱和
   src/xform.rs        Mat4 / 透视 / look_at / Mat3
-  src/raster.rs       光栅化、Z-buffer、Phong
+  src/raster.rs       光栅化、Z-buffer、Phong、轮廓光
   src/hud.rs          Bresenham、中点圆、裁剪
   src/obj.rs          OBJ 解析
 gpu/                Python + CuPy 的 f32 移植与流水线脚本
-assets/             程序化生成的 OBJ（环状飞船 992 三角形）与生成脚本
+assets/             环状飞船 OBJ（3872 三角形）与 Blender 生成脚本
 docs/               任务书、模板、调研、选题申请、课程报告与配图
 refs/               论文、剧照、参考基线（只读素材，不入库）
 tools/              第三方参考实现 gr_raytracer（MIT，只读，不入库）

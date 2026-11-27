@@ -55,7 +55,7 @@ main (parse_args)
 | `blackhole/src/`          | 8 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `post` `image`    | 是              |
 | `blackhole/target/` | 构建产物（约 2 MB），可随时删除重建 | 生成物 |
 | `gpu/` | CuPy 内核（`tracer.py`）与 GPU 渲染入口（`render.py`），f32 移植 | 是 |
-| `assets/` | 程序化生成的环状飞船 `ring.obj`（992 三角形）与生成脚本 `make_ring_ship.py` | 是 |
+| `assets/` | 环状飞船 `ring.obj`（2004 顶点 / 3872 三角形）与 Blender 生成脚本 `make_ring_ship_blender.py` | 是 |
 | `docs/`                   | `选题申请.md`、`黑洞渲染调研.md`、两份官方 DOCX、`assets/` 报告插图 | 是（DOCX 除外） |
 | `refs/`                   | `paper/` 论文 PDF 与官方图、`stills/` 剧照与参考视频、`baseline/` `gr_raytracer_interstellar_a06.png`、`notes/` 调研初稿 | **否** |
 | `renders/`                | 渲染输出（`frame_960.png` 等），PPM 不入库 | 是 |
@@ -90,6 +90,9 @@ PY="D:/Code/.venvs/bh-gpu/Scripts/python.exe"
 参数与 Rust 版同名同义：`--samples` 是每轴采样数（`3` 即 9 spp）。
 
 CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--out`(frame.ppm) `--time`(0) `--exposure`(1.55) `--bloom`(0.5) `--doppler`(0) `--volume`(1) `--graze`(1) `--desat`(0.6) `--contrast`(1.08) `--aperture`(0.15) `--focus`(9.0)；动画用 `--frame N --frames 600 --duration 20`。
+光栅段对飞船做 2×2 超采样后用盒式滤波合成到背景，法线翻向观察者、不做背面剔除，另外叠一层视线切向的轮廓光。
+飞船模型由 `assets/make_ring_ship_blender.py` 在 Blender 5.x 里生成（`blender -b -P`），改模型后必须重跑叠加/合成。
+
 光栅段另有 `--ship 1`（静态飞船）、`--cockpit`（单帧座舱）、`--cockpit-dir/--cockpit-out/--cockpit-frames`（座舱序列）、`--ship-dir/--ship-out/--ship-frames`（飞行段环状飞船叠加）。未知参数直接 panic。
 
 **体积盘模型（v3）**：云顶高度场 `top = 0.6·(0.45 + 1.55·h1 + 0.45·(h2-0.5))`，其中 `h1` 混入脊状项 `1-|2h-1|`（系数 0.7）；密度 `pow(billow²×(0.30+0.45·clump+0.25·fine), 1.8) × vert × taper`，噪声频率 3.2、共转剪切 0.8。发光为 `密度×(0.55+2.6·rim)×(0.30+0.70·光深)×浮雕`，**不用密度²主导**（那会把云切成发光细丝）。另有包裹黑洞的大气辉光 `0.035·e^(-d/5)` 与逃逸光线的天空辉光 `bb(3000)·(0.030·e^(-5|v_y|)+0.012)`，星点压到 6%。吸收系数是运行时参数 `abs_scale`（默认 0.7）。
