@@ -65,7 +65,7 @@ cd blackhole
 cargo build --release            # 清洁构建约 10 秒，零警告
 cargo test --release             # 4 条内联测试
 
-# 单帧：默认即贴地飞行第 300 帧，参数与成片一致
+# 单帧：贴地飞行第 300 帧，参数与成片一致
 ./target/release/blackhole-film.exe --frame 300 --width 1920 --height 1080 --samples 4 --out frame.ppm
 
 # 冒烟测试（写 NUL，不落盘）
