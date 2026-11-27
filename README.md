@@ -62,7 +62,7 @@ Rust 侧（Windows，`x86_64-pc-windows-gnu`，无需 MSVC）：
 
 ```bash
 cd blackhole
-cargo build --release            # 约 4 秒，零警告
+cargo build --release            # 清洁构建约 10 秒，零警告
 cargo test --release             # 4 条内联测试
 
 # 单帧：默认即贴地飞行第 300 帧，参数与成片一致
