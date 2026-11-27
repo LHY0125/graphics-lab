@@ -50,7 +50,7 @@ blackhole/          Rust 权威实现（14 个模块，零依赖）
   src/hud.rs          Bresenham、中点圆、裁剪
   src/obj.rs          OBJ 解析
 gpu/                Python + CuPy 的 f32 移植与流水线脚本
-assets/             环状飞船 OBJ（3872 三角形）与 Blender 生成脚本
+assets/             环状飞船 OBJ（3296 三角形）与 Blender 生成脚本
 docs/               任务书、模板、调研、选题申请、课程报告与配图
 refs/               论文、剧照、参考基线（只读素材，不入库）
 tools/              第三方参考实现 gr_raytracer（MIT，只读，不入库）
