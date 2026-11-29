@@ -26,7 +26,7 @@ import sys
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
-from docx.oxml import OxmlElement
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
@@ -39,6 +39,8 @@ PAGE_CACHE = "docs/_toc_pages.json"
 SONG, HEI, TNR = "宋体", "黑体", "Times New Roman"
 XIAOSAN, SIHAO, XIAOSI, WUHAO, XIAOWU = 15.0, 14.0, 12.0, 10.5, 9.0
 TEXT_W = 14.66  # 正文宽度（cm）：A4 21cm − 左右各 3.17cm
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 HEADER_TEXT = "《计算机图形学》课程考查报告"
 
 # pPr / sectPr 子元素的合法顺序，插入时用，免得 Word 报文档损坏
@@ -180,15 +182,55 @@ def add_note(doc, text):
                      WD_ALIGN_PARAGRAPH.CENTER, 0.0, 9.0)
 
 
-def add_formula(doc, expr, number):
-    """公式：居中单行，编号右端对齐。"""
+def mrun(text, upright=False):
+    """一个公式字符段；upright 用于 color、emit 这类多字母名。"""
+    style = '<m:rPr><m:sty m:val="p"/></m:rPr>' if upright else ""
+    esc = text.replace("&", "&amp;").replace("<", "&lt;")
+    return (
+        "<m:r>" + style +
+        '<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>'
+        '<w:sz w:val="24"/></w:rPr>'
+        '<m:t xml:space="preserve">' + esc + "</m:t></m:r>"
+    )
+
+
+def msup(base, sup):
+    return "<m:sSup><m:e>" + base + "</m:e><m:sup>" + sup + "</m:sup></m:sSup>"
+
+
+def msub(base, sub):
+    return "<m:sSub><m:e>" + base + "</m:e><m:sub>" + sub + "</m:sub></m:sSub>"
+
+
+def mfrac(num, den):
+    return "<m:f><m:num>" + num + "</m:num><m:den>" + den + "</m:den></m:f>"
+
+
+def add_formula(doc, body, number):
+    """公式：OMML 公式对象居中，编号用右对齐制表位放在行末。"""
     p = doc.add_paragraph()
     stops = p.paragraph_format.tab_stops
     stops.add_tab_stop(Cm(TEXT_W / 2), WD_TAB_ALIGNMENT.CENTER)
     stops.add_tab_stop(Cm(TEXT_W), WD_TAB_ALIGNMENT.RIGHT)
-    p.add_run("\t" + expr + "\t(" + number + ")")
+    p.add_run().add_tab()
+    p._p.append(parse_xml(
+        '<m:oMath xmlns:m="%s" xmlns:w="%s">%s</m:oMath>' % (M_NS, W_NS, body)))
+    tail = p.add_run()
+    tail.add_tab()
+    p.add_run("(%s)" % number)
     return style_par(p, XIAOSI, 1.3, SONG, False, 0.0,
                      WD_ALIGN_PARAGRAPH.LEFT, 6.0, 6.0)
+
+
+EQ1 = (mrun("a") + mrun(" = ") + mrun("−1.5·") + msup(mrun("h"), mrun("2"))
+       + mrun("·") + mfrac(mrun("x"), msup(mrun("r"), mrun("5"))))
+EQ2 = (mrun("color", True) + mrun(" ← ") + mrun("color", True) + mrun(" + ")
+       + mrun("emit", True) + mrun("·") + mrun("T") + mrun("·") + mrun("ds", True)
+       + mrun("，") + mrun("T") + mrun(" ← ") + mrun("T") + mrun("·(1 − ")
+       + mrun("σ") + mrun("·") + mrun("ds", True) + mrun(")"))
+EQ3 = (mrun("top", True) + mrun(" = 0.6·(0.45 + 1.55·")
+       + msub(mrun("h"), mrun("1")) + mrun(" + 0.45·(")
+       + msub(mrun("h"), mrun("2")) + mrun(" − 0.5))"))
 
 
 # ---------------------------------------------------------------- 分节与页眉页脚
@@ -494,16 +536,16 @@ def build():
                  "着色器原点并交于焦平面。", indent=0.0)
     add_par(doc, "2. 光线在史瓦西度规中以 RK4 积分，加速度见式(2-1)，其中 h = |x×v| 沿光线守恒，"
                  "只在起点算一次。", indent=0.0)
-    add_formula(doc, "a = −1.5·h²·x / r⁵", "2-1")
+    add_formula(doc, EQ1, "2-1")
     add_par(doc, "3. 每一步把线段交给体积积分器，按 0.07 r~s~ 的子步做前向合成，见式(2-2)。", indent=0.0)
-    add_formula(doc, "color ← color + emit·T·ds，T ← T·(1 − σ·ds)", "2-2")
+    add_formula(doc, EQ2, "2-2")
     add_par(doc, "4. 命中视界（r < 1）则终止；逃逸到 2.8 倍初始半径外则取天空立方体贴图并叠加地平线辉光。", indent=0.0)
     add_par(doc, "5. HDR 结果经 ACES 色调映射、去饱和、对比、泛光与 γ 编码写出 PPM。", indent=0.0)
 
     add_heading(doc, "2.3 体积盘模型", 2)
     add_par(doc, "体积盘是本作品的核心。云顶高度由两个尺度的分形噪声决定，见式(2-3)，其中 h₁ 叠加了"
                  "脊状项 1−|2h−1|，使等值面出现尖脊；密度取峰状噪声的 1.8 次幂，再乘竖直包络与内外缘收敛。")
-    add_formula(doc, "top = 0.6·(0.45 + 1.55·h₁ + 0.45·(h₂ − 0.5))", "2-3")
+    add_formula(doc, EQ3, "2-3")
     add_par(doc, "发光不再是密度的平方，而是密度 × 朝内缘光源的光深 × 顶面浮雕，"
                  "这样云团才有受光面与暗缝，而不是一团均匀的雾。")
 
