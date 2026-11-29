@@ -103,12 +103,11 @@ def main():
     cur = new_caption(cur, "图2 阴影、光子环与透镜化盘像（成片第 300 帧裁切）")
 
     cur = new_par(cur, "光栅段与光追段共用同一台虚拟相机，但走的是完全不同的路径：透视投影、视口变换、"
-                       "三角形重心坐标光栅化、深度缓冲与 Phong 着色全部由手写代码完成；座舱仪表则由"
-                       "Bresenham 直线、中点圆与 Cohen–Sutherland 裁剪绘制。下图是光栅路径的独立演示："
-                       "1684 个顶点、3296 个三角形的 OBJ 网格，右上角的姿态仪用中点圆画两个同心圆、"
-                       "放射刻度用 Bresenham 直线，全部经 Cohen–Sutherland 裁剪后落像素。")
+                       "三角形重心坐标光栅化、深度缓冲与 Phong 着色全部由手写代码完成，飞船边缘再按 2×2 超采样合成。"
+                       "下图是光栅路径的独立演示：1684 个顶点、3296 个三角形的 OBJ 网格，"
+                       "折面明暗与环内遮挡都由 Z-buffer 给出。")
     cur = new_image(cur, os.path.join(ASSETS, "fig_raster_ship.png"), 14.5)
-    cur = new_caption(cur, "图3 光栅段：OBJ 网格、Z-buffer 遮挡、Phong 着色与座舱 HUD")
+    cur = new_caption(cur, "图3 光栅段：OBJ 网格、Z-buffer 遮挡与 Phong 着色")
 
     cur = new_par(cur, "云海的形态经过三轮迭代才从“绸缎”变成“积云”：第一版用密度平方直接驱动发光，"
                        "剪切又快，画面上只剩发光的细丝；最终版把剪切放慢到原来的 27%，给云顶加上脊状项，"
@@ -132,7 +131,7 @@ def main():
     table_rows = [
         ("光追主体", "blackhole/（Rust，零依赖）", "测地线积分、体积盘、天空、色调映射"),
         ("GPU 移植", "gpu/（Python + CuPy RawKernel）", "同一算法的 f32/CUDA 版本，批量出帧"),
-        ("光栅与 HUD", "blackhole/src/{raster,obj,xform,hud}.rs", "透视投影、Z-buffer、Phong、Bresenham/中点圆/裁剪"),
+        ("光栅段", "blackhole/src/{raster,obj,xform}.rs", "透视投影、Z-buffer、Phong、2×2 超采样"),
     ]
     for name, where, what in table_rows:
         cur = new_par(cur, f"● {name}：{where} —— {what}", indent=False)
@@ -158,8 +157,8 @@ def main():
                        "外缘 14 r_s，半厚 0.6 r_s，色温 4500 K；相机沿 r 8.6→7.6、y 1.45→1.2 的贴地轨迹飞行，"
                        "俯角 7°、视场 52°，视线由切向偏向黑洞 0.62，黑洞因此被推到画面右侧并被画幅切掉一部分。")
 
-    cur = new_par(cur, "光栅段的矩阵运算集中在 xform.rs：Mat4 负责平移、旋转、缩放、透视与 look_at，"
-                       "Mat3 负责 HUD 的二维平移与旋转。三角形经过近平面裁剪后投影到屏幕，"
+    cur = new_par(cur, "光栅段的矩阵运算集中在 xform.rs：Mat4 负责平移、旋转、缩放、透视与 look_at。"
+                       "三角形经过近平面裁剪后投影到屏幕，"
                        "用重心坐标插值深度与法线，再做 Z-buffer 测试与 Phong 着色。")
 
     # ---------- 三、问题与解决 ----------
@@ -180,7 +179,7 @@ def main():
         ("天空水平硬边", "体积积分的粗筛条件把 |y|>1.8 的整段跳过，辉光被拦腰截断，画面上留下一条分界线。",
          "粗筛上限从 3 倍半厚度提到 6 倍，硬边消失，单帧耗时只增加约 9%。"),
         ("光子环椒盐", "阴影边缘的亮环不足 2 px，36 spp 下仍呈点状噪点。",
-         "合成前对背景做 σ≈1.1 px 的可分离高斯（HUD 与飞船在之后绘制，保持锐利），噪点消失。"),
+         "合成前对背景做 σ≈1.1 px 的可分离高斯（飞船在之后叠加，保持锐利），噪点消失。"),
     ]
     for title, cause, fix in problems:
         cur = new_par(cur, f"（{problems.index((title, cause, fix)) + 1}）{title}：{cause}", indent=False)

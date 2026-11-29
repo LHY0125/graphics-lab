@@ -52,7 +52,7 @@ main (parse_args)
 
 | 路径                      | 用途                                                                            | 可写            |
 | --------------------------- | --------------------------------------------------------------------------------- | ----------------- |
-| `blackhole/src/`          | 8 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `post` `image`    | 是              |
+| `blackhole/src/`          | 13 个模块：`main` `camera` `math` `noise` `sky` `disk` `trace` `volume` `post` `image` `xform` `obj` `raster` | 是 |
 | `blackhole/target/` | 构建产物（约 2 MB），可随时删除重建 | 生成物 |
 | `gpu/` | CuPy 内核（`tracer.py`）与 GPU 渲染入口（`render.py`），f32 移植 | 是 |
 | `assets/` | 环状飞船 `ring.obj`（1684 顶点 / 3296 三角形）与 Blender 生成脚本 `make_ring_ship_blender.py` | 是 |
@@ -104,7 +104,7 @@ CLI 参数：`--width`(960) `--height`(540) `--samples`(1，每轴采样数) `--
 blackhole-film.exe --ship-dir renders/film4 --ship-out renders/film4_ship --ship-frames 600   # 环状飞船叠加
 "$PY" gpu/grade_pass.py --dir renders/film4_ship --desat 0.45 --gain 1.4          # 去饱和 + 线性增益
 "$PY" gpu/render_cockpit_bg.py --samples 6 --exposure 1.15 --out-dir renders/cockpit_bg4      # 座舱背景
-"$PY" gpu/blur_pass.py --in-dir renders/cockpit_bg4 --out-dir renders/cockpit_bg4_blur        # 背景去噪（HUD 保锐）
+"$PY" gpu/blur_pass.py --in-dir renders/cockpit_bg4 --out-dir renders/cockpit_bg4_blur        # 背景去噪（飞船保锐）
 blackhole-film.exe --cockpit-dir renders/cockpit_bg4_blur --cockpit-out renders/cockpit_film4 --cockpit-frames 150
 "$PY" gpu/grade_pass.py --dir renders/cockpit_film4 --desat 0.45 --gain 1.4
 "$PY" gpu/assemble.py --cockpit-dir renders/cockpit_film4 --film-dir renders/film4_ship --film-ext ppm
