@@ -19,3 +19,6 @@ experiments/
 __pycache__/
 *.pyc
 .venv/
+
+# 报告生成缓存
+docs/_toc_pages.json
