@@ -102,6 +102,7 @@ mod tests {
         for bytes in [
             include_bytes!("../../assets/blender_model_roughness.png").as_slice(),
             include_bytes!("../../assets/blender_model_metallic.png").as_slice(),
+            include_bytes!("../../assets/blender_model_emissive.png").as_slice(),
         ] {
             let image = TextureImage::from_png(bytes).expect("PBR 灰度 PNG 必须可解码");
             assert_eq!((image.width, image.height), (512, 512));

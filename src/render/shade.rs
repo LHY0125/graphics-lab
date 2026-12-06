@@ -103,6 +103,7 @@ pub(crate) fn surface(
         pbr_maps = Some((
             roughness_texture().sample(uv)[0],
             metallic_texture().sample(uv)[0],
+            emissive_texture().sample(uv),
         ));
     }
     if texture == Texture::Bump {
@@ -127,7 +128,7 @@ pub(crate) fn surface(
         0.0
     };
 
-    let mut color = if let Some((roughness, metallic)) = pbr_maps {
+    let mut color = if let Some((roughness, metallic, emissive)) = pbr_maps {
         // 近似的 metallic-roughness：金属没有漫反射，介电材质使用 4% 的 F0。
         let roughness = roughness.clamp(0.04, 1.0);
         let metallic = metallic.clamp(0.0, 1.0);
@@ -146,6 +147,7 @@ pub(crate) fn surface(
             diffuse_color[channel] * (light.ambient * ao + diffuse * light.color[channel] * ao)
                 + specular_term[channel] * light.color[channel]
                 + ambient_specular[channel]
+                + emissive[channel] * 1.5
         })
     } else {
         std::array::from_fn(|channel| {
@@ -245,6 +247,15 @@ fn metallic_texture() -> &'static TextureImage {
     METALLIC.get_or_init(|| {
         TextureImage::from_png(include_bytes!("../../assets/blender_model_metallic.png"))
             .expect("嵌入的 Blender 金属度 PNG 必须可解码")
+    })
+}
+
+/// Blender 自发光贴图；RGB 通道直接加到最终颜色。
+fn emissive_texture() -> &'static TextureImage {
+    static EMISSIVE: OnceLock<TextureImage> = OnceLock::new();
+    EMISSIVE.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_emissive.png"))
+            .expect("嵌入的 Blender 自发光 PNG 必须可解码")
     })
 }
 

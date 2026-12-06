@@ -22,7 +22,7 @@ src/
 ├─ render/
 │  ├─ canvas.rs             逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
 │  ├─ pipeline.rs           齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
-│  ├─ shade.rs              Blinn–Phong/PBR、法线/AO/粗糙度/金属度纹理
+│  ├─ shade.rs              Blinn–Phong/PBR、法线/AO/粗糙度/金属度/自发光
 │  ├─ texture.rs            PNG 解码、UV 环绕、双线性采样
 │  └─ raytrace.rs           球体/平面求交、硬阴影、递归反射、超采样
 ├─ geometry/
@@ -38,6 +38,7 @@ assets/
 ├─ blender_model_ao.png       F4 环境光遮蔽纹理（嵌入二进制）
 ├─ blender_model_roughness.png F4 粗糙度纹理（嵌入二进制）
 ├─ blender_model_metallic.png F4 金属度纹理（嵌入二进制）
+├─ blender_model_emissive.png F4 自发光纹理（嵌入二进制）
 └─ blender_model.blend         Blender 源场景
 ```
 

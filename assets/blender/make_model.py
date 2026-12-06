@@ -22,6 +22,7 @@ NORMAL_PATH = ROOT / "assets" / "blender_model_normal.png"
 AO_PATH = ROOT / "assets" / "blender_model_ao.png"
 ROUGHNESS_PATH = ROOT / "assets" / "blender_model_roughness.png"
 METALLIC_PATH = ROOT / "assets" / "blender_model_metallic.png"
+EMISSIVE_PATH = ROOT / "assets" / "blender_model_emissive.png"
 BLEND_PATH = ROOT / "assets" / "blender_model.blend"
 TEXTURE_SIZE = 512
 
@@ -244,6 +245,37 @@ def make_surface_maps():
     return roughness, metallic
 
 
+def make_emissive_map():
+    """生成自发光 RGB 贴图：只让斜纹和少量色块发亮。"""
+    image = bpy.data.images.new(
+        "GraphicsLabEmissive", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
+    )
+    pixels = [0.0] * (TEXTURE_SIZE * TEXTURE_SIZE * 4)
+    for y in range(TEXTURE_SIZE):
+        for x in range(TEXTURE_SIZE):
+            r = g = b = 0.0
+            # 与基色贴图同方向的斜向发光条。
+            if (x + y) % 32 < 5 and (y // 48) % 3 != 0:
+                if (x // 16) % 2 == 0:
+                    r, g, b = 0.95, 0.38, 0.06
+                else:
+                    r, g, b = 0.04, 0.62, 0.86
+            # 少量面板灯。
+            cell = (x // 32, y // 32)
+            selector = (cell[0] * 7 + cell[1] * 11) % 19
+            if selector == 0:
+                r, g, b = 0.04, 0.36, 0.52
+            elif selector == 5:
+                r, g, b = 0.48, 0.22, 0.04
+            offset = (y * TEXTURE_SIZE + x) * 4
+            pixels[offset : offset + 4] = [r, g, b, 1.0]
+    image.pixels.foreach_set(pixels)
+    image.filepath_raw = str(EMISSIVE_PATH)
+    image.file_format = "PNG"
+    image.save()
+    return image
+
+
 def make_material(image):
     material = bpy.data.materials.new("BlenderCrateImage")
     material.use_nodes = True
@@ -414,6 +446,7 @@ def main():
     reset_scene()
     image = make_texture()
     roughness, metallic = make_surface_maps()
+    emissive = make_emissive_map()
     material = make_material(image)
     model = build_model(material)
     unwrap(model)
@@ -430,6 +463,7 @@ def main():
     print(f"AO={AO_PATH} bytes={AO_PATH.stat().st_size}")
     print(f"ROUGHNESS={ROUGHNESS_PATH} bytes={ROUGHNESS_PATH.stat().st_size}")
     print(f"METALLIC={METALLIC_PATH} bytes={METALLIC_PATH.stat().st_size}")
+    print(f"EMISSIVE={EMISSIVE_PATH} bytes={EMISSIVE_PATH.stat().st_size}")
     print(f"BLEND={BLEND_PATH} bytes={BLEND_PATH.stat().st_size}")
 
 
