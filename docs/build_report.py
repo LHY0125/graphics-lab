@@ -263,31 +263,81 @@ def set_table_cell_margins(tbl) -> None:
     tbl_pr.append(mar)
 
 
+CODE_KEYWORDS = {
+    "as", "const", "else", "false", "fn", "for", "if", "impl", "in",
+    "let", "loop", "match", "move", "mut", "pub", "ref", "return",
+    "self", "Self", "static", "struct", "true", "use", "while",
+}
+_CODE_TOKEN = re.compile(
+    r"\b(" + "|".join(sorted(CODE_KEYWORDS, key=len, reverse=True)) + r")\b"
+)
+
+
+def add_code_runs(paragraph, line: str) -> None:
+    """按模板的代码配色：关键字蓝色加粗，普通代码黑色，空白深灰。"""
+    for part in _CODE_TOKEN.split(line):
+        if not part:
+            continue
+        keyword = part in CODE_KEYWORDS
+        run = paragraph.add_run(part)
+        set_run_font(
+            run,
+            east="宋体",
+            west="Consolas",
+            size=10.5,
+            bold=True if keyword else None,
+            color=(0x00, 0x66, 0x99) if keyword else (
+                (0x33, 0x33, 0x33) if not part.strip() else (0x00, 0x00, 0x00)
+            ),
+        )
+        for t in run._element.findall(qn("w:t")):
+            t.set(qn("xml:space"), "preserve")
+
+
 def code_block(lines: list[str]) -> None:
-    for line_index, line in enumerate(lines):
+    for line in lines:
         p = doc.add_paragraph()
         no_auto_space(p)
         fmt = p.paragraph_format
-        fmt.line_spacing = Pt(12.5)
-        fmt.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        fmt.line_spacing = Pt(15)
+        fmt.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
         fmt.space_before = Pt(0)
         fmt.space_after = Pt(0)
-        fmt.left_indent = Cm(0.2)
-        fmt.right_indent = Cm(0.2)
         fmt.first_line_indent = None
-        fmt.keep_together = True
-        fmt.keep_with_next = line_index < len(lines) - 1
         ppr = p._p.get_or_add_pPr()
         shd = OxmlElement("w:shd")
         shd.set(qn("w:val"), "clear")
         shd.set(qn("w:color"), "auto")
-        shd.set(qn("w:fill"), "F7F7F7")
+        shd.set(qn("w:fill"), "FFFFFF")
         ppr.append(shd)
-        run = p.add_run(line if line else " ")
-        set_run_font(run, east="宋体", west="Consolas", size=9.5)
-        run.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
-        for t in run._element.findall(qn("w:t")):
-            t.set(qn("xml:space"), "preserve")
+        # 与模板一致：段落级字体声明保留中文宋体回退，避免 Word 精简属性。
+        rpr = ppr.find(qn("w:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("w:rPr")
+            ppr.append(rpr)
+        fonts = rpr.find(qn("w:rFonts"))
+        if fonts is None:
+            fonts = OxmlElement("w:rFonts")
+            rpr.append(fonts)
+        fonts.set(qn("w:ascii"), "Consolas")
+        fonts.set(qn("w:eastAsia"), "宋体")
+        fonts.set(qn("w:hAnsi"), "Consolas")
+        fonts.set(qn("w:cs"), "宋体")
+        # 段落标记/空白也使用代码字号与颜色，避免 Word 把空格回退为正文 12pt。
+        for tag, value in (
+            ("w:color", None),
+            ("w:sz", "21"),
+            ("w:szCs", "21"),
+        ):
+            element = rpr.find(qn(tag))
+            if element is None:
+                element = OxmlElement(tag)
+                rpr.append(element)
+            if tag == "w:color":
+                element.set(qn("w:val"), "333333")
+            else:
+                element.set(qn("w:val"), value)
+        add_code_runs(p, line if line else " ")
 
 
 # ---------------------------------------------------------------------------
@@ -957,27 +1007,52 @@ body(
 )
 code_block(
     [
-        "fn intersect_sphere(ray: Ray, sphere: &Sphere) -> Option<f64> {",
+        "fn intersect_sphere(",
+        "    ray: Ray,",
+        "    sphere: &Sphere,",
+        ") -> Option<f64> {",
         "    let offset = sub(ray.origin, sphere.center);",
         "    let b = dot(offset, ray.direction);",
-        "    let c = dot(offset, offset) - sphere.radius * sphere.radius;",
+        "    let c = dot(offset, offset)",
+        "        - sphere.radius * sphere.radius;",
         "    let discriminant = b * b - c;",
-        "    if discriminant < 0.0 { return None; }",
+        "    if discriminant < 0.0 {",
+        "        return None;",
+        "    }",
         "    let root = discriminant.sqrt();",
         "    let near = -b - root;",
-        "    if near > EPSILON { Some(near) } else {",
+        "    if near > EPSILON {",
+        "        Some(near)",
+        "    } else {",
         "        let far = -b + root;",
-        "        if far > EPSILON { Some(far) } else { None }",
+        "        if far > EPSILON {",
+        "            Some(far)",
+        "        } else {",
+        "            None",
+        "        }",
         "    }",
         "}",
-        "if reflections && depth < MAX_DEPTH && hit.reflectivity > 0.0 {",
+        "if reflections && depth < MAX_DEPTH",
+        "    && hit.reflectivity > 0.0",
+        "{",
         "    let reflected = Ray {",
-        "        origin: add(hit.point, hit.normal.map(|v| v * EPSILON)),",
-        "        direction: reflect(ray.direction, hit.normal),",
+        "        origin: add(",
+        "            hit.point,",
+        "            hit.normal.map(|v| v * EPSILON),",
+        "        ),",
+        "        direction: reflect(",
+        "            ray.direction,",
+        "            hit.normal,",
+        "        ),",
         "    };",
-        "    let bounce = trace(scene, reflected, depth + 1, shadows, reflections, rays);",
-        "    color = std::array::from_fn(|i|",
-        "        color[i] * (1.0 - hit.reflectivity) + bounce[i] * hit.reflectivity);",
+        "    let bounce = trace(",
+        "        scene, reflected, depth + 1,",
+        "        shadows, reflections, rays,",
+        "    );",
+        "    color = std::array::from_fn(|i| {",
+        "        color[i] * (1.0 - hit.reflectivity)",
+        "            + bounce[i] * hit.reflectivity",
+        "    });",
         "}",
     ]
 )
@@ -988,13 +1063,25 @@ body(
 )
 code_block(
     [
-        "fn lerp_vertex(a: PolyVertex, b: PolyVertex, t: f64) -> PolyVertex {",
+        "fn lerp_vertex(",
+        "    a: PolyVertex,",
+        "    b: PolyVertex,",
+        "    t: f64,",
+        ") -> PolyVertex {",
         "    let lerp = |x: f64, y: f64| x + (y - x) * t;",
         "    PolyVertex {",
-        "        clip: std::array::from_fn(|i| lerp(a.clip[i], b.clip[i])),",
-        "        world: std::array::from_fn(|i| lerp(a.world[i], b.world[i])),",
-        "        normal: std::array::from_fn(|i| lerp(a.normal[i], b.normal[i])),",
-        "        uv: std::array::from_fn(|i| lerp(a.uv[i], b.uv[i])),",
+        "        clip: std::array::from_fn(|i| {",
+        "            lerp(a.clip[i], b.clip[i])",
+        "        }),",
+        "        world: std::array::from_fn(|i| {",
+        "            lerp(a.world[i], b.world[i])",
+        "        }),",
+        "        normal: std::array::from_fn(|i| {",
+        "            lerp(a.normal[i], b.normal[i])",
+        "        }),",
+        "        uv: std::array::from_fn(|i| {",
+        "            lerp(a.uv[i], b.uv[i])",
+        "        }),",
         "    }",
         "}",
     ]
