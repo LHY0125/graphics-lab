@@ -10,24 +10,49 @@ use std::path::Path;
 use crate::geom2d::{clip_liang_barsky, Rect};
 
 /// 行优先存放的 RGB 画布。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Canvas {
     pub width: usize,
     pub height: usize,
     pub pixels: Vec<u32>,
+    /// 逻辑坐标到物理像素的统一倍率；1.0 表示一一对应。
+    scale: f64,
 }
 
 impl Canvas {
-    /// 创建全黑画布。尺寸乘积溢出时直接 panic，避免悄悄分配错误大小。
+    /// 创建全黑画布（测试用，倍率 1）。
+    #[cfg(test)]
     pub fn new(width: usize, height: usize) -> Self {
-        let len = width
-            .checked_mul(height)
-            .unwrap_or_else(|| panic!("画布尺寸溢出: {width}x{height}"));
+        Self::new_scaled(width, height, 1.0)
+    }
+
+    /// 按逻辑尺寸与倍率创建画布；绘制接口接收逻辑坐标，内部换算为物理像素。
+    pub fn new_scaled(width: usize, height: usize, scale: f64) -> Self {
+        assert!(scale.is_finite() && scale > 0.0, "画布倍率必须为正");
+        let pixel_width = ((width as f64) * scale).round().max(1.0) as usize;
+        let pixel_height = ((height as f64) * scale).round().max(1.0) as usize;
+        let len = pixel_width
+            .checked_mul(pixel_height)
+            .unwrap_or_else(|| panic!("画布尺寸溢出: {pixel_width}x{pixel_height}"));
         Self {
-            width,
-            height,
+            width: pixel_width,
+            height: pixel_height,
             pixels: vec![0; len],
+            scale,
         }
+    }
+
+    /// 逻辑坐标 → 物理像素坐标，供光栅化器等绕过统一缩放的模块使用。
+    pub fn physical_point(&self, x: i32, y: i32) -> (i32, i32) {
+        (
+            ((x as f64) * self.scale).round() as i32,
+            ((y as f64) * self.scale).round() as i32,
+        )
+    }
+
+    fn scaled_point(&self, point: [i32; 2]) -> [i32; 2] {
+        let (x, y) = self.physical_point(point[0], point[1]);
+        [x, y]
     }
 
     pub fn clear(&mut self, color: u32) {
@@ -42,6 +67,29 @@ impl Canvas {
         }
     }
 
+    /// 用 `alpha`（0–255）把颜色混到已有像素上；文字与半透明元素使用。
+    pub fn blend(&mut self, x: i32, y: i32, color: u32, alpha: u8) {
+        if alpha == 0 {
+            return;
+        }
+        if alpha == 255 {
+            self.put(x as i64, y as i64, color);
+            return;
+        }
+        if x < 0 || y < 0 || x as usize >= self.width || y as usize >= self.height {
+            return;
+        }
+        let index = y as usize * self.width + x as usize;
+        let background = self.pixels[index];
+        let weight = alpha as u32;
+        let inverse = 255 - weight;
+        let channel = |shift: u32| {
+            (((color >> shift) & 0xFF) * weight + ((background >> shift) & 0xFF) * inverse + 127)
+                / 255
+        };
+        self.pixels[index] = (channel(16) << 16) | (channel(8) << 8) | channel(0);
+    }
+
     /// Bresenham 直线，覆盖全部八个卦限。
     ///
     /// 先把线段裁剪到画布内部，避免大坐标线段产生巨量无效迭代；
@@ -50,6 +98,8 @@ impl Canvas {
         if self.width == 0 || self.height == 0 {
             return;
         }
+        let a = self.scaled_point(a);
+        let b = self.scaled_point(b);
         let max_x = (self.width - 1) as f64;
         let max_y = (self.height - 1) as f64;
         let rect = Rect::new(0.0, 0.0, max_x, max_y);
@@ -93,6 +143,8 @@ impl Canvas {
         if r < 0 || self.width == 0 || self.height == 0 {
             return;
         }
+        let center = self.scaled_point(center);
+        let r = ((r as f64) * self.scale).round().max(0.0) as i32;
         let cx = center[0] as i64;
         let cy = center[1] as i64;
         let r = r as i64;
@@ -177,6 +229,7 @@ impl Canvas {
         if self.width == 0 || self.height == 0 {
             return;
         }
+        let points = points.map(|point| self.scaled_point(point));
         let p = points.map(|q| [q[0] as i128, q[1] as i128]);
         let area = edge(p[0], p[1], p[2]);
         if area == 0 {
@@ -220,6 +273,17 @@ impl Canvas {
         if width == 0 || height == 0 || self.width == 0 || self.height == 0 {
             return;
         }
+        let x0 = ((x as f64) * self.scale).round() as i32;
+        let y0 = ((y as f64) * self.scale).round() as i32;
+        let x1 = (((x as i64 + width as i64) as f64) * self.scale).round() as i32;
+        let y1 = (((y as i64 + height as i64) as f64) * self.scale).round() as i32;
+        let width = (x1 - x0).max(0) as usize;
+        let height = (y1 - y0).max(0) as usize;
+        let x = x0;
+        let y = y0;
+        if width == 0 || height == 0 {
+            return;
+        }
         let x_start = x as i128;
         let y_start = y as i128;
         let x_end = x_start + width as i128;
@@ -245,6 +309,7 @@ impl Canvas {
         if pixels.len() < expected {
             return;
         }
+        let (x, y) = self.physical_point(x, y);
         for row in 0..height {
             for column in 0..width {
                 self.put(
@@ -527,5 +592,17 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         assert_eq!(&bytes, b"P6\n2 1\n255\n\xff\x00\x00\x00\xff\x00");
+    }
+
+    #[test]
+    fn scaled_canvas_maps_logical_rect_and_blend() {
+        let mut c = Canvas::new_scaled(10, 8, 2.0);
+        assert_eq!((c.width, c.height), (20, 16));
+        c.fill_rect(2, 1, 3, 2, 0x00FF0000);
+        assert_eq!(c.pixels[2 * 20 + 4], 0x00FF0000);
+        assert_eq!(c.pixels[3 * 20 + 9], 0x00FF0000);
+        assert_eq!(c.pixels[24], 0);
+        c.blend(0, 0, 0x0000FF00, 128);
+        assert_eq!(c.pixels[0], 0x00008000);
     }
 }

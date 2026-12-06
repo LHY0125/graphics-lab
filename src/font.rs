@@ -1,72 +1,58 @@
-//! 5×7 位图字体：屏幕文字全部由此绘制，不依赖系统字体。
+//! 中文位图字体：Noto Sans SC 栅格化后嵌入，避免运行时依赖系统字体。
+//!
+//! 正文 16px、标题 24px，均带 alpha 抗锯齿。字形数据由
+//! `assets/make_font.py` 从 `src/` 的界面字符串生成，字体许可为 SIL OFL 1.1。
 
 use crate::canvas::Canvas;
+use crate::font_data;
 
-/// 在 `(x, y)` 处绘制一行大写文本；`scale` 为整数放大倍数。
-pub(crate) fn draw(canvas: &mut Canvas, x: i32, y: i32, text: &str, scale: i32, color: u32) {
-    for (i, ch) in text.bytes().enumerate() {
-        for (row, mask) in glyph(ch).into_iter().enumerate() {
-            for col in 0..5 {
-                if mask & (16 >> col) != 0 {
-                    canvas.fill_rect(
-                        x + (6 * i as i32 + col) * scale,
-                        y + row as i32 * scale,
-                        scale as usize,
-                        scale as usize,
-                        color,
-                    );
+struct Font {
+    chars: &'static str,
+    advances: &'static [u8],
+    glyphs: &'static [u8],
+    cell_w: usize,
+    cell_h: usize,
+}
+
+static BODY: Font = Font {
+    chars: font_data::BODY_CHARS,
+    advances: font_data::BODY_ADVANCES,
+    glyphs: font_data::BODY_GLYPHS,
+    cell_w: font_data::BODY_CELL_W,
+    cell_h: font_data::BODY_CELL_H,
+};
+
+static TITLE: Font = Font {
+    chars: font_data::TITLE_CHARS,
+    advances: font_data::TITLE_ADVANCES,
+    glyphs: font_data::TITLE_GLYPHS,
+    cell_w: font_data::TITLE_CELL_W,
+    cell_h: font_data::TITLE_CELL_H,
+};
+
+/// 在逻辑坐标 `(x, y)` 处绘制文本；`size >= 2` 使用标题字号。
+pub fn draw(canvas: &mut Canvas, x: i32, y: i32, text: &str, size: usize, color: u32) {
+    let font = if size >= 2 { &TITLE } else { &BODY };
+    let (mut pen_x, top) = canvas.physical_point(x, y);
+    for character in text.chars() {
+        let Some(index) = font
+            .chars
+            .chars()
+            .position(|candidate| candidate == character)
+        else {
+            pen_x += (font.cell_w / 2) as i32;
+            continue;
+        };
+        let advance = font.advances[index] as i32;
+        let offset = index * font.cell_w * font.cell_h;
+        for row in 0..font.cell_h {
+            for column in 0..font.cell_w {
+                let alpha = font.glyphs[offset + row * font.cell_w + column];
+                if alpha != 0 {
+                    canvas.blend(pen_x + column as i32, top + row as i32, color, alpha);
                 }
             }
         }
-    }
-}
-
-fn glyph(ch: u8) -> [u8; 7] {
-    match ch.to_ascii_uppercase() {
-        b'A' => [14, 17, 17, 31, 17, 17, 17],
-        b'B' => [30, 17, 17, 30, 17, 17, 30],
-        b'C' => [14, 17, 16, 16, 16, 17, 14],
-        b'D' => [30, 17, 17, 17, 17, 17, 30],
-        b'E' => [31, 16, 16, 30, 16, 16, 31],
-        b'F' => [31, 16, 16, 30, 16, 16, 16],
-        b'G' => [14, 17, 16, 23, 17, 17, 15],
-        b'H' => [17, 17, 17, 31, 17, 17, 17],
-        b'I' => [14, 4, 4, 4, 4, 4, 14],
-        b'J' => [7, 2, 2, 2, 18, 18, 12],
-        b'K' => [17, 18, 20, 24, 20, 18, 17],
-        b'L' => [16, 16, 16, 16, 16, 16, 31],
-        b'M' => [17, 27, 21, 21, 17, 17, 17],
-        b'N' => [17, 25, 21, 19, 17, 17, 17],
-        b'O' => [14, 17, 17, 17, 17, 17, 14],
-        b'P' => [30, 17, 17, 30, 16, 16, 16],
-        b'Q' => [14, 17, 17, 17, 21, 18, 13],
-        b'R' => [30, 17, 17, 30, 20, 18, 17],
-        b'S' => [15, 16, 16, 14, 1, 1, 30],
-        b'T' => [31, 4, 4, 4, 4, 4, 4],
-        b'U' => [17, 17, 17, 17, 17, 17, 14],
-        b'V' => [17, 17, 17, 17, 17, 10, 4],
-        b'W' => [17, 17, 17, 21, 21, 27, 17],
-        b'X' => [17, 17, 10, 4, 10, 17, 17],
-        b'Y' => [17, 17, 10, 4, 4, 4, 4],
-        b'Z' => [31, 1, 2, 4, 8, 16, 31],
-        b'0' => [14, 17, 19, 21, 25, 17, 14],
-        b'1' => [4, 12, 4, 4, 4, 4, 14],
-        b'2' => [14, 17, 1, 2, 4, 8, 31],
-        b'3' => [30, 1, 1, 14, 1, 1, 30],
-        b'4' => [2, 6, 10, 18, 31, 2, 2],
-        b'5' => [31, 16, 16, 30, 1, 1, 30],
-        b'6' => [14, 16, 16, 30, 17, 17, 14],
-        b'7' => [31, 1, 2, 4, 8, 8, 8],
-        b'8' => [14, 17, 17, 14, 17, 17, 14],
-        b'9' => [14, 17, 17, 15, 1, 1, 14],
-        b':' => [0, 4, 4, 0, 4, 4, 0],
-        b'/' => [1, 2, 2, 4, 8, 8, 16],
-        b'+' => [0, 4, 4, 31, 4, 4, 0],
-        b'-' => [0, 0, 0, 31, 0, 0, 0],
-        b'.' => [0, 0, 0, 0, 0, 4, 4],
-        b'=' => [0, 0, 31, 0, 31, 0, 0],
-        b';' => [0, 4, 4, 0, 4, 4, 8],
-        b',' => [0, 0, 0, 0, 0, 4, 8],
-        _ => [0; 7],
+        pen_x += advance;
     }
 }

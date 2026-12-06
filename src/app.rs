@@ -11,9 +11,13 @@ use std::path::Path;
 
 pub(crate) const WIDTH: usize = 960;
 pub(crate) const HEIGHT: usize = 640;
+/// 逻辑布局到物理像素的统一倍率；1440×960 窗口在高 DPI 下仍按物理像素绘制。
+pub(crate) const UI_SCALE: f64 = 1.5;
 /// 光线跟踪页的渲染分辨率，与左侧视口一致。
 pub(crate) const RT_WIDTH: usize = 670;
 pub(crate) const RT_HEIGHT: usize = 478;
+pub(crate) const RT_PIXEL_WIDTH: usize = 1005;
+pub(crate) const RT_PIXEL_HEIGHT: usize = 717;
 
 /// 一点、两点、三点透视与正交投影。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,8 +64,8 @@ pub(crate) struct App {
 impl App {
     pub(crate) fn new() -> Self {
         Self {
-            canvas: Canvas::new(WIDTH, HEIGHT),
-            rasterizer: Rasterizer::new(670, 484),
+            canvas: Canvas::new_scaled(WIDTH, HEIGHT, UI_SCALE),
+            rasterizer: Rasterizer::new(1005, 726),
             cube: Mesh::from_obj(include_str!("../assets/cube.obj"))
                 .expect("嵌入的立方体 OBJ 必须有效")
                 .normalized(),
@@ -95,8 +99,8 @@ impl App {
     pub(crate) fn render(&mut self) {
         if self.mode == 6 && self.rt_image.is_none() {
             let (image, stats) = raytrace::render(
-                RT_WIDTH,
-                RT_HEIGHT,
+                RT_PIXEL_WIDTH,
+                RT_PIXEL_HEIGHT,
                 self.rt_shadows,
                 self.rt_reflections,
                 self.rt_samples,

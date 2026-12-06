@@ -6,7 +6,8 @@
 覆盖任务书 14 项：基本图元、二维/三维变换、直线裁剪、模型读取、观察与投影、消隐、
 光照、纹理、光线跟踪与阴影。
 Rust 2021，纯 CPU 软件光栅化 + 光线跟踪；`minifb` 只负责窗口、键盘事件与像素缓冲显示，
-**不参与任何绘制算法**。仓库根即 Cargo 项目；`docs/` 只放课程下发的 DOCX。
+**不参与任何绘制算法**。界面为中文，逻辑布局 960×640 按 1.5 倍绘制到 1440×960 物理像素；
+启动时声明 DPI 感知。仓库根即 Cargo 项目；`docs/` 只放课程下发的 DOCX。
 
 ## Architecture & Data Flow
 
@@ -14,14 +15,14 @@ Rust 2021，纯 CPU 软件光栅化 + 光线跟踪；`minifb` 只负责窗口、
 main           窗口循环 / --shot 出图
  └─ app        App 状态、七页分派、键位映射、二维矩阵组合、光追缓存
      └─ pages  七页画面（图元/二维变换/直线裁剪/三维模型/光照/纹理/光线跟踪）
-         ├─ canvas     帧缓冲、Bresenham 直线、中点圆、三角形与矩形填充、blit、PPM
+         ├─ canvas     逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
          ├─ geom2d     矩形 + Cohen–Sutherland / Liang–Barsky + 3×3 仿射
          ├─ geom3d     4×4 变换、法线逆转置、LookAt、正交/透视投影
          ├─ mesh       OBJ（v/vt/vn、负索引）、属性补全、程序化球体
          ├─ pipeline   齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
          ├─ shade      Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境纹理
          ├─ raytrace   球体/平面求交、硬阴影、递归反射、超采样
-         └─ font       5×7 位图字体
+         └─ font       中文字形图集（正文 16px / 标题 24px，Noto Sans SC OFL）
 ```
 
 - 坐标：画布左上角为原点、y 向下；颜色 `0x00RRGGBB`；深度在 NDC 内 `[-1,1]`，越小越近。
@@ -33,9 +34,9 @@ main           窗口循环 / --shot 出图
 ## Commands
 
 ```bash
-cargo run --release                 # 交互窗口（F1–F7 切页）
+cargo run --release                 # 1440×960 交互窗口（F1–F7 切页）
 cargo run --release -- --shot       # 输出七页 PPM（当前目录）
-cargo test                          # 53 项单测
+cargo test                          # 54 项单测
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -43,16 +44,18 @@ cargo fmt --check
 ## Conventions
 
 - 注释用中文，解释「为什么」；公开项与模块写文档注释。
-- 模块职责单一：`canvas` 只管像素与图元，`geom2d/geom3d` 只管数学，`pipeline` 只管光栅化，
+- 模块职责单一：`canvas` 只管像素、缩放与图元，`geom2d/geom3d` 只管数学，`pipeline` 只管光栅化，
   `shade` 只管光照/纹理，`raytrace` 只管光线求交，`app` 只管状态与输入，`pages` 只管画面。
 - 依赖克制：新增 crate 前先证明标准库做不到；目前仅 `minifb`。
+- 修改界面文字后必须运行 `assets/make_font.py` 重新生成字形，再 `cargo fmt`；
+  字体只覆盖脚本扫描到的字符，缺字会退化为空白。
 - CLI 非法输入可 `panic!`（单机离线工具）；文件写出返回 `io::Result`。
 - 提交信息用中文 conventional style（`feat:`、`fix:`、`refactor:`、`chore:`）。
 
 ## Verification
 
-- 改渲染逻辑：`cargo test` + `clippy`，再 `--shot` 出七页；旧页面的视口与面板区域必须与
-  改动前逐像素一致（页眉/页脚文案可有意更新），新页面需目视检查。
+- 改渲染逻辑：`cargo test` + `clippy`，再 `--shot` 出七页；同分辨率下视口与面板应与
+  改动前逐像素一致（文案与布局有意更新时改为目视检查），新页面必须目视检查。
 - 改窗口/输入：实际启动窗口并操作对应按键，不能只看编译通过。
 - 报告公式必须使用 Word 公式对象（OMML），不要用纯文本上下标。
 - 提交材料命名：报告 PDF 为「图形学考核报告-序号-姓名-题目」，代码压缩包为「图形学程序-序号-姓名-题目」。
