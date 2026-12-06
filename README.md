@@ -41,14 +41,14 @@ cargo run --release -- --shot
 | F1 | Bresenham 直线、中点圆、边函数三角形               | 1                 |
 | F2 | 平移/缩放/旋转/镜像/错切，绕任意中心复合           | 2、3              |
 | F3 | Cohen–Sutherland 与 Liang–Barsky 对照            | 6                 |
-| F4 | Blender 模型（OBJ + PNG 贴图）、四种投影、消隐 | 4、5、7、8、9、10 |
+| F4 | Blender 模型（OBJ + PNG 贴图）、四种投影、消隐     | 4、5、7、8、9、10 |
 | F5 | 同一球体的 Flat / Gouraud / Phong 三种着色         | 11                |
 | F6 | 颜色棋盘、正弦高度场凹凸、环境反射三种纹理         | 12                |
 | F7 | Whitted 光线跟踪、硬阴影、三次递归反射、4× 超采样 | 13、14            |
 
 ## Blender 模型资产
 
-F4 不再使用手写立方体，而是读取 Blender 5.3 生成的模型与贴图：
+F4 读取 Blender 5.3 生成的模型与贴图：
 
 ```powershell
 # 在仓库根目录执行；本机 Blender 由 Scoop 提供
@@ -57,12 +57,13 @@ blender -b -P assets/blender/make_model.py
 
 脚本完成建模、倒角、UV Smart Project、平直法线、OBJ 导出和 512×512 PNG 贴图保存：
 
-| 文件 | 用途 |
-|---|---|
-| `assets/blender/make_model.py` | 可复现的 Blender 建模脚本 |
-| `assets/blender_model.blend` | Blender 源场景，便于继续编辑 |
-| `assets/blender_model.obj` | 运行时读取的三角网格（含 `vt`/`vn`） |
-| `assets/blender_model_texture.png` | 运行时嵌入的图片纹理 |
+
+| 文件                               | 用途                                 |
+| ------------------------------------ | -------------------------------------- |
+| `assets/blender/make_model.py`     | 可复现的 Blender 建模脚本            |
+| `assets/blender_model.blend`       | Blender 源场景，便于继续编辑         |
+| `assets/blender_model.obj`         | 运行时读取的三角网格（含 `vt`/`vn`） |
+| `assets/blender_model_texture.png` | 运行时嵌入的图片纹理                 |
 
 OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件，运行时不需要
 外部资产文件。模型在 Blender 中按 Z-up 建模，导出时转换为程序的 Y-up；带徽标的
@@ -85,8 +86,8 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 | `src/geometry/geom3d.rs` | 4×4 变换、法线矩阵、LookAt、正交与透视投影      |
 | `src/model/mesh.rs`      | OBJ 读取（v/vt/vn）、属性补全、程序化球体        |
 | `src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色   |
-| `src/render/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境/图片纹理      |
-| `src/render/texture.rs`  | PNG 解码、UV 环绕与双线性采样                   |
+| `src/render/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境/图片纹理       |
+| `src/render/texture.rs`  | PNG 解码、UV 环绕与双线性采样                    |
 | `src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码        |
 
 ## 实现要点

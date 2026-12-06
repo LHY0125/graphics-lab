@@ -159,7 +159,7 @@ pub(crate) fn checker(uv: [f64; 2]) -> [f64; 3] {
 ///
 /// 高度场 `h(u,v)=0.5 sin(2πfu) sin(2πfv)`，代码取它的两个偏导数作为
 /// 斜率，再沿切线/副切线方向推法线。这里用世界 up 构造近似切线基，
-/// 对球体和立方体足够稳定；严格做法是使用 OBJ 的逐顶点切线。
+/// 对球体和硬表面网格足够稳定；严格做法是使用 OBJ 的逐顶点切线。
 fn bump(normal: [f64; 3], uv: [f64; 2]) -> [f64; 3] {
     const FREQUENCY: f64 = 8.0;
     let (sin_u, cos_u) = (uv[0] * std::f64::consts::TAU * FREQUENCY).sin_cos();

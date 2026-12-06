@@ -100,7 +100,7 @@ impl Mesh {
         let mut mesh = Self::default();
         // OBJ 的同一个位置在不同面上可以带不同 uv/normal；用
         // (position, texcoord, normal) 三元组做键，把一个位置拆成多个
-        // 渲染顶点，才能让立方体每个面拥有独立的法线与 UV。
+        // 渲染顶点，才能让硬表面每个面拥有独立的法线与 UV。
         let mut vertex_map: HashMap<(usize, usize, usize), usize> = HashMap::new();
         for face in &faces {
             let mut indices = Vec::with_capacity(face.len());
@@ -630,12 +630,26 @@ f 1 2 3 4
     }
 
     #[test]
-    fn cube_uvs_and_normals_are_split_per_face() {
-        let mesh = Mesh::from_obj(include_str!("../../assets/cube.obj")).unwrap();
-        assert_eq!(mesh.vertices.len(), 24);
-        assert_eq!(mesh.triangles.len(), 12);
-        assert_eq!(mesh.normals.len(), 24);
-        assert_eq!(mesh.uvs.len(), 24);
+    fn quad_uvs_and_normals_are_split_per_face() {
+        // 内联一个带 vt/vn 的四边形，避免测试依赖任何外部模型文件。
+        let source = "\
+v -1 -1 0
+v 1 -1 0
+v 1 1 0
+v -1 1 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 0 1
+f 1/1/1 2/2/1 3/3/1 4/4/1
+";
+        let mesh = Mesh::from_obj(source).unwrap();
+        assert_eq!(mesh.vertices.len(), 4);
+        assert_eq!(mesh.triangles.len(), 2);
+        assert_eq!(mesh.normals.len(), 4);
+        assert_eq!(mesh.uvs.len(), 4);
+        assert_eq!(mesh.uvs[2], [1.0, 1.0]);
         for normal in &mesh.normals {
             assert!((normal.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
         }

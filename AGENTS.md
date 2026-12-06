@@ -31,7 +31,6 @@ src/
 └─ model/
    └─ mesh.rs               OBJ（v/vt/vn、负索引）、属性补全、程序化球体
 assets/
-├─ cube.obj                    OBJ 解析单测用的手写立方体
 ├─ blender/make_model.py       Blender 建模/UV/贴图/导出脚本
 ├─ blender_model.obj           F4 运行时网格（嵌入二进制）
 ├─ blender_model_texture.png   F4 图片纹理（嵌入二进制）
