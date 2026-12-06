@@ -189,17 +189,8 @@ fn model(app: &mut App) {
         _ => Mat4::perspective(50_f64.to_radians(), aspect, 0.1, 100.),
     };
 
-    let operation = Mat4::rotation(2, app.rotation3[2])
-        * Mat4::rotation(1, app.rotation3[1])
-        * Mat4::rotation(0, app.rotation3[0])
-        * Mat4::shear(0, app.shear3)
-        * Mat4::scale([app.scale3, app.scale3, app.scale3])
-        * if app.reflect3 {
-            Mat4::reflect(0)
-        } else {
-            Mat4::IDENTITY
-        };
-    let model = Mat4::translation(app.translation3) * operation.about(app.pivot3);
+    let model = app.transform_3d();
+    let flip_winding = app.mirror_flips_winding();
     let view_projection = proj * view;
 
     app.rasterizer.clear_depth();
@@ -212,7 +203,7 @@ fn model(app: &mut App) {
         view_projection * model,
         pipeline::DrawOptions {
             backface_cull: app.cull,
-            flip_winding: app.reflect3,
+            flip_winding,
             depth_test: app.depth,
             reverse_order: app.reverse,
             near: 0.1,
@@ -279,7 +270,10 @@ fn model(app: &mut App) {
         &mut app.canvas,
         744,
         486,
-        &format!("缩放 {:.1}", app.scale3),
+        &format!(
+            "缩放 {:.1}/{:.1}/{:.1}",
+            app.scale3[0], app.scale3[1], app.scale3[2]
+        ),
         1,
         COLOR_TEXT,
     );
@@ -287,18 +281,16 @@ fn model(app: &mut App) {
         &mut app.canvas,
         744,
         509,
-        "Shift+方向键 中心",
+        &format!(
+            "镜像 X{} Y{} Z{}",
+            if app.mirror3[0] { "+" } else { "-" },
+            if app.mirror3[1] { "+" } else { "-" },
+            if app.mirror3[2] { "+" } else { "-" }
+        ),
         1,
         COLOR_TEXT,
     );
-    font::draw(
-        &mut app.canvas,
-        744,
-        532,
-        "M 镜像  PgUp/PgDn 错切",
-        1,
-        COLOR_GOLD,
-    );
+    font::draw(&mut app.canvas, 744, 532, "5/6/7 镜像", 1, COLOR_GOLD);
 }
 
 /// 页 5：同一球体分别用均匀、平滑与 Phong 着色。
@@ -607,7 +599,7 @@ fn controls(canvas: &mut Canvas, mode: usize) {
     let hint = match mode {
         1 => Some("二维  IJKL 平移  A/D 中心  Q/E U/O 缩放  M 镜像  PgUp/PgDn 错切"),
         3 => Some(
-            "三维  方向键/JL 旋转  Shift+方向键 中心  H/; IK/NB 平移  Q/E 缩放  M 镜像  PgUp/PgDn 错切",
+            "三维  方向键/JL 旋转  Shift+方向键 中心  H/; IK/NB 平移  Q/E U/O [/] 缩放  5/6/7 镜像  PgUp/Dn 错切",
         ),
         4 => Some("光照  均匀着色（面法线）/ 平滑着色（顶点颜色）/ Phong（逐像素）"),
         5 => Some("纹理  颜色棋盘 / 正弦凹凸 / 环境反射"),

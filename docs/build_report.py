@@ -619,6 +619,7 @@ body(
     "图 1-4 是三维模型页。程序读取内嵌的 OBJ 立方体，经过模型变换、LookAt 观察变换和"
     "投影进入裁剪空间；1/2/3/4 键切换一点、两点、三点透视与正交投影。C 键开关背面剔除，"
     "Z 键开关 Z 缓冲，R 键颠倒三角形绘制顺序，用于观察消隐与画家算法覆盖的差异。"
+    "Q/E、U/O、[/] 分别缩放 X/Y/Z 三个轴，5/6/7 独立切换三轴镜像，PageUp/PageDown 错切；"
     "面板实时显示三角形数与剔除数。"
 )
 figure("fig1_4_model.png", "图1-4 三维模型页")
@@ -784,8 +785,8 @@ formula(
     "2-2",
 )
 body(
-    "投影后进入 NDC，再映射到屏幕。背面剔除用屏幕多边形的有符号面积判断绕序，镜像变换"
-    "会翻转绕序，因此 DrawOptions 提供 flip_winding 开关；Z 缓冲以 NDC 深度为键，"
+    "投影后进入 NDC，再映射到屏幕。背面剔除用屏幕多边形的有符号面积判断绕序，"
+    "奇数个镜像变换会翻转绕序，因此 DrawOptions 提供 flip_winding 开关；Z 缓冲以 NDC 深度为键，"
     "关闭深度测试时按绘制顺序覆盖，用于演示画家算法的遮挡错误。"
 )
 
@@ -862,9 +863,9 @@ body(
     "顶点绕序被翻转，按 NDC 逆时针判定的“正面”变成了实际背面。"
 )
 body(
-    "解决：在 DrawOptions 中增加 flip_winding，镜像开启时把有符号面积取反再判断；同时保留"
-    "原始法线方向，光照仍按模型表面定义计算。新增 mirrored_front_face_remains_visible_"
-    "when_culling_is_enabled 单元测试，覆盖镜像与剔除同时开启的情况。"
+    "解决：在 DrawOptions 中增加 flip_winding，镜像个数为奇数时把有符号面积取反再判断；"
+    "同时保留原始法线方向，光照仍按模型表面定义计算。新增 mirrored_front_face_remains_"
+    "visible_when_culling_is_enabled 单元测试，覆盖镜像与剔除同时开启的情况。"
 )
 heading("3.2 切换投影后画面不变化", 2)
 body(

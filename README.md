@@ -1,4 +1,4 @@
-# 图形学绘制实验台（自编 CPU 光栅化 + 光线跟踪）
+567e'o# 图形学绘制实验台（自编 CPU 光栅化 + 光线跟踪）
 
 课程《计算机图形学》任务书第 (1) 类「小型图形绘制程序」的自编实现，
 覆盖表中 **14 项**要求：基本图元、二维/三维变换、直线裁剪、模型读取、
@@ -26,7 +26,8 @@ cargo run --release -- --shot
 
 - 3D 页：`1/2/3/4` 切换一点／两点／三点透视与正交；`C` 背面剔除，`Z` Z 缓冲，
   `R` 颠倒绘制顺序；方向键与 `J/L` 旋转，`Shift+方向键/JL` 移动任意变换中心，
-  `H/;`、`I/K`、`N/B` 沿 XYZ 平移，`Q/E` 缩放，`M` 镜像，`PageUp/PageDown` 错切。
+  `H/;`、`I/K`、`N/B` 沿 XYZ 平移，`Q/E`、`U/O`、`[/]` 分别缩放 X/Y/Z，
+  `5/6/7` 独立切换三轴镜像，`PageUp/PageDown` 错切。
 - 2D 页：`I/J/K/L` 平移，`A/D` 移动变换中心，`Q/E`、`U/O` 缩放，左右键旋转，
   `M` 镜像，`PageUp/PageDown` 错切。
 - 裁剪页：`T` 切换 Cohen–Sutherland 与 Liang–Barsky。
@@ -84,7 +85,7 @@ cargo run --release -- --shot
 ## 构建与测试
 
 ```powershell
-cargo test                       # 54 项单元测试
+cargo test                       # 55 项单元测试
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```

@@ -45,7 +45,7 @@ src/
 ```bash
 cargo run --release                 # 1440×960 交互窗口（F1–F7 切页）
 cargo run --release -- --shot       # 输出七页 PPM（当前目录）
-cargo test                          # 54 项单测
+cargo test                          # 55 项单测
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 "D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe" docs/build_report.py  # 重建报告并导出 PDF

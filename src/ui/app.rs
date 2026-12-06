@@ -1,6 +1,7 @@
 //! 应用状态与交互：页面分派、变换参数与键盘映射。
 
 use crate::geometry::geom2d::Mat3;
+use crate::geometry::geom3d::Mat4;
 use crate::model::mesh::Mesh;
 use crate::render::canvas::Canvas;
 use crate::render::pipeline::Rasterizer;
@@ -52,12 +53,14 @@ pub(crate) struct App {
     pub(crate) shear: f64,
     pub(crate) reflect2: bool,
     pub(crate) clip_test: bool,
-    // 三维变换：三轴旋转角、平移、任意中心、缩放、镜像与错切。
+    // 三维变换：三轴旋转角、平移、任意中心、非均匀缩放、三轴镜像与错切。
     pub(crate) rotation3: [f64; 3],
     pub(crate) translation3: [f64; 3],
     pub(crate) pivot3: [f64; 3],
-    pub(crate) scale3: f64,
-    pub(crate) reflect3: bool,
+    /// x/y/z 三个轴各自的缩放倍率。
+    pub(crate) scale3: [f64; 3],
+    /// 是否关于 YZ / XZ / XY 平面取镜像；可同时开启多个轴。
+    pub(crate) mirror3: [bool; 3],
     pub(crate) shear3: f64,
 }
 
@@ -90,8 +93,8 @@ impl App {
             rotation3: [0.; 3],
             translation3: [0.; 3],
             pivot3: [0.; 3],
-            scale3: 1.,
-            reflect3: false,
+            scale3: [1.; 3],
+            mirror3: [false; 3],
             shear3: 0.,
         }
     }
@@ -131,6 +134,31 @@ impl App {
             }
             * Mat3::scale(self.scale[0], self.scale[1]);
         Mat3::translation(self.shift[0], self.shift[1]) * operation.about(self.pivot)
+    }
+
+    /// 三维复合变换，顺序与二维一致：缩放 → 镜像 → 错切 → 旋转 → 绕中心 → 平移。
+    ///
+    /// 三个缩放轴分别由 `scale3` 控制；三个镜像面可独立开关，
+    /// 乘积矩阵的行列式符号等于 `(-1)^(开启的镜像数)`。
+    pub(crate) fn transform_3d(&self) -> Mat4 {
+        let mut mirror = Mat4::IDENTITY;
+        for (axis, enabled) in self.mirror3.iter().enumerate() {
+            if *enabled {
+                mirror = mirror * Mat4::reflect(axis);
+            }
+        }
+        let operation = Mat4::rotation(2, self.rotation3[2])
+            * Mat4::rotation(1, self.rotation3[1])
+            * Mat4::rotation(0, self.rotation3[0])
+            * Mat4::shear(0, self.shear3)
+            * Mat4::scale(self.scale3)
+            * mirror;
+        Mat4::translation(self.translation3) * operation.about(self.pivot3)
+    }
+
+    /// 奇数个镜像会翻转顶点绕序，光栅化器据此翻转背面判定。
+    pub(crate) fn mirror_flips_winding(&self) -> bool {
+        self.mirror3.iter().filter(|&&enabled| enabled).count() % 2 == 1
     }
 
     pub(crate) fn update(&mut self, window: &Window) {
@@ -220,11 +248,18 @@ impl App {
                 self.rotation3[rotate_axis] += 0.025 * rotate_sign;
             }
         }
-        if window.is_key_down(Key::Q) {
-            self.scale3 = (self.scale3 - 0.01).max(0.25);
-        }
-        if window.is_key_down(Key::E) {
-            self.scale3 = (self.scale3 + 0.01).min(2.5);
+        // Q/E 缩放 X，U/O 缩放 Y，[/] 缩放 Z；三个轴独立，便于演示非均匀缩放。
+        for (key, axis, delta) in [
+            (Key::Q, 0, -0.01),
+            (Key::E, 0, 0.01),
+            (Key::U, 1, -0.01),
+            (Key::O, 1, 0.01),
+            (Key::LeftBracket, 2, -0.01),
+            (Key::RightBracket, 2, 0.01),
+        ] {
+            if window.is_key_down(key) {
+                self.scale3[axis] = (self.scale3[axis] + delta).clamp(0.25, 2.5);
+            }
         }
         for (key, axis, sign) in [
             (Key::I, 1, 1.),
@@ -238,8 +273,11 @@ impl App {
                 self.translation3[axis] += 0.01 * sign;
             }
         }
-        if window.is_key_pressed(Key::M, KeyRepeat::No) {
-            self.reflect3 = !self.reflect3;
+        // 5/6/7 分别独立开关 YZ / XZ / XY 平面的镜像。
+        for (key, axis) in [(Key::Key5, 0), (Key::Key6, 1), (Key::Key7, 2)] {
+            if window.is_key_pressed(key, KeyRepeat::No) {
+                self.mirror3[axis] = !self.mirror3[axis];
+            }
         }
         if window.is_key_down(Key::PageUp) {
             self.shear3 = (self.shear3 + 0.002).min(0.8);
@@ -306,8 +344,8 @@ impl App {
         self.rotation3 = [0.; 3];
         self.translation3 = [0.; 3];
         self.pivot3 = [0.; 3];
-        self.scale3 = 1.;
-        self.reflect3 = false;
+        self.scale3 = [1.; 3];
+        self.mirror3 = [false; 3];
         self.shear3 = 0.;
     }
 }
@@ -339,6 +377,33 @@ mod tests {
         let result = app.transform_2d().apply(pivot);
         assert!((result[0] - (pivot[0] + 13.)).abs() < 1e-9);
         assert!((result[1] - (pivot[1] - 9.)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn three_d_scale_and_mirror_are_per_axis() {
+        let mut app = App::new();
+        app.rotation3 = [0.; 3];
+        app.translation3 = [0.; 3];
+        app.pivot3 = [0.; 3];
+        app.shear3 = 0.;
+        app.scale3 = [2., 3., 4.];
+        app.mirror3 = [true, false, false];
+
+        let point = app.transform_3d().apply([1., 1., 1., 1.]);
+        assert!((point[0] + 2.).abs() < 1e-12);
+        assert!((point[1] - 3.).abs() < 1e-12);
+        assert!((point[2] - 4.).abs() < 1e-12);
+        assert!(app.mirror_flips_winding());
+
+        app.mirror3 = [true, true, false];
+        let point = app.transform_3d().apply([1., 1., 1., 1.]);
+        assert!((point[0] + 2.).abs() < 1e-12);
+        assert!((point[1] + 3.).abs() < 1e-12);
+        assert!((point[2] - 4.).abs() < 1e-12);
+        assert!(!app.mirror_flips_winding());
+
+        app.mirror3 = [true, true, true];
+        assert!(app.mirror_flips_winding());
     }
 
     #[test]
