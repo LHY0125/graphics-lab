@@ -7,23 +7,32 @@
 光照、纹理、光线跟踪与阴影。
 Rust 2021，纯 CPU 软件光栅化 + 光线跟踪；`minifb` 只负责窗口、键盘事件与像素缓冲显示，
 **不参与任何绘制算法**。界面为中文，逻辑布局 960×640 按 1.5 倍绘制到 1440×960 物理像素；
-启动时声明 DPI 感知。仓库根即 Cargo 项目；`docs/` 只放课程下发的 DOCX。
+启动时声明 DPI 感知。仓库根即 Cargo 项目；`docs/` 放课程下发的 DOCX、报告生成脚本与图表。
 
 ## Architecture & Data Flow
 
 ```
-main           窗口循环 / --shot 出图
- └─ app        App 状态、七页分派、键位映射、二维矩阵组合、光追缓存
-     └─ pages  七页画面（图元/二维变换/直线裁剪/三维模型/光照/纹理/光线跟踪）
-         ├─ canvas     逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
-         ├─ geom2d     矩形 + Cohen–Sutherland / Liang–Barsky + 3×3 仿射
-         ├─ geom3d     4×4 变换、法线逆转置、LookAt、正交/透视投影
-         ├─ mesh       OBJ（v/vt/vn、负索引）、属性补全、程序化球体
-         ├─ pipeline   齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
-         ├─ shade      Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境纹理
-         ├─ raytrace   球体/平面求交、硬阴影、递归反射、超采样
-         └─ font       中文字形图集（正文 16px / 标题 24px，Noto Sans SC OFL）
+src/
+├─ main.rs                  窗口循环 / --shot 出图
+├─ ui/
+│  ├─ app.rs                App 状态、七页分派、键位映射、二维矩阵组合、光追缓存
+│  ├─ pages.rs              七页画面（图元/二维变换/直线裁剪/三维模型/光照/纹理/光线跟踪）
+│  ├─ font.rs               中文字形图集（正文 16px / 标题 24px，Noto Sans SC OFL）
+│  └─ font_data.rs          生成的字形索引、步进与位图
+├─ render/
+│  ├─ canvas.rs             逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
+│  ├─ pipeline.rs           齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
+│  ├─ shade.rs              Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境纹理
+│  └─ raytrace.rs           球体/平面求交、硬阴影、递归反射、超采样
+├─ geometry/
+│  ├─ geom2d.rs             矩形 + Cohen–Sutherland / Liang–Barsky + 3×3 仿射
+│  └─ geom3d.rs             4×4 变换、法线逆转置、LookAt、正交/透视投影
+└─ model/
+   └─ mesh.rs               OBJ（v/vt/vn、负索引）、属性补全、程序化球体
 ```
+
+依赖方向：`ui → render → geometry/model`，`geometry` 与 `model` 不反向依赖；
+`ui::app` 与 `ui::pages` 是界面层内的双向引用。
 
 - 坐标：画布左上角为原点、y 向下；颜色 `0x00RRGGBB`；深度在 NDC 内 `[-1,1]`，越小越近。
 - 二维矩阵按列向量约定复合；`about(pivot)` 表示绕任意点应用当前变换。
@@ -45,8 +54,9 @@ cargo fmt --check
 ## Conventions
 
 - 注释用中文，解释「为什么」；公开项与模块写文档注释。
-- 模块职责单一：`canvas` 只管像素、缩放与图元，`geom2d/geom3d` 只管数学，`pipeline` 只管光栅化，
-  `shade` 只管光照/纹理，`raytrace` 只管光线求交，`app` 只管状态与输入，`pages` 只管画面。
+- 模块职责单一：`render::canvas` 只管像素、缩放与图元，`geometry::geom2d/geom3d` 只管数学，
+  `render::pipeline` 只管光栅化，`render::shade` 只管光照/纹理，`render::raytrace` 只管光线求交，
+  `ui::app` 只管状态与输入，`ui::pages` 只管画面。
 - 依赖克制：新增 crate 前先证明标准库做不到；目前仅 `minifb`。
 - 修改界面文字后必须运行 `assets/make_font.py` 重新生成字形，再 `cargo fmt`；
   字体只覆盖脚本扫描到的字符，缺字会退化为空白。
@@ -66,5 +76,6 @@ cargo fmt --check
 ## Boundaries
 
 - 不使用图形 API、游戏引擎或 GPU 渲染管线。
-- `docs/` 下两份 DOCX 为课程下发文件，保持原样，不要改写。
+- `docs/` 下课程下发的 DOCX 保持原样，不要改写；报告、生成脚本与图表放在 `docs/` 和
+  `docs/assets/report/`。
 - `*.ppm` 与 `target/` 为生成物，已被 `.gitignore` 忽略；PNG 截图若入库需放 `docs/assets/`。

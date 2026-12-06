@@ -690,25 +690,31 @@ table(
     [1.8, 9.2, 3.6],
 )
 body(
-    "各模块的职责见表 2-2。模块之间只通过明确的数据结构连接：canvas 不知道三维管线，"
+    "源码按职责分为 ui、render、geometry、model 四组；main.rs 只做入口，font_data 由脚本生成。"
+    "各核心模块的职责见表 2-2。模块之间只通过明确的数据结构连接：canvas 不知道三维管线，"
     "pipeline 不知道具体页面，raytrace 只返回像素数组，便于分别测试。"
 )
-table(
+module_table = table(
     "表2-2 模块划分",
     ["模块", "职责", "关键内容"],
     [
-        ["canvas", "画布与基本图元", "逻辑坐标缩放、Bresenham、中点圆、边函数、PPM"],
-        ["geom2d", "二维数学", "矩形、两种裁剪、3×3 仿射矩阵"],
-        ["geom3d", "三维数学", "4×4 矩阵、法线逆转置、LookAt、投影"],
-        ["mesh", "模型与属性", "OBJ v/vt/vn、负索引、法线/UV 补全、球体"],
-        ["pipeline", "光栅化", "六平面裁剪、透视校正、背面剔除、Z 缓冲"],
-        ["shade", "光照与纹理", "Blinn–Phong、三种着色、三种纹理"],
-        ["raytrace", "光线跟踪", "球/平面求交、阴影射线、递归反射、超采样"],
-        ["font", "中文文字", "16/24px 字形图集、alpha 混合"],
-        ["pages", "七个页面", "布局、面板、图例与交互提示"],
+        ["ui::app", "应用状态与交互", "七页分派、键位映射、二维矩阵组合、光追缓存"],
+        ["ui::pages", "七个页面", "布局、面板、图例与交互提示"],
+        ["ui::font", "中文文字", "16/24px 字形图集、alpha 混合"],
+        ["render::canvas", "画布与基本图元", "逻辑坐标缩放、Bresenham、中点圆、边函数、PPM"],
+        ["render::pipeline", "光栅化", "六平面裁剪、透视校正、背面剔除、Z 缓冲"],
+        ["render::shade", "光照与纹理", "Blinn–Phong、三种着色、三种纹理"],
+        ["render::raytrace", "光线跟踪", "球/平面求交、阴影射线、递归反射、超采样"],
+        ["geometry::geom2d", "二维数学", "矩形、两种裁剪、3×3 仿射矩阵"],
+        ["geometry::geom3d", "三维数学", "4×4 矩阵、法线逆转置、LookAt、投影"],
+        ["model::mesh", "模型与属性", "OBJ v/vt/vn、负索引、法线/UV 补全、球体"],
     ],
-    [2.2, 4.0, 8.4],
+    [3.2, 3.4, 8.0],
 )
+for row in module_table.rows[1:]:
+    for cell in row.cells[1:]:
+        for paragraph in cell.paragraphs:
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
 
 heading("2.2 基本图元与二维变换", 2)
 body(
