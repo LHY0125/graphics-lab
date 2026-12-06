@@ -14,7 +14,7 @@ Rust 2021，纯 CPU 软件光栅化 + 光线跟踪；`minifb` 只负责窗口、
 ```
 build.rs                    将 Windows 图标资源链接进 exe（windres）
 src/
-├─ main.rs                  窗口循环 / --shot 出图
+├─ main.rs                  窗口循环 / --shot 出图；GUI 子系统，加载窗口图标
 ├─ ui/
 │  ├─ app.rs                App 状态、七页分派、键位映射、二维矩阵组合、光追缓存
 │  ├─ pages.rs              七页画面（图元/二维变换/直线裁剪/Blender 模型/光照/纹理/光线跟踪）

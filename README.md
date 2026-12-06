@@ -78,7 +78,9 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 
 `assets/make_icon.py` 生成 `assets/graphics_lab.ico`（16–256 px 多尺寸，线框立方体 +
 橙色光球）。`assets/graphics_lab.rc` 声明图标资源，`build.rs` 用 MinGW 的 `windres`
-把它链接进 `target/release/graphics-lab.exe`，不增加运行时依赖：
+把它链接进 `target/release/graphics-lab.exe`，不增加运行时依赖。窗口创建后
+`src/main.rs` 通过 `LoadIconW` 和 `WM_SETICON` 使用同一资源，标题栏与任务栏也显示
+该图标；可执行文件使用 Windows GUI 子系统，双击启动不会额外弹出控制台窗口。
 
 ```powershell
 python assets/make_icon.py
