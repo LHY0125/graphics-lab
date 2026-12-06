@@ -98,6 +98,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn embedded_blender_ao_decodes() {
+        let image = TextureImage::from_png(include_bytes!("../../assets/blender_model_ao.png"))
+            .expect("嵌入的 Blender AO PNG 必须可解码");
+        assert_eq!((image.width, image.height), (512, 512));
+        assert!(image.pixels.iter().any(|pixel| *pixel != image.pixels[0]));
+    }
+
+    #[test]
     fn embedded_blender_normal_map_decodes() {
         let image = TextureImage::from_png(include_bytes!("../../assets/blender_model_normal.png"))
             .expect("嵌入的 Blender 法线 PNG 必须可解码");

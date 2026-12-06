@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OBJ_PATH = ROOT / "assets" / "blender_model.obj"
 PNG_PATH = ROOT / "assets" / "blender_model_texture.png"
 NORMAL_PATH = ROOT / "assets" / "blender_model_normal.png"
+AO_PATH = ROOT / "assets" / "blender_model_ao.png"
 BLEND_PATH = ROOT / "assets" / "blender_model.blend"
 TEXTURE_SIZE = 512
 
@@ -282,6 +283,60 @@ def unwrap(model):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def bake_ao(low, high):
+    """在低模 UV 上烘焙环境光遮蔽，作为额外的灰度乘子。"""
+    ao = bpy.data.images.new(
+        "GraphicsLabAO", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
+    )
+    ao.colorspace_settings.name = "Non-Color"
+    bake_material = bpy.data.materials.new("AOBakeTarget")
+    bake_material.use_nodes = True
+    nodes = bake_material.node_tree.nodes
+    links = bake_material.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    output = nodes.new("ShaderNodeOutputMaterial")
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    image_node = nodes.new("ShaderNodeTexImage")
+    image_node.image = ao
+    nodes.active = image_node
+    links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+
+    original_materials = [slot.material for slot in low.material_slots]
+    low.data.materials.clear()
+    low.data.materials.append(bake_material)
+    # AO 只看低模自身，避免高模与低模重叠产生自遮蔽。
+    high.hide_render = True
+    high.hide_set(True)
+    bpy.ops.object.select_all(action="DESELECT")
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 32
+    scene.render.bake.margin = 16
+    scene.render.bake.use_selected_to_active = False
+    # AO 的“环境”来自世界背景；默认世界为黑会导致大面积无意义的纯黑。
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("AOWorld")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    if background is not None:
+        background.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        background.inputs["Strength"].default_value = 1.0
+    bpy.ops.object.bake(type="AO", margin=16)
+    ao.filepath_raw = str(AO_PATH)
+    ao.file_format = "PNG"
+    ao.save()
+    low.data.materials.clear()
+    for material in original_materials:
+        low.data.materials.append(material)
+    high.hide_render = False
+    high.hide_set(False)
+    return ao
+
+
 def export(model):
     bpy.ops.object.select_all(action="DESELECT")
     model.select_set(True)
@@ -307,6 +362,7 @@ def main():
     unwrap(model)
     high = make_high_poly(model)
     bake_normal(model, high)
+    bake_ao(model, high)
     export(model)
     mesh = model.data
     print(f"BLENDER_MODEL verts={len(mesh.vertices)} faces={len(mesh.polygons)} uv_layers={len(mesh.uv_layers)}")
@@ -314,6 +370,7 @@ def main():
     print(f"OBJ={OBJ_PATH} bytes={OBJ_PATH.stat().st_size}")
     print(f"PNG={PNG_PATH} bytes={PNG_PATH.stat().st_size}")
     print(f"NORMAL={NORMAL_PATH} bytes={NORMAL_PATH.stat().st_size}")
+    print(f"AO={AO_PATH} bytes={AO_PATH.stat().st_size}")
     print(f"BLEND={BLEND_PATH} bytes={BLEND_PATH.stat().st_size}")
 
 

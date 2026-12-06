@@ -392,15 +392,12 @@ impl Rasterizer {
         let positive = area > 0.0;
         // 法线贴图需要切线空间；根据三角形世界坐标与 UV 导数求 TBN。
         // 其余纹理模式不需要这组额外计算，避免每帧无谓开销。
-        let (tangent, bitangent) = if options.texture == Texture::NormalMap {
+        let normal_texture_mode =
+            matches!(options.texture, Texture::NormalMap | Texture::NormalMapAo);
+        let (tangent, bitangent) = if normal_texture_mode {
             tangent_basis(&attributes)
         } else {
             ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-        };
-        let base_texture = if options.texture == Texture::NormalMap {
-            Texture::Image
-        } else {
-            options.texture
         };
         let vertex_colors = if options.shading == Shading::Gouraud {
             Some(attributes.map(|attribute| {
@@ -415,7 +412,7 @@ impl Rasterizer {
                     options.camera,
                     attribute.uv,
                     options.material,
-                    base_texture,
+                    options.texture,
                     options.light,
                 )
             }))
@@ -536,7 +533,7 @@ impl Rasterizer {
                         attributes[1].normal,
                         attributes[2].normal,
                     ]);
-                    if options.texture == Texture::NormalMap {
+                    if normal_texture_mode {
                         normal = shade::normal_map_normal(normal, tangent, bitangent, uv);
                     }
                     shade::to_u32(shade::surface(
@@ -549,7 +546,7 @@ impl Rasterizer {
                         options.camera,
                         uv,
                         options.material,
-                        base_texture,
+                        options.texture,
                         options.light,
                     ))
                 };
@@ -1101,12 +1098,12 @@ mod tests {
         let color = render_lit(Shading::Phong, Texture::Color);
         let bump = render_lit(Shading::Phong, Texture::Bump);
         let environment = render_lit(Shading::Phong, Texture::Environment);
-        let image = render_lit(Shading::Phong, Texture::Image);
         let normal = render_lit(Shading::Phong, Texture::NormalMap);
+        let normal_ao = render_lit(Shading::Phong, Texture::NormalMapAo);
         assert_ne!(plain, color);
         assert_ne!(plain, bump);
         assert_ne!(plain, environment);
         assert_ne!(color, environment);
-        assert_ne!(image, normal);
+        assert_ne!(normal, normal_ao);
     }
 }

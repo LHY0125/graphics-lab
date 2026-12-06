@@ -1,4 +1,4 @@
-//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片/法线五种纹理。
+//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片法线/AO 六种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
 //! 光照采用单方向光 + 环境项的 Blinn–Phong 模型：
@@ -29,10 +29,10 @@ pub(crate) enum Texture {
     Bump,
     /// 环境纹理：按反射方向采样程序化天空。
     Environment,
-    /// Blender 导出的 PNG 基色贴图。
-    Image,
     /// Blender 导出的基色 PNG + 切线空间法线贴图。
     NormalMap,
+    /// 基色 + 法线 + AO 三张 Blender PNG。
+    NormalMapAo,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,11 +94,15 @@ pub(crate) fn surface(
     }
 
     let mut base = material.base;
+    let mut ao = 1.0;
     // 颜色/图片纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
-    } else if texture == Texture::Image || texture == Texture::NormalMap {
+    } else if matches!(texture, Texture::NormalMap | Texture::NormalMapAo) {
         base = image_texture().sample(uv);
+        if texture == Texture::NormalMapAo {
+            ao = ao_texture().sample(uv)[0];
+        }
     }
     if texture == Texture::Bump {
         normal = bump(normal, uv);
@@ -123,7 +127,7 @@ pub(crate) fn surface(
     };
 
     let mut color = std::array::from_fn(|channel| {
-        base[channel] * (light.ambient + diffuse * light.color[channel])
+        base[channel] * (light.ambient * ao + diffuse * light.color[channel] * ao)
             + highlight * light.color[channel]
     });
 
@@ -201,6 +205,15 @@ pub(crate) fn normal_map_normal(
         ],
         normal,
     )
+}
+
+/// Blender 环境光遮蔽贴图；只使用灰度通道。
+fn ao_texture() -> &'static TextureImage {
+    static AO: OnceLock<TextureImage> = OnceLock::new();
+    AO.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_ao.png"))
+            .expect("嵌入的 Blender AO PNG 必须可解码")
+    })
 }
 
 /// UV 棋盘格颜色纹理：8×8 格，红白相间。

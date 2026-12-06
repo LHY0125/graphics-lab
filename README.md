@@ -41,7 +41,7 @@ cargo run --release -- --shot
 | F1 | Bresenham 直线、中点圆、边函数三角形               | 1                 |
 | F2 | 平移/缩放/旋转/镜像/错切，绕任意中心复合           | 2、3              |
 | F3 | Cohen–Sutherland 与 Liang–Barsky 对照            | 6                 |
-| F4 | Blender 模型（OBJ + PNG + 法线贴图）、四种投影、消隐 | 4、5、7、8、9、10 |
+| F4 | Blender 模型（OBJ + PNG + 法线 + AO）、四种投影、消隐 | 4、5、7、8、9、10 |
 | F5 | 同一球体的 Flat / Gouraud / Phong 三种着色         | 11                |
 | F6 | 颜色棋盘、正弦高度场凹凸、环境反射三种纹理         | 12                |
 | F7 | Whitted 光线跟踪、硬阴影、三次递归反射、4× 超采样 | 13、14            |
@@ -55,7 +55,7 @@ F4 读取 Blender 5.3 生成的模型与贴图：
 blender -b -P assets/blender/make_model.py
 ```
 
-脚本完成建模、倒角、UV Smart Project、高模细分/位移、低模 OBJ 导出，以及 512×512 基色/烘焙法线 PNG：
+脚本完成建模、倒角、UV Smart Project、高模细分/位移、低模 OBJ 导出，以及 512×512 基色/烘焙法线/AO PNG：
 
 
 | 文件                               | 用途                                 |
@@ -65,6 +65,7 @@ blender -b -P assets/blender/make_model.py
 | `assets/blender_model.obj`         | 运行时读取的三角网格（含 `vt`/`vn`） |
 | `assets/blender_model_texture.png` | 运行时嵌入的基色纹理                 |
 | `assets/blender_model_normal.png`  | 运行时嵌入的切线空间法线贴图         |
+| `assets/blender_model_ao.png`      | 运行时嵌入的环境光遮蔽贴图           |
 
 OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件，运行时不需要
 外部资产文件。模型在 Blender 中按 Z-up 建模，导出时转换为程序的 Y-up；带徽标的
@@ -87,7 +88,7 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 | `src/geometry/geom3d.rs` | 4×4 变换、法线矩阵、LookAt、正交与透视投影      |
 | `src/model/mesh.rs`      | OBJ 读取（v/vt/vn）、属性补全、程序化球体        |
 | `src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色   |
-| `src/render/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境/图片/法线纹理 |
+| `src/render/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境/图片法线/AO 纹理 |
 | `src/render/texture.rs`  | PNG 解码、UV 环绕与双线性采样                    |
 | `src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码        |
 
@@ -100,7 +101,8 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 - **纹理**：OBJ 的 `vt` 或球体经纬 UV；颜色纹理为 8×8 棋盘，几何纹理用正弦
   高度场梯度扰动法线，环境纹理按反射方向采样程序化天空与太阳；F4 另外读取
   Blender 导出的 512×512 基色 PNG；法线 PNG 由低模复制出高模（Simple Subdivision + Displace）
-  后经 Cycles selected-to-active 烘焙，运行时按切线空间采样并扰动 Phong 法线。
+  后经 Cycles selected-to-active 烘焙，运行时按切线空间采样并扰动 Phong 法线；
+  AO PNG 只乘到环境项和漫反射项，不压暗高光。
 - **光线跟踪**：解析球体与棋盘平面求交；阴影射线按光源距离截断；反射递归
   三次，主光线 2×2 超采样，最后做 gamma 编码。
 - **界面与字体**：界面文案全部为中文；正文 16px、标题 24px，字形由
@@ -113,7 +115,7 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 ## 构建与测试
 
 ```powershell
-cargo test                       # 59 项单元测试
+cargo test                       # 60 项单元测试
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
