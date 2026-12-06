@@ -34,7 +34,6 @@ assets/
 ├─ blender/make_model.py       Blender 建模/UV/贴图/导出脚本
 ├─ blender_model.obj           F4 运行时网格（嵌入二进制）
 ├─ blender_model_texture.png   F4 基色纹理（嵌入二进制）
-├─ blender_model_normal.png    F4 法线纹理（嵌入二进制）
 ├─ blender_model_normal.png    F4 高模烘低模法线纹理（嵌入二进制）
 └─ blender_model.blend         Blender 源场景
 ```
