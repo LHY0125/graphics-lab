@@ -39,6 +39,7 @@ cargo run --release -- --shot       # 输出七页 PPM（当前目录）
 cargo test                          # 54 项单测
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
+"D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe" docs/build_report.py  # 重建报告并导出 PDF
 ```
 
 ## Conventions
@@ -58,6 +59,8 @@ cargo fmt --check
   改动前逐像素一致（文案与布局有意更新时改为目视检查），新页面必须目视检查。
 - 改窗口/输入：实际启动窗口并操作对应按键，不能只看编译通过。
 - 报告公式必须使用 Word 公式对象（OMML），不要用纯文本上下标。
+- 改报告后重新运行 `docs/build_report.py`，用 Word COM 更新目录页码并导出 PDF；随后逐页检查目录、页眉页脚、图表编号与公式渲染。
+- 流程图源文件是 `docs/assets/report/*.drawio`，用 draw.io 编辑并导出 PNG，不直接改 PNG。
 - 提交材料命名：报告 PDF 为「图形学考核报告-序号-姓名-题目」，代码压缩包为「图形学程序-序号-姓名-题目」。
 
 ## Boundaries

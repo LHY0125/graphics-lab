@@ -91,10 +91,19 @@ cargo fmt --check
 `--shot` 生成 `graphics-lab-primitives.ppm` 等七个 1440×960 文件；PPM 已在
 `.gitignore` 中忽略。
 
-## 文档
+## 文档与报告
 
 - `docs/《计算机图形学》课程考查任务书.docx`：题目与分档要求。
 - `docs/计算机图形学考查报告模板.docx`：报告版式模板。
+- `docs/计算机图形学考核报告-刘航宇-小型图形绘制程序.docx` / `.pdf`：课程报告，
+  按“格式要求.docx”排版（正文小四宋体 1.3 倍行距、数字英文 Times New Roman、
+  三级标题、图/表/公式按章编号、目录与页眉页脚规范）。封面中的序号、专业班级、
+  学号、成绩与评语留空待填。
+- `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
+  依赖 python-docx、Pillow、pywin32 与本机 Word；界面截图由 `--shot` 转换。
+- `docs/assets/report/`：七页界面截图，以及 `fig2_1_architecture.drawio`、
+  `fig2_2_pipeline.drawio` 两份 draw.io 流程图源文件和导出的 PNG。修改流程图后
+  用 draw.io CLI 重新导出 PNG 即可。
 
 注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级；本实现未包含
 折射、软阴影、纹理图片读取等扩展。
