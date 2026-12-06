@@ -4,7 +4,7 @@
 运行：
     D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe docs/build_report.py
 
-依赖：python-docx、Pillow、pywin32（Word COM 用于更新目录与导出 PDF）。
+依赖：python-docx、Pillow、PyMuPDF、pywin32（Word COM 用于更新目录与导出 PDF）。
 图片由 graphics-lab 的 --shot 输出转换而来；流程图源文件为 docs/assets/report/*.drawio，
 构建时使用对应的 *.drawio.svg 并通过 Word 嵌入矢量图。
 """
@@ -1514,6 +1514,19 @@ code_block(
     ]
 )
 
+def toc_page_count(path: Path) -> int:
+    """统计 PDF 中以“目录”为页眉的页面数，用于检查目录是否只有一页。"""
+    import pymupdf
+
+    with pymupdf.open(str(path)) as pdf:
+        count = 0
+        for page in pdf:
+            lines = [line.strip() for line in page.get_text().splitlines() if line.strip()]
+            if any(line == "目录" for line in lines[:3]):
+                count += 1
+        return count
+
+
 # ---------------------------------------------------------------------------
 # 保存并用 Word 更新目录、页码，导出 PDF
 # ---------------------------------------------------------------------------
@@ -1565,5 +1578,12 @@ try:
 finally:
     word.Quit()
 
+toc_pages = toc_page_count(OUT_PDF)
+if toc_pages != 1:
+    raise RuntimeError(
+        f"目录应为 1 页，实际为 {toc_pages} 页；请减少 Heading 1/2 条目或调整分节。"
+    )
+
 print("PDF :", OUT_PDF)
 print("PAGES:", pages)
+print("TOC PAGES:", toc_pages)
