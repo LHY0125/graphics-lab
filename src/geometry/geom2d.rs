@@ -1,6 +1,8 @@
 //! 二维几何工具：矩形裁剪（Cohen–Sutherland / Liang–Barsky）与 3x3 仿射矩阵。
 //!
 //! 所有几何量使用 f64；矩阵按列向量约定参与乘法，`M * v` 表示先变换 v。
+//! 仿射点写成齐次坐标 `[x, y, 1]^T`，平移放在矩阵第三列；旋转、缩放、
+//! 错切和镜像占据左上 2x2 块。复合矩阵 `A * B` 表示先应用 B 再应用 A。
 //! 裁剪函数对非有限输入返回 `None`，并保留输入线段的方向。
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,8 +85,9 @@ pub fn clip_cohen_sutherland(rect: Rect, a: [f64; 2], b: [f64; 2]) -> Option<[[f
     let mut code0 = outcode(x0, y0, xmin, ymin, xmax, ymax);
     let mut code1 = outcode(x1, y1, xmin, ymin, xmax, ymax);
 
-    // 每轮至少把一个端点吸附到一条边界上，正常几步内即可结束；
-    // 上限只是对浮点异常值的兜底。
+    // 编码规则：端点落在某条边界外，就把对应位设为 1；两个编码相与
+    // 非零说明整条线段都在同一侧，可以直接拒绝。否则选一个外侧端点，
+    // 用直线参数 t 求它与边界线的交点，把端点“推”到矩形上，再重新编码。
     for _ in 0..32 {
         if code0 | code1 == 0 {
             return Some([[x0, y0], [x1, y1]]);
@@ -138,6 +141,9 @@ pub fn clip_liang_barsky(rect: Rect, a: [f64; 2], b: [f64; 2]) -> Option<[[f64; 
     let mut t0 = 0.0_f64;
     let mut t1 = 1.0_f64;
 
+    // 把线段写成 P(t)=a+t(b-a)，四条边界分别给出 p_i t <= q_i。
+    // p<0 时交点从矩形外进入，收紧下界 t0；p>0 时交点从内离开，收紧上界 t1。
+    // p=0 且 q<0 表示线段平行于该边界且完全在外侧，直接拒绝。
     for (p, q) in [
         (-dx, x0 - xmin),
         (dx, xmax - x0),
@@ -242,6 +248,9 @@ impl Mat3 {
     }
 
     /// 把当前变换改写为绕 `pivot` 的同一变换。
+    ///
+    /// 共轭形式为 `T(pivot) * M * T(-pivot)`：先把 pivot 移到原点，
+    /// 应用 M，再移回原位置，因此 pivot 本身保持不动。
     pub fn about(self, pivot: [f64; 2]) -> Self {
         Self::translation(pivot[0], pivot[1]) * self * Self::translation(-pivot[0], -pivot[1])
     }
@@ -251,6 +260,7 @@ impl std::ops::Mul for Mat3 {
     type Output = Mat3;
 
     fn mul(self, rhs: Mat3) -> Mat3 {
+        // 行主序矩阵乘法；`self * rhs` 作用于列向量时等价于先 rhs 后 self。
         let mut m = [[0.0; 3]; 3];
         for (row, out) in m.iter_mut().enumerate() {
             for (col, value) in out.iter_mut().enumerate() {

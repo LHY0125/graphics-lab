@@ -1,4 +1,8 @@
-//! 列向量齐次变换。观察空间朝向 −Z，透视除法后的深度范围为 [−1,1]。
+//! 4x4 齐次变换、观察矩阵与投影矩阵。
+//!
+//! 统一采用列向量约定：点写成 `[x, y, z, 1]^T`，`p' = M p`；
+//! 复合矩阵 `A * B` 表示先应用 B 再应用 A。观察空间朝向 −Z，
+//! 投影后的 NDC 坐标 x/y/z 都在 [−1,1]，光栅化器再映射到视口。
 
 use std::ops::Mul;
 
@@ -18,6 +22,7 @@ impl Mat4 {
             .map(|row| row.into_iter().zip(v).map(|(a, b)| a * b).sum())
     }
 
+    /// 平移矩阵：平移量放在第 4 列，乘以 `[x, y, z, 1]` 后直接加到坐标上。
     pub fn translation(t: [f64; 3]) -> Self {
         let mut m = Self::IDENTITY;
         for (i, t) in t.into_iter().enumerate() {
@@ -26,6 +31,7 @@ impl Mat4 {
         m
     }
 
+    /// 非均匀缩放：三个对角线元素分别缩放 x/y/z。
     pub fn scale(s: [f64; 3]) -> Self {
         let mut m = Self::IDENTITY;
         for (i, s) in s.into_iter().enumerate() {
@@ -34,7 +40,9 @@ impl Mat4 {
         m
     }
 
-    /// 沿指定坐标轴旋转；旋转轴通过任意点时用 `about` 共轭。
+    /// 绕坐标轴旋转，遵循右手定则；代码只填 3x3 旋转块，平移列保持为零。
+    ///
+    /// 旋转轴通过任意点时用 `about` 共轭。
     pub fn rotation(axis: usize, angle: f64) -> Self {
         let (s, c) = angle.sin_cos();
         let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -46,27 +54,35 @@ impl Mat4 {
         m
     }
 
-    /// 对垂直于 axis 的坐标平面取镜像。
+    /// 对垂直于 `axis` 的坐标平面取镜像；对角线对应分量取 −1。
     pub fn reflect(axis: usize) -> Self {
         let mut m = Self::IDENTITY;
         m.0[axis][axis] = -1.;
         m
     }
 
+    /// 单参数错切：让第 `axis` 个坐标按下一个坐标线性偏移。
+    ///
+    /// 例如 `shear(0, k)` 把 x 改为 `x + k*y`，常用于演示错切保持平行线。
     pub fn shear(axis: usize, amount: f64) -> Self {
         let mut m = Self::IDENTITY;
         m.0[axis][(axis + 1) % 3] = amount;
         m
     }
 
+    /// 把变换改写为绕任意中心 `pivot` 的同一变换。
+    ///
+    /// 形式为 `T(pivot) * M * T(-pivot)`：先把中心移到原点，应用 M，
+    /// 再移回原位置。
     pub fn about(self, pivot: [f64; 3]) -> Self {
         Self::translation(pivot) * self * Self::translation(pivot.map(|x| -x))
     }
 
     /// 左上 3×3 的逆转置，用于变换法线；奇异矩阵退化为恒等。
     ///
-    /// 均匀缩放时它与旋转部分只差一个正标量，但剪切/非均匀缩放必须用
-    /// 逆转置才能保持法线与表面垂直。
+    /// 数学形式是 `(M^{-1})^T`。这里先求余子式矩阵再除以行列式，
+    /// 正好得到逆转置，避免显式求逆。均匀缩放时它与旋转部分只差一个正标量，
+    /// 但剪切/非均匀缩放必须用逆转置才能保持法线与表面垂直。
     pub fn normal_matrix(self) -> [[f64; 3]; 3] {
         let m = self.0;
         let cofactor = [
@@ -94,6 +110,11 @@ impl Mat4 {
         cofactor.map(|row| row.map(|value| value / determinant))
     }
 
+    /// 构造观察矩阵：把相机放到原点、视线朝向 −Z。
+    ///
+    /// 先由 `backward = normalize(eye - target)` 得到相机 z 轴，
+    /// 再用世界 up 叉乘 backward 得到右轴，最后叉乘得到正交的 up 轴；
+    /// 矩阵前三行是三个基向量，第四列把相机位置平移回原点。
     pub fn look_at(eye: [f64; 3], target: [f64; 3]) -> Self {
         let backward = unit(std::array::from_fn(|i| eye[i] - target[i]));
         let right = unit(cross([0., 1., 0.], backward));
@@ -102,6 +123,10 @@ impl Mat4 {
         Self([r, u, b, [0., 0., 0., 1.]])
     }
 
+    /// 透视投影：`f = 1 / tan(fovy/2)`，`w = -z_view`。
+    ///
+    /// 透视除法后 x/y 与 `1/(-z)` 成正比，远处物体自然变小；
+    /// 深度项把近、远平面映射到 NDC 的 −1 和 1。
     pub fn perspective(fovy_radians: f64, aspect: f64, near: f64, far: f64) -> Self {
         let f = 1. / (fovy_radians / 2.).tan();
         Self([
@@ -117,6 +142,8 @@ impl Mat4 {
         ])
     }
 
+    /// 正交投影：没有透视除法，x/y 直接按视景体半高与宽高比缩放；
+    /// 平行线在投影后仍保持平行。
     pub fn orthographic(half_height: f64, aspect: f64, near: f64, far: f64) -> Self {
         Self([
             [1. / (half_height * aspect), 0., 0., 0.],
@@ -131,6 +158,7 @@ impl Mul for Mat4 {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self {
+        // 行主序乘法；对列向量先应用 rhs，再应用 self。
         Self(std::array::from_fn(|i| {
             std::array::from_fn(|j| (0..4).map(|k| self.0[i][k] * rhs.0[k][j]).sum())
         }))

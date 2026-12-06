@@ -1,7 +1,9 @@
 //! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境三种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
-//! 光照采用单方向光 + 环境项的 Blinn–Phong 模型；纹理全部程序化生成，
+//! 光照采用单方向光 + 环境项的 Blinn–Phong 模型：
+//! `I = k_a I_a + k_d max(N·L,0) I_l + k_s max(N·H,0)^n I_l`，
+//! 其中 `H = normalize(L+V)`、`n` 是光泽度。纹理全部程序化生成，
 //! 不读取外部图片，保证离线可复现。
 
 use crate::geometry::geom3d::{cross, dot, unit};
@@ -63,6 +65,9 @@ impl Default for Light {
 }
 
 /// 对一个表面点求颜色；法线不必预先归一化，背面会自动翻向观察者。
+///
+/// 步骤：构造 V/N；按纹理替换基色或扰动法线；计算 N·L 与半程向量 H；
+/// 叠加环境、漫反射和高光；环境纹理最后用反射方向覆盖大部分颜色。
 pub(crate) fn surface(
     normal: [f64; 3],
     world: [f64; 3],
@@ -77,11 +82,13 @@ pub(crate) fn surface(
         [0., 0., 1.],
     );
     let mut normal = normalize_or(normal, [0., 1., 0.]);
+    // 法线朝向观察者，保证从物体内部或背面观察时漫反射仍然是亮的。
     if dot(normal, view) < 0.0 {
         normal = normal.map(|v| -v);
     }
 
     let mut base = material.base;
+    // 颜色纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
     }
@@ -90,6 +97,8 @@ pub(crate) fn surface(
     }
 
     let to_light = normalize_or(light.direction, [0., 1., 0.]);
+    // Lambert 漫反射；halfway 是光线方向与视线方向的角平分线，
+    // 用它代替反射向量可以减少一次点乘，这是 Blinn–Phong 的经典优化。
     let diffuse = dot(normal, to_light).max(0.0);
     let halfway = normalize_or(
         [
@@ -132,6 +141,10 @@ pub(crate) fn checker(uv: [f64; 2]) -> [f64; 3] {
 }
 
 /// 几何纹理：用 8 周期的正弦高度场求切线空间法线扰动。
+///
+/// 高度场 `h(u,v)=0.5 sin(2πfu) sin(2πfv)`，代码取它的两个偏导数作为
+/// 斜率，再沿切线/副切线方向推法线。这里用世界 up 构造近似切线基，
+/// 对球体和立方体足够稳定；严格做法是使用 OBJ 的逐顶点切线。
 fn bump(normal: [f64; 3], uv: [f64; 2]) -> [f64; 3] {
     const FREQUENCY: f64 = 8.0;
     let (sin_u, cos_u) = (uv[0] * std::f64::consts::TAU * FREQUENCY).sin_cos();
@@ -158,6 +171,9 @@ fn bump(normal: [f64; 3], uv: [f64; 2]) -> [f64; 3] {
 }
 
 /// 程序化环境纹理：天顶/地平线/地面渐变 + 一个太阳亮斑。
+///
+/// 输入是反射方向；y 分量决定天空/地面，太阳方向与反射方向的点积
+/// 取高次幂形成小而亮的太阳光斑。
 fn environment(direction: [f64; 3]) -> [f64; 3] {
     let direction = normalize_or(direction, [0., 1., 0.]);
     let sky = if direction[1] >= 0.0 {

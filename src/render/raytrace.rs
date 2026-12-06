@@ -1,5 +1,10 @@
 //! CPU 光线跟踪：球体与棋盘地面、硬阴影、递归反射与超采样。
 //!
+//! 每条光线写成 `P(t)=O+tD`（D 为单位向量）。与球体求交得到一元二次方程
+//! `t²+2bt+c=0`，取最近的正根；与地面 y=常量求交只需一次除法。
+//! 命中后向光源发射阴影射线判断遮挡，再按反射率递归追踪反射光线。
+//! 主光线在像素内做规则网格超采样，最后做 gamma 编码。
+//!
 //! 场景完全程序化，不依赖外部资源。渲染是确定性的：同一组参数必然得到
 //! 同一张图，便于报告截图与回归测试。
 
@@ -90,6 +95,10 @@ impl Scene {
 }
 
 /// 渲染一帧：`samples` 是每轴超采样数（2 表示 2×2）。
+///
+/// 先由 eye/target 构造 forward、right、up 三个正交基；每个子采样点
+/// 在像素内均匀偏移，映射到视锥后生成方向。所有子采样颜色取平均，
+/// 相当于在像素面积上做规则网格积分，减少边缘锯齿。
 pub(crate) fn render(
     width: usize,
     height: usize,
@@ -155,6 +164,10 @@ pub(crate) fn render(
     (pixels, stats)
 }
 
+/// 追踪一条光线：求最近交点，叠加环境/漫反射/高光，再按需递归反射。
+///
+/// `depth` 是当前反弹次数，达到 `MAX_DEPTH` 后停止递归，避免无限反射。
+/// 阴影射线从命中点沿法线偏移 `EPSILON` 出发，防止立刻与自身相交。
 fn trace(
     scene: &Scene,
     ray: Ray,
@@ -215,6 +228,10 @@ fn trace(
     color
 }
 
+/// 在球体与地面中找最近的、落在 `(t_min,t_max)` 内的交点。
+///
+/// 每个候选都先用 t 过滤，再与当前最近距离比较；地面是解析平面，
+/// 只有光线不平行于地面时才求交。
 fn intersect_scene(scene: &Scene, ray: Ray, t_min: f64, t_max: f64) -> Option<(Hit, f64)> {
     let mut closest: Option<(Hit, f64)> = None;
 
@@ -265,6 +282,9 @@ fn intersect_scene(scene: &Scene, ray: Ray, t_min: f64, t_max: f64) -> Option<(H
     closest
 }
 
+/// 球体求交：把 `P(t)=O+tD` 代入 `|P-C|²=r²`，得到
+/// `t² + 2(O-C)·D t + (|O-C|²-r²) = 0`。因为 D 是单位向量，
+/// 一次项系数就是 `b=(O-C)·D`，判别式为 `b²-c`。
 fn intersect_sphere(ray: Ray, sphere: &Sphere) -> Option<f64> {
     let offset = sub(ray.origin, sphere.center);
     let b = dot(offset, ray.direction);
@@ -285,6 +305,7 @@ fn intersect_sphere(ray: Ray, sphere: &Sphere) -> Option<f64> {
     }
 }
 
+/// 未命中任何物体时的天空颜色：按方向 y 分量在地平线和天顶之间插值。
 fn sky(direction: [f64; 3]) -> [f64; 3] {
     let t = (direction[1] * 0.5 + 0.5).clamp(0.0, 1.0);
     let horizon = [0.62, 0.72, 0.86];
@@ -296,6 +317,7 @@ fn sky(direction: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// 线性颜色量化为 8 位 sRGB：先 clamp，再取 1/2.2 次幂做近似 gamma 编码。
 fn encode(color: [f64; 3]) -> u32 {
     let channel = |value: f64| (value.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u32;
     (channel(color[0]) << 16) | (channel(color[1]) << 8) | channel(color[2])

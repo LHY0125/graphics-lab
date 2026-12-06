@@ -96,6 +96,10 @@ impl App {
         }
     }
 
+    /// 每帧入口：F7 页首次进入或参数变化时重算光线跟踪，其余页面只重绘 UI。
+    ///
+    /// 光追结果缓存在 `rt_image`，避免 60 FPS 下每帧重复追踪同一张图；
+    /// 切换阴影/反射开关或按 R 时把缓存置空，下一帧自然重算。
     pub(crate) fn render(&mut self) {
         if self.mode == 6 && self.rt_image.is_none() {
             let (image, stats) = raytrace::render(
@@ -111,7 +115,12 @@ impl App {
         pages::draw(self);
     }
 
-    /// 二维复合变换：先缩放/镜像/错切/旋转，再绕任意中心应用，最后平移。
+    /// 二维复合变换，按矩阵从右到左作用于点：
+    ///
+    /// `T(shift) * T(pivot) * R * H * M * S * T(-pivot)`
+    ///
+    /// 即先把变换中心移到原点，依次做缩放、镜像、错切、旋转，再移回中心，
+    /// 最后叠加用户平移。`about` 内部就是这一对平移的共轭。
     pub(crate) fn transform_2d(&self) -> Mat3 {
         let operation = Mat3::rotation(self.angle)
             * Mat3::shear(self.shear, 0.0)

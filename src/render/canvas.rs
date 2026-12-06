@@ -1,5 +1,6 @@
 //! CPU 软件光栅化画布：像素、直线、圆、三角形、矩形与二进制 PPM 输出。
 //!
+//! 画布持有物理像素缓冲；绘制接口接收逻辑坐标，内部乘 `scale` 再取整。
 //! 颜色统一为 `0x00RRGGBB`，坐标原点在左上角，y 轴向下。
 //! 所有绘制接口都允许坐标越界：内部按需裁剪或忽略，不会索引越界。
 
@@ -83,6 +84,8 @@ impl Canvas {
         let background = self.pixels[index];
         let weight = alpha as u32;
         let inverse = 255 - weight;
+        // 逐通道做 `(前景*a + 背景*(255-a) + 127) / 255`；
+        // 加 127 是为了四舍五入而不是截断。
         let channel = |shift: u32| {
             (((color >> shift) & 0xFF) * weight + ((background >> shift) & 0xFF) * inverse + 127)
                 / 255
@@ -119,6 +122,8 @@ impl Canvas {
         let sx = if x0 < x1 { 1 } else { -1 };
         let dy = -(y1 - y0).abs();
         let sy = if y0 < y1 { 1 } else { -1 };
+        // Bresenham 的误差项等价于“当前像素中心到理想直线的距离”的两倍：
+        // 每走一步更新 err；e2 越过 dy 时走 x，越过 dx 时走 y。
         let mut err = dx + dy;
 
         loop {
@@ -184,6 +189,8 @@ impl Canvas {
 
         let mut x = r;
         let mut y = 0i64;
+        // 从 (r,0) 开始，决策变量 err=1-r 近似比较中点到圆弧的内外；
+        // 根据 err 的符号选择只向右，或同时向右上，维持圆周误差在半个像素内。
         let mut err = 1 - r;
         while x >= y {
             self.put(cx + x, cy + y, color);
@@ -252,6 +259,8 @@ impl Canvas {
         for y in y0..=y1 {
             let row = y as usize * self.width;
             for x in x0..=x1 {
+                // 对三条有向边分别求叉积；点在三角形内部时三个符号相同。
+                // area 的符号给出环绕方向，因此顺时针/逆时针两种顶点顺序都能填充。
                 let q = [x as i128, y as i128];
                 let e0 = edge(p[1], p[2], q);
                 let e1 = edge(p[2], p[0], q);

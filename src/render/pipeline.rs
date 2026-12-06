@@ -1,9 +1,10 @@
 //! 齐次空间裁剪、透视除法与三角形重心坐标光栅化。
 //!
-//! 每个三角形先经 MVP 进入裁剪空间，在除以 `w` 之前用六个齐次平面
-//! `x±w`、`y±w`、`z±w` 做 Sutherland–Hodgman 裁剪；裁剪会同时插值
-//! 世界坐标、法线与 UV。裁剪后的多边形扇形拆成屏幕空间三角形，再做
-//! 背面剔除与 Z-buffer 填充。
+//! 每帧对每个三角形执行固定顺序：
+//! 模型 → 观察 → 投影 → 六平面齐次裁剪 → 透视除法 → 视口映射
+//! → 背面判定 → Z-buffer 深度测试 → 属性插值/着色。
+//! 裁剪发生在除以 `w` 之前，因此近平面后的顶点不会被错误地翻转；
+//! 属性在屏幕空间按 `1/w` 透视校正，深度则直接插值 `z/w`。
 //!
 //! 着色支持均匀（每个三角形一次）、平滑（顶点着色后插值）与 Phong
 //! （逐像素插值法线）三种模式；纹理支持颜色、几何（法线扰动）与环境。
@@ -170,6 +171,8 @@ impl Rasterizer {
                 continue;
             };
 
+            // 先把三个顶点变换到世界空间：位置用模型矩阵，法线用逆转置矩阵。
+            // 面法线由世界空间两条边的叉积得到，作为缺少顶点法线时的回退。
             let world = [p0, p1, p2].map(|p| {
                 let w = options.model.apply([p[0], p[1], p[2], 1.0]);
                 [w[0], w[1], w[2]]
@@ -229,6 +232,9 @@ impl Rasterizer {
             }
 
             let mut polygon_len = 3;
+            // 六个平面是 x≥−w、x≤w、y≥−w、y≤w、z≥−w、z≤w；
+            // 只要有一个顶点在平面外，就用 Sutherland–Hodgman 逐平面裁成凸多边形。
+            // 全部在内是常见快速路径，省去分配与插值。
             if !all_planes_inside(&polygon, polygon_len) {
                 let mut scratch = [PolyVertex::default(); POLY_CAPACITY];
                 for plane in 0..CLIP_PLANES {
@@ -252,6 +258,8 @@ impl Rasterizer {
                     valid = false;
                     break;
                 }
+                // 透视除法得到 NDC；x/y 从 [-1,1] 映射到视口，
+                // y 取反是因为屏幕坐标向下。1/w 留到属性插值时做透视校正。
                 let inverse_w = 1.0 / w;
                 let nx = x * inverse_w;
                 let ny = y * inverse_w;
@@ -272,6 +280,7 @@ impl Rasterizer {
             }
 
             // 用闭合多边形面积判断朝向；NDC 为 y 向上，正面积即逆时针正面。
+            // screen 面积用于识别投影后退化（面积接近 0）的三角形。
             let mut area_ndc = 0.0;
             let mut area_screen = 0.0;
             let ndc = polygon.map(|vertex| {
@@ -321,7 +330,8 @@ impl Rasterizer {
                 Shading::Gouraud | Shading::Phong => None,
             };
 
-            // 凸多边形扇形三角化：裁剪后 n 个顶点产生 n-2 个三角形。
+            // 凸多边形扇形三角化：以第 0 个顶点为公共点，n 个顶点产生 n-2 个三角形。
+            // 裁剪只增加顶点、不改变凸性，因此扇形不会越过原多边形。
             stats.triangles += polygon_len - 2;
             for i in 1..polygon_len - 1 {
                 self.raster_triangle(
@@ -400,6 +410,8 @@ impl Rasterizer {
             let py = y as f64 + 0.5;
             for x in x0..=x1 {
                 let px = x as f64 + 0.5;
+                // 三个边函数是有符号面积的两倍；除以总面积后就是重心坐标
+                // λ_a、λ_b、λ_c。点在三角形内部等价于三个 λ 同号。
                 let edge_ab = edge(a, b, [px, py, 0.0]);
                 let edge_bc = edge(b, c, [px, py, 0.0]);
                 let edge_ca = edge(c, a, [px, py, 0.0]);
@@ -421,6 +433,8 @@ impl Rasterizer {
                 }
 
                 // 三个边函数恰好是顶点 A/B/C 的重心坐标乘以面积。
+                // 屏幕空间的 z 已经过透视除法，是 x/y 的仿射函数，
+                // 所以直接线性插值即可作为深度值；越小越靠近相机。
                 let z = (edge_bc * a[2] + edge_ca * b[2] + edge_ab * c[2]) / area;
                 if !z.is_finite() {
                     continue;
@@ -454,6 +468,8 @@ impl Rasterizer {
                 }
 
                 // 透视校正：先插值 1/w 与 attribute/w，再除以插值后的 1/w。
+                // 公式为 attr = (Σ λ_i attr_i / w_i) / (Σ λ_i / w_i)，
+                // 这样屏幕空间线性插值不会让远处纹理出现拉伸/扭曲。
                 let weight_a = edge_bc / area;
                 let weight_b = edge_ca / area;
                 let weight_c = edge_ab / area;
@@ -527,6 +543,9 @@ fn finite4(value: [f64; 4]) -> bool {
 }
 
 /// 点在六个齐次平面内的有符号距离；非负表示保留。
+///
+/// 六个平面分别是 `x+w`、`w-x`、`y+w`、`w-y`、`z+w`、`w-z`。
+/// 对三角形内部点，这些距离都是 w 的线性函数，因此可以直接插值求交点。
 fn plane_distance(vertex: &PolyVertex, plane: usize) -> f64 {
     match plane {
         0 => vertex.clip[0] + vertex.clip[3],
@@ -581,6 +600,8 @@ fn clip_against_plane(
             if !denominator.is_finite() || denominator == 0.0 {
                 return 0;
             }
+            // 距离沿边线性变化：d(t)=d_prev+t(d_cur-d_prev)，
+            // 令 d(t)=0 得 t=d_prev/(d_prev-d_cur)，再用同一条边插值属性。
             let t = (previous_distance / denominator).clamp(0.0, 1.0);
             if output_len >= POLY_CAPACITY {
                 return 0;

@@ -1,4 +1,8 @@
 //! 七个演示页与窗口内的页眉、页脚和面板文字。
+//!
+//! 每页左侧是 670×484 左右的演示视口，右侧 202 宽的状态/图例面板；
+//! 页眉显示课程名，页脚列出当前页键位。页面只负责组织场景和调用
+//! `render` 下的光栅化/光追模块，具体算法不在这里实现。
 
 use crate::geometry::geom2d;
 use crate::geometry::geom3d::Mat4;
@@ -62,6 +66,8 @@ fn transforms(app: &mut App) {
     let (left, top) = (32, 84);
     app.canvas.fill_rect(left, top, 670, 478, 0x000C111A);
     grid(&mut app.canvas, left, top, 670, 478);
+    // 先画固定的灰色参考轮廓，再用当前复合矩阵变换同一组点。
+    // 金色十字同时标出用户中心和原始中心，便于观察“绕任意点”是否保持不动。
     let local = [[-84., -57.], [94., -38.], [77., 66.], [-74., 83.]];
     let before: Vec<_> = local.iter().map(|p| [p[0] + 230., p[1] + 290.]).collect();
     let affine = app.transform_2d();
@@ -118,6 +124,8 @@ fn clipping(app: &mut App) {
             COLOR_TEXT,
         );
     }
+    // 四条测试线分别覆盖：两点在外、上下穿过、一端在外、与边界共线。
+    // 灰线是原始线段，彩色线是当前算法裁剪后的可见部分。
     let segments = [
         ([-100., 240.], [590., 348.]),
         ([260., 80.], [420., 490.]),
@@ -164,7 +172,10 @@ fn model(app: &mut App) {
     app.canvas.fill_rect(left, top, view_w, view_h, 0x000C111A);
     grid(&mut app.canvas, left, top, view_w as i32, view_h as i32);
 
-    // 一点透视把相机放在 z 轴上，两点透视抬高到 y=0，三点透视再加俯仰。
+    // 投影方式靠相机位置区分：一点透视把相机放在 z 轴上，只有 z 方向
+    // 的平行线汇聚；两点透视把相机抬到 y=0，竖直边保持平行，x/z 两组
+    // 平行线各有一个灭点；三点透视再给相机 y 方向高度，三个轴都汇聚。
+    // 正交投影不除以 w，所有平行线保持平行。
     let eye = match app.projection {
         Projection::OnePoint => [0., 0., 6.],
         Projection::TwoPoint => [4.5, 0., 4.5],
@@ -295,6 +306,9 @@ fn lighting(app: &mut App) {
     let (left, top) = (32, 84);
     let (view_projection, eye) = sphere_stage(app);
     let (raster_left, raster_top) = app.canvas.physical_point(left, top);
+    // 三个球体使用完全相同的网格、相机、材质和光源，只切换着色模式：
+    // Flat 每个三角形用面法线算一次；Gouraud 在三个顶点算色后插值；
+    // Phong 插值法线，再对每个像素调用一次光照函数。
     let modes = [Shading::Flat, Shading::Gouraud, Shading::Phong];
     let names = ["均匀着色", "平滑着色", "Phong"];
     for (i, (&shading, name)) in modes.iter().zip(names).enumerate() {
@@ -354,6 +368,8 @@ fn textures(app: &mut App) {
     let (left, top) = (32, 84);
     let (view_projection, eye) = sphere_stage(app);
     let (raster_left, raster_top) = app.canvas.physical_point(left, top);
+    // 同一球体分别采样颜色棋盘、正弦高度场扰动法线、环境反射；
+    // 三者都使用 Phong 着色，方便对比“改基色/改法线/改环境光”的差异。
     let modes = [Texture::Color, Texture::Bump, Texture::Environment];
     let names = ["颜色", "凹凸", "环境"];
     for (i, (&texture, name)) in modes.iter().zip(names).enumerate() {
@@ -422,6 +438,9 @@ fn textures(app: &mut App) {
 }
 
 /// 页 7：CPU 光线跟踪，含硬阴影与递归反射。
+///
+/// 光追图分辨率与左侧视口一致；`blit` 时按 1.5 倍物理像素放大。
+/// `rt_image` 为空表示需要重算，渲染完成后缓存到 `App`，后续帧直接贴图。
 fn raytrace_page(app: &mut App) {
     let (left, top) = (32, 84);
     app.canvas
@@ -495,6 +514,9 @@ fn raytrace_page(app: &mut App) {
 }
 
 /// 光照/纹理页共用的暗色舞台、相机与深度清理。
+///
+/// 相机在 (0,0,7.6) 看向原点，40° 垂直视场；每页绘制前清空深度，
+/// 避免上一页的 Z 值残留影响本页遮挡。
 fn sphere_stage(app: &mut App) -> (Mat4, [f64; 3]) {
     let (left, top) = (32, 84);
     app.canvas.fill_rect(left, top, 670, 484, 0x000A0E16);

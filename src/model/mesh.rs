@@ -58,7 +58,8 @@ impl Mesh {
 
         for (line_index, raw_line) in source.lines().enumerate() {
             let line_number = line_index + 1;
-            // 行内注释在 `#` 之后，直接截断；空行跳过。
+            // 行内注释在 `#` 之后，直接截断；空行跳过。OBJ 不要求
+            // 顶点、纹理和法线出现在同一行，这里先分别收集，最后统一索引。
             let line = raw_line.split('#').next().unwrap_or("").trim();
             if line.is_empty() {
                 continue;
@@ -86,6 +87,7 @@ impl Mesh {
         }
 
         // 属性必须完整才启用：部分面缺 vt/vn 时整张网格回退到生成属性。
+        // 这样光栅化阶段拿到的 normals/uvs 始终与 vertices 等长。
         let use_uv = !texcoords.is_empty()
             && faces
                 .iter()
@@ -96,6 +98,9 @@ impl Mesh {
                 .all(|face| face.iter().all(|corner| corner.normal.is_some()));
 
         let mut mesh = Self::default();
+        // OBJ 的同一个位置在不同面上可以带不同 uv/normal；用
+        // (position, texcoord, normal) 三元组做键，把一个位置拆成多个
+        // 渲染顶点，才能让立方体每个面拥有独立的法线与 UV。
         let mut vertex_map: HashMap<(usize, usize, usize), usize> = HashMap::new();
         for face in &faces {
             let mut indices = Vec::with_capacity(face.len());
@@ -129,7 +134,8 @@ impl Mesh {
                 };
                 indices.push(index);
             }
-            // 面已在解析时验证为平面凸多边形，直接扇形三角化。
+            // 面已在解析时验证为平面凸多边形，直接以第 0 个顶点为公共点
+            // 扇形三角化；这样无需耳切法也能保证三角形不越出多边形。
             for i in 1..indices.len() - 1 {
                 mesh.triangles
                     .push([indices[0], indices[i], indices[i + 1]]);
@@ -232,6 +238,8 @@ impl Mesh {
     }
 
     fn generate_normals(&mut self) {
+        // 叉积的模长正比于三角形面积，因此直接累加未归一化的面法线，
+        // 就得到“面积加权”的顶点法线；大三角形对平滑结果影响更大。
         let mut normals = vec![[0.0; 3]; self.vertices.len()];
         for triangle in &self.triangles {
             let [a, b, c] = triangle.map(|index| self.vertices[index]);
@@ -253,6 +261,8 @@ impl Mesh {
     }
 
     fn generate_uvs(&mut self) {
+        // 缺少 vt 时，用 x/z 包围盒做平面投影：把模型俯视投影到单位方形，
+        // 作为最简纹理坐标；它不适合复杂曲面，但足以演示棋盘纹理。
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
         for vertex in &self.vertices {
@@ -406,7 +416,7 @@ fn resolve_position(
         return Err(ObjError::new(line, format!("面索引 `{token}` 不能为 0")));
     }
     let resolved = if raw > 0 {
-        // OBJ 正索引从 1 开始。
+        // OBJ 正索引从 1 开始，转换为从 0 开始。
         let index = usize::try_from(raw - 1)
             .map_err(|_| ObjError::new(line, format!("面索引 `{token}` 超出范围")))?;
         if index >= count {
@@ -417,7 +427,7 @@ fn resolve_position(
         }
         index
     } else {
-        // 负索引相对当前已读记录：-1 是最后一个。
+        // 负索引相对当前已读记录：-1 是最后一个，-count 是第一个。
         let offset = usize::try_from(raw.unsigned_abs())
             .map_err(|_| ObjError::new(line, format!("面索引 `{token}` 超出范围")))?;
         if offset == 0 || offset > count {
