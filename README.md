@@ -104,8 +104,9 @@ cargo fmt --check
 - `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
   依赖 python-docx、Pillow、pywin32 与本机 Word；界面截图由 `--shot` 转换。
 - `docs/assets/report/`：七页界面截图，以及 `fig2_1_architecture.drawio`、
-  `fig2_2_pipeline.drawio` 两份 draw.io 流程图源文件和导出的 PNG。修改流程图后
-  用 draw.io CLI 重新导出 PNG 即可。
+  `fig2_2_pipeline.drawio` 两份流程图源文件和对应的 `.drawio.svg` 矢量导出。
+  修改流程图后用 draw.io 重新导出 SVG；`docs/build_report.py` 由 Word 把 SVG 嵌入
+  DOCX，并保存 PNG 回退副本。
 
 注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级；本实现未包含
 折射、软阴影、纹理图片读取等扩展。
