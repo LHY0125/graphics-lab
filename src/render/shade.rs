@@ -1,4 +1,3 @@
-//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片四种纹理。
 //! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片/法线五种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
@@ -30,7 +29,6 @@ pub(crate) enum Texture {
     Bump,
     /// 环境纹理：按反射方向采样程序化天空。
     Environment,
-    /// Blender 导出的 PNG 贴图。
     /// Blender 导出的 PNG 基色贴图。
     Image,
     /// Blender 导出的基色 PNG + 切线空间法线贴图。
@@ -99,7 +97,6 @@ pub(crate) fn surface(
     // 颜色/图片纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
-    } else if texture == Texture::Image {
     } else if texture == Texture::Image || texture == Texture::NormalMap {
         base = image_texture().sample(uv);
     }
