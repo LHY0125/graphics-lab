@@ -6,7 +6,7 @@
 //! 单次 `draw_mesh` 只使用栈上的定长多边形缓冲，不会为三角形分配堆内存。
 
 use crate::canvas::Canvas;
-use crate::math3::Mat4;
+use crate::geom3d::Mat4;
 use crate::mesh::Mesh;
 
 /// 齐次裁剪平面数量：左右上下近远。

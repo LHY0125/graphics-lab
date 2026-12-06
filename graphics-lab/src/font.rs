@@ -1,9 +1,10 @@
-//! 用固定 5×7 位图字形绘制操作提示，不依赖系统字体。
+//! 5×7 位图字体：屏幕文字全部由此绘制，不依赖系统字体。
 
 use crate::canvas::Canvas;
 
-pub(crate) fn label(canvas: &mut Canvas, x: i32, y: i32, s: &str, scale: i32, color: u32) {
-    for (i, ch) in s.bytes().enumerate() {
+/// 在 `(x, y)` 处绘制一行大写文本；`scale` 为整数放大倍数。
+pub(crate) fn draw(canvas: &mut Canvas, x: i32, y: i32, text: &str, scale: i32, color: u32) {
+    for (i, ch) in text.bytes().enumerate() {
         for (row, mask) in glyph(ch).into_iter().enumerate() {
             for col in 0..5 {
                 if mask & (16 >> col) != 0 {
