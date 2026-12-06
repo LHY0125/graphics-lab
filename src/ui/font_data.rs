@@ -16,7 +16,7 @@ pub(crate) const BODY_ADVANCES: &[u8] = &[
 ];
 pub(crate) const BODY_CELL_W: usize = 18;
 pub(crate) const BODY_CELL_H: usize = 20;
-pub(crate) const BODY_GLYPHS: &[u8] = include_bytes!("../assets/ui_font_body.bin");
+pub(crate) const BODY_GLYPHS: &[u8] = include_bytes!("../../assets/ui_font_body.bin");
 
 pub(crate) const TITLE_CHARS: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~—一三两个中二交体保像元充光全八关冲凸凹出函切创制前剔剪动匀化区单友反变口台后向图圆地均型基填境天太失存学实察射已常平度建开弦弹强形影心或扰投换放数新方旋无时更本机材来染查栅栋样梁检棋模橙次正法泽深渲滑灰点照环球理盘直着码移空窗第管素纹线绘维缓编缩耗自色裁观角请象败质超跟踪转输边追退逐部采重错键镜阳阴限除青面页顶颜验高（）：";
 pub(crate) const TITLE_ADVANCES: &[u8] = &[
@@ -34,4 +34,4 @@ pub(crate) const TITLE_ADVANCES: &[u8] = &[
 ];
 pub(crate) const TITLE_CELL_W: usize = 26;
 pub(crate) const TITLE_CELL_H: usize = 29;
-pub(crate) const TITLE_GLYPHS: &[u8] = include_bytes!("../assets/ui_font_title.bin");
+pub(crate) const TITLE_GLYPHS: &[u8] = include_bytes!("../../assets/ui_font_title.bin");

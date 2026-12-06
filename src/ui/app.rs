@@ -1,11 +1,11 @@
 //! 应用状态与交互：页面分派、变换参数与键盘映射。
 
-use crate::canvas::Canvas;
-use crate::geom2d::Mat3;
-use crate::mesh::Mesh;
-use crate::pages;
-use crate::pipeline::Rasterizer;
-use crate::raytrace;
+use crate::geometry::geom2d::Mat3;
+use crate::model::mesh::Mesh;
+use crate::render::canvas::Canvas;
+use crate::render::pipeline::Rasterizer;
+use crate::render::raytrace;
+use crate::ui::pages;
 use minifb::{Key, KeyRepeat, Window};
 use std::path::Path;
 
@@ -66,7 +66,7 @@ impl App {
         Self {
             canvas: Canvas::new_scaled(WIDTH, HEIGHT, UI_SCALE),
             rasterizer: Rasterizer::new(1005, 726),
-            cube: Mesh::from_obj(include_str!("../assets/cube.obj"))
+            cube: Mesh::from_obj(include_str!("../../assets/cube.obj"))
                 .expect("嵌入的立方体 OBJ 必须有效")
                 .normalized(),
             sphere: Mesh::sphere(40, 24),

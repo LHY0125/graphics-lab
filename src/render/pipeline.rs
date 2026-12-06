@@ -8,10 +8,10 @@
 //! 着色支持均匀（每个三角形一次）、平滑（顶点着色后插值）与 Phong
 //! （逐像素插值法线）三种模式；纹理支持颜色、几何（法线扰动）与环境。
 
-use crate::canvas::Canvas;
-use crate::geom3d::{cross, Mat4};
-use crate::mesh::Mesh;
-use crate::shade::{self, Light, Material, Shading, Texture};
+use crate::geometry::geom3d::{cross, Mat4};
+use crate::model::mesh::Mesh;
+use crate::render::canvas::Canvas;
+use crate::render::shade::{self, Light, Material, Shading, Texture};
 
 /// 齐次裁剪平面数量：左右上下近远。
 const CLIP_PLANES: usize = 6;

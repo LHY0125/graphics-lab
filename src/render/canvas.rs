@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
-use crate::geom2d::{clip_liang_barsky, Rect};
+use crate::geometry::geom2d::{clip_liang_barsky, Rect};
 
 /// 行优先存放的 RGB 画布。
 #[derive(Clone, Debug, PartialEq)]

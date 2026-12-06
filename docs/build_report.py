@@ -977,7 +977,7 @@ appendix_heading = heading("附录 A 关键代码", 1)
 appendix_heading.paragraph_format.page_break_before = True
 heading("A.1 透视校正属性插值", 2)
 body(
-    "以下代码位于 src/pipeline.rs，负责在屏幕空间用 1/w 加权插值法线、世界坐标与 UV；"
+    "以下代码位于 src/render/pipeline.rs，负责在屏幕空间用 1/w 加权插值法线、世界坐标与 UV；"
     "Gouraud 颜色也走同一套权重。"
 )
 code_block(

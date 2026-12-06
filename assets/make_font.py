@@ -3,8 +3,8 @@
 用法（uv 环境，需 Pillow）：
     D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe assets/make_font.py
 
-脚本扫描 src/pages.rs 与 src/main.rs 的字符串字面量，连同全部可打印 ASCII，
-生成正文 16px、标题 24px 两套 alpha 字形，写入 assets/*.bin 与 src/font_data.rs。
+脚本扫描 src/ui/pages.rs 与 src/main.rs 的字符串字面量，连同全部可打印 ASCII，
+生成正文 16px、标题 24px 两套 alpha 字形，写入 assets/*.bin 与 src/ui/font_data.rs。
 字形来自 Noto Sans SC（SIL Open Font License 1.1）。
 """
 
@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 FONT_PATH = Path("C:/Windows/Fonts/NotoSansSC-VF.ttf")
-SOURCES = [ROOT / "src/pages.rs", ROOT / "src/main.rs"]
+SOURCES = [ROOT / "src/ui/pages.rs", ROOT / "src/main.rs"]
 
 
 def rust_string(value: str) -> str:
@@ -66,7 +66,7 @@ def make_atlas(prefix: str, size: int, chars: list[str]) -> list[str]:
         "];",
         f"pub(crate) const {prefix}_CELL_W: usize = {cell_w};",
         f"pub(crate) const {prefix}_CELL_H: usize = {cell_h};",
-        f"pub(crate) const {prefix}_GLYPHS: &[u8] = include_bytes!(\"../assets/ui_font_{prefix.lower()}.bin\");",
+        f"pub(crate) const {prefix}_GLYPHS: &[u8] = include_bytes!(\"../../assets/ui_font_{prefix.lower()}.bin\");",
         "",
     ]
     return lines
@@ -81,7 +81,7 @@ def main() -> None:
     ]
     lines += make_atlas("BODY", 16, chars)
     lines += make_atlas("TITLE", 24, chars)
-    (ROOT / "src/font_data.rs").write_text(
+    (ROOT / "src/ui/font_data.rs").write_text(
         "\n".join(lines), encoding="utf-8", newline="\n"
     )
 

@@ -47,21 +47,22 @@ cargo run --release -- --shot
 
 ## 代码结构
 
+模块按职责分为四组：`ui/` 负责应用状态、页面与字体，`render/` 负责画布、光栅化、着色与光追，`geometry/` 负责二维/三维数学，`model/` 负责网格模型；`main.rs` 只保留入口。
 
 | 文件              | 职责                                             |
 | ------------------- | -------------------------------------------------- |
 | `src/main.rs`     | 平台入口：窗口事件循环与 `--shot` 出图           |
-| `src/app.rs`      | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
-| `src/pages.rs`    | 七页绘制，以及页眉、页脚、网格与面板文字         |
-| `src/font.rs`     | 中文位图字体绘制（正文 16px、标题 24px）           |
-| `src/font_data.rs` | 由脚本生成的字形索引、步进与二进制图集引用        |
-| `src/canvas.rs`   | 帧缓冲、逻辑坐标缩放、基本图元、混合与 PPM         |
-| `src/geom2d.rs`   | 矩形、两种直线裁剪、3×3 仿射矩阵                |
-| `src/geom3d.rs`   | 4×4 变换、法线矩阵、LookAt、正交与透视投影      |
-| `src/mesh.rs`     | OBJ 读取（v/vt/vn）、属性补全、程序化球体        |
-| `src/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色   |
-| `src/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境纹理            |
-| `src/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码        |
+| `src/ui/app.rs`      | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
+| `src/ui/pages.rs`    | 七页绘制，以及页眉、页脚、网格与面板文字         |
+| `src/ui/font.rs`     | 中文位图字体绘制（正文 16px、标题 24px）           |
+| `src/ui/font_data.rs` | 由脚本生成的字形索引、步进与二进制图集引用        |
+| `src/render/canvas.rs`   | 帧缓冲、逻辑坐标缩放、基本图元、混合与 PPM         |
+| `src/geometry/geom2d.rs`   | 矩形、两种直线裁剪、3×3 仿射矩阵                |
+| `src/geometry/geom3d.rs`   | 4×4 变换、法线矩阵、LookAt、正交与透视投影      |
+| `src/model/mesh.rs`     | OBJ 读取（v/vt/vn）、属性补全、程序化球体        |
+| `src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色   |
+| `src/render/shade.rs`    | Blinn–Phong 光照与颜色/几何/环境纹理            |
+| `src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码        |
 
 ## 实现要点
 
@@ -76,7 +77,7 @@ cargo run --release -- --shot
 - **界面与字体**：界面文案全部为中文；正文 16px、标题 24px，字形由
   Noto Sans SC（SIL OFL 1.1）离屏栅格化后以 alpha 图集嵌入，运行时不需要
   系统字体。`assets/make_font.py` 扫描界面字符串重新生成
-  `src/font_data.rs` 与 `assets/ui_font_*.bin`。
+  `src/ui/font_data.rs` 与 `assets/ui_font_*.bin`。
 - **高清布局**：画布保持 960×640 逻辑坐标，所有图元、文字和面板按 1.5 倍
   换算到 1440×960 物理像素；光栅化器与光追图也按物理分辨率工作。
 

@@ -4,7 +4,7 @@
 //! 光照采用单方向光 + 环境项的 Blinn–Phong 模型；纹理全部程序化生成，
 //! 不读取外部图片，保证离线可复现。
 
-use crate::geom3d::{cross, dot, unit};
+use crate::geometry::geom3d::{cross, dot, unit};
 
 /// 着色方式。`Off` 保留旧的调色板纯色填充。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

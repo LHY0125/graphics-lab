@@ -1,20 +1,13 @@
 //! 平台入口：`--shot` 批量出图，否则打开窗口并进入事件循环。
 
-mod app;
-mod canvas;
-mod font;
-mod font_data;
-mod geom2d;
-mod geom3d;
-mod mesh;
-mod pages;
-mod pipeline;
-mod raytrace;
-mod shade;
+mod geometry;
+mod model;
+mod render;
+mod ui;
 
-use app::App;
 use minifb::{Key, Window, WindowOptions};
 use std::path::Path;
+use ui::app::App;
 
 #[cfg(windows)]
 #[link(name = "user32")]

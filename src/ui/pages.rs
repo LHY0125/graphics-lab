@@ -1,12 +1,12 @@
 //! 七个演示页与窗口内的页眉、页脚和面板文字。
 
-use crate::app::{App, Projection, RT_HEIGHT, RT_PIXEL_HEIGHT, RT_PIXEL_WIDTH, RT_WIDTH};
-use crate::canvas::Canvas;
-use crate::font;
-use crate::geom2d;
-use crate::geom3d::Mat4;
-use crate::pipeline;
-use crate::shade::{Light, Material, Shading, Texture};
+use crate::geometry::geom2d;
+use crate::geometry::geom3d::Mat4;
+use crate::render::canvas::Canvas;
+use crate::render::pipeline;
+use crate::render::shade::{Light, Material, Shading, Texture};
+use crate::ui::app::{App, Projection, RT_HEIGHT, RT_PIXEL_HEIGHT, RT_PIXEL_WIDTH, RT_WIDTH};
+use crate::ui::font;
 
 pub(crate) const COLOR_BG: u32 = 0x00101622;
 const COLOR_PANEL: u32 = 0x00182030;
@@ -540,7 +540,7 @@ fn crosshair(canvas: &mut Canvas, x: i32, y: i32) {
 }
 
 fn header(canvas: &mut Canvas, mode: usize) {
-    canvas.fill_rect(0, 0, crate::app::WIDTH, 64, 0x000B0F16);
+    canvas.fill_rect(0, 0, crate::ui::app::WIDTH, 64, 0x000B0F16);
     font::draw(
         canvas,
         28,
@@ -560,7 +560,7 @@ fn header(canvas: &mut Canvas, mode: usize) {
 }
 
 fn controls(canvas: &mut Canvas, mode: usize) {
-    canvas.fill_rect(0, 580, crate::app::WIDTH, 60, 0x000B0F16);
+    canvas.fill_rect(0, 580, crate::ui::app::WIDTH, 60, 0x000B0F16);
     let pages = [
         (18, "F1 图元"),
         (104, "F2 变换"),

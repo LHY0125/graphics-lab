@@ -3,7 +3,7 @@
 //! 场景完全程序化，不依赖外部资源。渲染是确定性的：同一组参数必然得到
 //! 同一张图，便于报告截图与回归测试。
 
-use crate::geom3d::{cross, dot, unit};
+use crate::geometry::geom3d::{cross, dot, unit};
 use std::time::Instant;
 
 /// 递归反射的最大深度（主光线之外的额外反弹次数）。

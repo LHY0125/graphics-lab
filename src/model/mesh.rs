@@ -621,7 +621,7 @@ f 1 2 3 4
 
     #[test]
     fn cube_uvs_and_normals_are_split_per_face() {
-        let mesh = Mesh::from_obj(include_str!("../assets/cube.obj")).unwrap();
+        let mesh = Mesh::from_obj(include_str!("../../assets/cube.obj")).unwrap();
         assert_eq!(mesh.vertices.len(), 24);
         assert_eq!(mesh.triangles.len(), 12);
         assert_eq!(mesh.normals.len(), 24);

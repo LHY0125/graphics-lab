@@ -1,10 +1,10 @@
 //! 中文位图字体：Noto Sans SC 栅格化后嵌入，避免运行时依赖系统字体。
 //!
 //! 正文 16px、标题 24px，均带 alpha 抗锯齿。字形数据由
-//! `assets/make_font.py` 从 `src/` 的界面字符串生成，字体许可为 SIL OFL 1.1。
+//! `assets/make_font.py` 从 `src/ui/pages.rs` 的界面字符串生成，字体许可为 SIL OFL 1.1。
 
-use crate::canvas::Canvas;
-use crate::font_data;
+use crate::render::canvas::Canvas;
+use crate::ui::font_data;
 
 struct Font {
     chars: &'static str,
