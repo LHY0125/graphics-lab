@@ -209,7 +209,7 @@ fn model(app: &mut App) {
             near: 0.1,
             far: 100.,
             shading: Shading::Phong,
-            texture: Texture::Image,
+            texture: Texture::NormalMap,
             material: Material {
                 base: [1.0, 1.0, 1.0],
                 specular: 0.45,
@@ -299,7 +299,7 @@ fn model(app: &mut App) {
         1,
         COLOR_TEXT,
     );
-    font::draw(&mut app.canvas, 744, 532, "OBJ + PNG", 1, COLOR_GREEN);
+    font::draw(&mut app.canvas, 744, 532, "PNG + 法线", 1, COLOR_GREEN);
 }
 
 /// 页 5：同一球体分别用均匀、平滑与 Phong 着色。

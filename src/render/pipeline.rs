@@ -390,15 +390,32 @@ impl Rasterizer {
         }
 
         let positive = area > 0.0;
+        // 法线贴图需要切线空间；根据三角形世界坐标与 UV 导数求 TBN。
+        // 其余纹理模式不需要这组额外计算，避免每帧无谓开销。
+        let (tangent, bitangent) = if options.texture == Texture::NormalMap {
+            tangent_basis(&attributes)
+        } else {
+            ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+        };
+        let base_texture = if options.texture == Texture::NormalMap {
+            Texture::Image
+        } else {
+            options.texture
+        };
         let vertex_colors = if options.shading == Shading::Gouraud {
             Some(attributes.map(|attribute| {
+                let normal = if options.texture == Texture::NormalMap {
+                    shade::normal_map_normal(attribute.normal, tangent, bitangent, attribute.uv)
+                } else {
+                    attribute.normal
+                };
                 shade::surface(
-                    attribute.normal,
+                    normal,
                     attribute.world,
                     options.camera,
                     attribute.uv,
                     options.material,
-                    options.texture,
+                    base_texture,
                     options.light,
                 )
             }))
@@ -514,12 +531,16 @@ impl Rasterizer {
                     });
                     shade::to_u32(color)
                 } else {
+                    let mut normal = attribute([
+                        attributes[0].normal,
+                        attributes[1].normal,
+                        attributes[2].normal,
+                    ]);
+                    if options.texture == Texture::NormalMap {
+                        normal = shade::normal_map_normal(normal, tangent, bitangent, uv);
+                    }
                     shade::to_u32(shade::surface(
-                        attribute([
-                            attributes[0].normal,
-                            attributes[1].normal,
-                            attributes[2].normal,
-                        ]),
+                        normal,
                         attribute([
                             attributes[0].world,
                             attributes[1].world,
@@ -528,7 +549,7 @@ impl Rasterizer {
                         options.camera,
                         uv,
                         options.material,
-                        options.texture,
+                        base_texture,
                         options.light,
                     ))
                 };
@@ -536,6 +557,60 @@ impl Rasterizer {
             }
         }
     }
+}
+
+/// 由三角形世界坐标与 UV 导数构造切线/副切线。
+fn tangent_basis(attributes: &[PolyVertex; 3]) -> ([f64; 3], [f64; 3]) {
+    let edge1 = [
+        attributes[1].world[0] - attributes[0].world[0],
+        attributes[1].world[1] - attributes[0].world[1],
+        attributes[1].world[2] - attributes[0].world[2],
+    ];
+    let edge2 = [
+        attributes[2].world[0] - attributes[0].world[0],
+        attributes[2].world[1] - attributes[0].world[1],
+        attributes[2].world[2] - attributes[0].world[2],
+    ];
+    let duv1 = [
+        attributes[1].uv[0] - attributes[0].uv[0],
+        attributes[1].uv[1] - attributes[0].uv[1],
+    ];
+    let duv2 = [
+        attributes[2].uv[0] - attributes[0].uv[0],
+        attributes[2].uv[1] - attributes[0].uv[1],
+    ];
+    let determinant = duv1[0] * duv2[1] - duv2[0] * duv1[1];
+    if determinant.abs() > 1e-12 {
+        let inverse = 1.0 / determinant;
+        let tangent = [
+            (edge1[0] * duv2[1] - edge2[0] * duv1[1]) * inverse,
+            (edge1[1] * duv2[1] - edge2[1] * duv1[1]) * inverse,
+            (edge1[2] * duv2[1] - edge2[2] * duv1[1]) * inverse,
+        ];
+        let bitangent = [
+            (edge2[0] * duv1[0] - edge1[0] * duv2[0]) * inverse,
+            (edge2[1] * duv1[0] - edge1[1] * duv2[0]) * inverse,
+            (edge2[2] * duv1[0] - edge1[2] * duv2[0]) * inverse,
+        ];
+        return (
+            normalize_or(tangent, [1.0, 0.0, 0.0]),
+            normalize_or(bitangent, [0.0, 1.0, 0.0]),
+        );
+    }
+    let normal = normalize_or(
+        cross(edge1, edge2),
+        normalize_or(attributes[0].normal, [0.0, 1.0, 0.0]),
+    );
+    let helper = if normal[1].abs() < 0.9 {
+        [0.0, 1.0, 0.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let tangent = normalize_or(cross(helper, normal), [1.0, 0.0, 0.0]);
+    (
+        tangent,
+        normalize_or(cross(normal, tangent), [0.0, 1.0, 0.0]),
+    )
 }
 
 fn finite4(value: [f64; 4]) -> bool {
@@ -1026,9 +1101,12 @@ mod tests {
         let color = render_lit(Shading::Phong, Texture::Color);
         let bump = render_lit(Shading::Phong, Texture::Bump);
         let environment = render_lit(Shading::Phong, Texture::Environment);
+        let image = render_lit(Shading::Phong, Texture::Image);
+        let normal = render_lit(Shading::Phong, Texture::NormalMap);
         assert_ne!(plain, color);
         assert_ne!(plain, bump);
         assert_ne!(plain, environment);
         assert_ne!(color, environment);
+        assert_ne!(image, normal);
     }
 }

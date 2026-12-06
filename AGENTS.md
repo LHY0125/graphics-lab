@@ -23,6 +23,7 @@ src/
 │  ├─ canvas.rs             逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
 │  ├─ pipeline.rs           齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
 │  ├─ shade.rs              Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境/图片纹理
+│  ├─ shade.rs              Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境/图片/法线纹理
 │  ├─ texture.rs            PNG 解码、UV 环绕、双线性采样
 │  └─ raytrace.rs           球体/平面求交、硬阴影、递归反射、超采样
 ├─ geometry/
@@ -34,6 +35,8 @@ assets/
 ├─ blender/make_model.py       Blender 建模/UV/贴图/导出脚本
 ├─ blender_model.obj           F4 运行时网格（嵌入二进制）
 ├─ blender_model_texture.png   F4 图片纹理（嵌入二进制）
+├─ blender_model_texture.png   F4 基色纹理（嵌入二进制）
+├─ blender_model_normal.png    F4 法线纹理（嵌入二进制）
 └─ blender_model.blend         Blender 源场景
 ```
 
@@ -52,6 +55,7 @@ assets/
 cargo run --release                 # 1440×960 交互窗口（F1–F7 切页）
 cargo run --release -- --shot       # 输出七页 PPM（当前目录）
 cargo test                          # 57 项单测
+cargo test                          # 59 项单测
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 blender -b -P assets/blender/make_model.py  # 重新生成 F4 的 OBJ/PNG/BLEND

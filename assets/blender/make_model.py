@@ -18,6 +18,7 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 OBJ_PATH = ROOT / "assets" / "blender_model.obj"
 PNG_PATH = ROOT / "assets" / "blender_model_texture.png"
+NORMAL_PATH = ROOT / "assets" / "blender_model_normal.png"
 BLEND_PATH = ROOT / "assets" / "blender_model.blend"
 TEXTURE_SIZE = 512
 
@@ -103,6 +104,58 @@ def make_texture():
     image.file_format = "PNG"
     image.save()
     return image
+
+
+def make_normal_map():
+    """从同一套面板/铆钉高度场生成切线空间法线贴图。"""
+    normal = bpy.data.images.new(
+        "GraphicsLabNormal", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
+    )
+    normal.colorspace_settings.name = "Non-Color"
+    pixels = [0.0] * (TEXTURE_SIZE * TEXTURE_SIZE * 4)
+
+    def height(x, y):
+        x %= TEXTURE_SIZE
+        y %= TEXTURE_SIZE
+        value = 0.0
+        # 主面板槽与细分槽。
+        if x % 64 < 3 or y % 64 < 3:
+            value -= 0.70
+        if x % 16 < 1 or y % 16 < 1:
+            value -= 0.16
+        # 与颜色贴图同方向的斜纹。
+        if (x + y) % 32 < 4:
+            value += 0.12
+        # 64 像素网格上的圆形铆钉。
+        cx = ((x + 32) // 64) * 64
+        cy = ((y + 32) // 64) * 64
+        dx = x - cx
+        dy = y - cy
+        radius = dx * dx + dy * dy
+        if radius < 36:
+            value += 0.65 * (1.0 - radius / 36.0)
+        return value
+
+    for y in range(TEXTURE_SIZE):
+        for x in range(TEXTURE_SIZE):
+            dx = (height(x + 1, y) - height(x - 1, y)) * 0.5
+            dy = (height(x, y + 1) - height(x, y - 1)) * 0.5
+            # 切线空间法线：x/y 为 UV 方向，z 指向表面外侧。
+            nx, ny, nz = -dx, -dy, 1.0
+            length = (nx * nx + ny * ny + nz * nz) ** 0.5
+            nx, ny, nz = nx / length, ny / length, nz / length
+            offset = (y * TEXTURE_SIZE + x) * 4
+            pixels[offset : offset + 4] = [
+                nx * 0.5 + 0.5,
+                ny * 0.5 + 0.5,
+                nz * 0.5 + 0.5,
+                1.0,
+            ]
+    normal.pixels.foreach_set(pixels)
+    normal.filepath_raw = str(NORMAL_PATH)
+    normal.file_format = "PNG"
+    normal.save()
+    return normal
 
 
 def make_material(image):
@@ -220,6 +273,7 @@ def export(model):
 def main():
     reset_scene()
     image = make_texture()
+    normal = make_normal_map()
     material = make_material(image)
     model = build_model(material)
     unwrap(model)
@@ -228,6 +282,7 @@ def main():
     print(f"BLENDER_MODEL verts={len(mesh.vertices)} faces={len(mesh.polygons)} uv_layers={len(mesh.uv_layers)}")
     print(f"OBJ={OBJ_PATH} bytes={OBJ_PATH.stat().st_size}")
     print(f"PNG={PNG_PATH} bytes={PNG_PATH.stat().st_size}")
+    print(f"NORMAL={NORMAL_PATH} bytes={NORMAL_PATH.stat().st_size}")
     print(f"BLEND={BLEND_PATH} bytes={BLEND_PATH.stat().st_size}")
 
 

@@ -1,4 +1,5 @@
 //! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片四种纹理。
+//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片/法线五种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
 //! 光照采用单方向光 + 环境项的 Blinn–Phong 模型：
@@ -30,7 +31,10 @@ pub(crate) enum Texture {
     /// 环境纹理：按反射方向采样程序化天空。
     Environment,
     /// Blender 导出的 PNG 贴图。
+    /// Blender 导出的 PNG 基色贴图。
     Image,
+    /// Blender 导出的基色 PNG + 切线空间法线贴图。
+    NormalMap,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -96,6 +100,7 @@ pub(crate) fn surface(
     if texture == Texture::Color {
         base = checker(uv);
     } else if texture == Texture::Image {
+    } else if texture == Texture::Image || texture == Texture::NormalMap {
         base = image_texture().sample(uv);
     }
     if texture == Texture::Bump {
@@ -141,6 +146,64 @@ fn image_texture() -> &'static TextureImage {
         TextureImage::from_png(include_bytes!("../../assets/blender_model_texture.png"))
             .expect("嵌入的 Blender 纹理 PNG 必须可解码")
     })
+}
+
+/// Blender 法线贴图随二进制嵌入；由 make_model.py 的高度场生成。
+fn normal_texture() -> &'static TextureImage {
+    static NORMAL: OnceLock<TextureImage> = OnceLock::new();
+    NORMAL.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_normal.png"))
+            .expect("嵌入的 Blender 法线 PNG 必须可解码")
+    })
+}
+
+/// 用切线空间法线贴图扰动表面法线。
+///
+/// `tangent` 与 `bitangent` 由光栅化器按三角形 UV 导数求出；这里先对它们做
+/// Gram–Schmidt 正交化，避免非均匀缩放或三角形畸变把 TBN 拉斜。
+pub(crate) fn normal_map_normal(
+    normal: [f64; 3],
+    tangent: [f64; 3],
+    bitangent: [f64; 3],
+    uv: [f64; 2],
+) -> [f64; 3] {
+    let normal = normalize_or(normal, [0., 1., 0.]);
+    let tangent = normalize_or(
+        [
+            tangent[0] - normal[0] * dot(normal, tangent),
+            tangent[1] - normal[1] * dot(normal, tangent),
+            tangent[2] - normal[2] * dot(normal, tangent),
+        ],
+        [1., 0., 0.],
+    );
+    let bitangent = normalize_or(
+        [
+            bitangent[0]
+                - normal[0] * dot(normal, bitangent)
+                - tangent[0] * dot(tangent, bitangent),
+            bitangent[1]
+                - normal[1] * dot(normal, bitangent)
+                - tangent[1] * dot(tangent, bitangent),
+            bitangent[2]
+                - normal[2] * dot(normal, bitangent)
+                - tangent[2] * dot(tangent, bitangent),
+        ],
+        cross(normal, tangent),
+    );
+    let sample = normal_texture().sample(uv);
+    let local = [
+        sample[0] * 2.0 - 1.0,
+        sample[1] * 2.0 - 1.0,
+        sample[2] * 2.0 - 1.0,
+    ];
+    normalize_or(
+        [
+            tangent[0] * local[0] + bitangent[0] * local[1] + normal[0] * local[2],
+            tangent[1] * local[0] + bitangent[1] * local[1] + normal[1] * local[2],
+            tangent[2] * local[0] + bitangent[2] * local[1] + normal[2] * local[2],
+        ],
+        normal,
+    )
 }
 
 /// UV 棋盘格颜色纹理：8×8 格，红白相间。
@@ -249,6 +312,14 @@ mod tests {
         assert_ne!(checker([0.01, 0.01]), checker([0.14, 0.01]));
         assert_eq!(checker([0.0, 0.0]), checker([1.0, 0.0]));
         assert_eq!(checker([0.25, 0.25]), checker([0.75, 0.75]));
+    }
+
+    #[test]
+    fn normal_map_perturbs_normal_and_keeps_unit_length() {
+        let normal = [0.0, 0.0, 1.0];
+        let perturbed = normal_map_normal(normal, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.01, 0.01]);
+        assert_ne!(perturbed, normal);
+        assert!((perturbed.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
     }
 
     #[test]
