@@ -12,6 +12,7 @@ Rust 2021，纯 CPU 软件光栅化 + 光线跟踪；`minifb` 只负责窗口、
 ## Architecture & Data Flow
 
 ```
+build.rs                    将 Windows 图标资源链接进 exe（windres）
 src/
 ├─ main.rs                  窗口循环 / --shot 出图
 ├─ ui/
@@ -39,6 +40,9 @@ assets/
 ├─ blender_model_roughness.png F4 粗糙度纹理（嵌入二进制）
 ├─ blender_model_metallic.png F4 金属度纹理（嵌入二进制）
 ├─ blender_model_emissive.png F4 自发光纹理（嵌入二进制）
+├─ graphics_lab.ico          Windows 程序图标（多尺寸）
+├─ graphics_lab.rc           图标资源脚本
+├─ make_icon.py              可复现的图标生成脚本
 └─ blender_model.blend         Blender 源场景
 ```
 

@@ -74,6 +74,17 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 外部资产文件。模型在 Blender 中按 Z-up 建模，导出时转换为程序的 Y-up；带徽标的
 正面朝向程序的 +Z 相机。
 
+## 程序图标
+
+`assets/make_icon.py` 生成 `assets/graphics_lab.ico`（16–256 px 多尺寸，线框立方体 +
+橙色光球）。`assets/graphics_lab.rc` 声明图标资源，`build.rs` 用 MinGW 的 `windres`
+把它链接进 `target/release/graphics-lab.exe`，不增加运行时依赖：
+
+```powershell
+python assets/make_icon.py
+cargo build --release
+```
+
 ## 代码结构
 
 模块按职责分为四组：`ui/` 负责应用状态、页面与字体，`render/` 负责画布、光栅化、着色与光追，`geometry/` 负责二维/三维数学，`model/` 负责网格模型；`main.rs` 只保留入口。
@@ -81,6 +92,7 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 
 | 文件                     | 职责                                             |
 | -------------------------- | -------------------------------------------------- |
+| `build.rs`               | 用 `windres` 把程序图标链接进 Windows 可执行文件 |
 | `src/main.rs`            | 平台入口：窗口事件循环与 `--shot` 出图           |
 | `src/ui/app.rs`          | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
 | `src/ui/pages.rs`        | 七页绘制，以及页眉、页脚、网格与面板文字         |
