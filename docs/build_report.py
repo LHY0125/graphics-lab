@@ -40,6 +40,30 @@ doc = Document(str(TEMPLATE))
 # 基础格式
 # ---------------------------------------------------------------------------
 
+_CJK = r"\u4e00-\u9fff"
+_SPACE_AFTER_CJK = re.compile(rf"(?<=[{_CJK}])\s+(?=[A-Za-z0-9(\u0370-\u03ff])")
+_SPACE_BEFORE_CJK = re.compile(rf"(?<=[A-Za-z0-9)\}}\u0370-\u03ff])\s+(?=[{_CJK}])")
+_SPACE_AFTER_SUB = re.compile(r"(?<=\})\s+(?=[A-Za-z0-9])")
+
+
+def normalize_spacing(text: str) -> str:
+    """去掉中文与英文/数字之间为了排版插入的空格；保留英文单词之间的空格。"""
+    text = _SPACE_AFTER_CJK.sub("", text)
+    text = _SPACE_BEFORE_CJK.sub("", text)
+    return _SPACE_AFTER_SUB.sub("", text)
+
+
+def no_auto_space(paragraph) -> None:
+    """关闭 Word 的中文/西文、中文/数字自动间距，避免额外的视觉空隙。"""
+    ppr = paragraph._p.get_or_add_pPr()
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        element = ppr.find(qn(tag))
+        if element is None:
+            element = OxmlElement(tag)
+            ppr.append(element)
+        element.set(qn("w:val"), "0")
+
+
 def set_run_font(
     run,
     east: str = "宋体",
@@ -95,13 +119,15 @@ def body(text: str, indent: bool = True):
     fmt.space_before = Pt(0)
     fmt.space_after = Pt(0)
     fmt.first_line_indent = Pt(24) if indent else None
-    add_rich_text(paragraph, text)
+    no_auto_space(paragraph)
+    add_rich_text(paragraph, normalize_spacing(text))
     return paragraph
 
 
 def heading(text: str, level: int):
     paragraph = doc.add_paragraph(style=f"Heading {level}")
     paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    no_auto_space(paragraph)
     fmt = paragraph.paragraph_format
     fmt.space_before = Pt(0)
     fmt.space_after = Pt(0)
@@ -123,6 +149,7 @@ def heading(text: str, level: int):
 def caption(text: str):
     paragraph = doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    no_auto_space(paragraph)
     fmt = paragraph.paragraph_format
     fmt.line_spacing = 1.0
     fmt.space_before = Pt(0)
@@ -138,6 +165,7 @@ def figure(filename: str, text: str, width_cm: float = 12.5):
         raise FileNotFoundError(path)
     paragraph = doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    no_auto_space(paragraph)
     fmt = paragraph.paragraph_format
     fmt.line_spacing = 1.0
     fmt.space_before = Pt(6)
@@ -173,7 +201,8 @@ def table(
         p.paragraph_format.line_spacing = 1.0
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
-        add_text(p, value, size=10.5, bold=True)
+        no_auto_space(p)
+        add_text(p, normalize_spacing(value), size=10.5, bold=True)
     tr_pr = tbl.rows[0]._tr.get_or_add_trPr()
     tr_pr.append(OxmlElement("w:tblHeader"))
     for row in rows:
@@ -187,7 +216,8 @@ def table(
             p.paragraph_format.line_spacing = 1.0
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
-            add_text(p, value, size=10.5)
+            no_auto_space(p)
+            add_text(p, normalize_spacing(value), size=10.5)
     set_table_cell_margins(tbl)
     return tbl
 
@@ -236,6 +266,7 @@ def set_table_cell_margins(tbl) -> None:
 def code_block(lines: list[str]) -> None:
     for line_index, line in enumerate(lines):
         p = doc.add_paragraph()
+        no_auto_space(p)
         fmt = p.paragraph_format
         fmt.line_spacing = Pt(12.5)
         fmt.line_spacing_rule = WD_LINE_SPACING.EXACTLY
@@ -382,6 +413,10 @@ normal.element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")
 normal.paragraph_format.line_spacing = 1.3
 normal.paragraph_format.space_before = Pt(0)
 normal.paragraph_format.space_after = Pt(0)
+for _tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+    _element = OxmlElement(_tag)
+    _element.set(qn("w:val"), "0")
+    normal.element.get_or_add_pPr().append(_element)
 
 for level, (name, east, size, bold, spacing) in enumerate([
     ("Heading 1", "黑体", 15, False, 2.0),
@@ -407,6 +442,10 @@ for level, (name, east, size, bold, spacing) in enumerate([
         outline = OxmlElement("w:outlineLvl")
         ppr.append(outline)
     outline.set(qn("w:val"), str(level - 1))
+    for _tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        _element = OxmlElement(_tag)
+        _element.set(qn("w:val"), "0")
+        style.element.get_or_add_pPr().append(_element)
 
 # 目录样式（Word 更新域后会套用 TOC 1..3）
 for level in (1, 2, 3):
@@ -426,6 +465,10 @@ for level in (1, 2, 3):
     style.paragraph_format.tab_stops.add_tab_stop(
         Cm(14.6), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
     )
+    for _tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        _element = OxmlElement(_tag)
+        _element.set(qn("w:val"), "0")
+        style.element.get_or_add_pPr().append(_element)
 
 # ---------------------------------------------------------------------------
 # 封面
@@ -869,6 +912,7 @@ references = [
 ]
 for index, ref in enumerate(references, start=1):
     p = doc.add_paragraph()
+    no_auto_space(p)
     fmt = p.paragraph_format
     fmt.line_spacing = 1.0
     fmt.space_before = Pt(0)
