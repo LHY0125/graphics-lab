@@ -167,7 +167,7 @@ def table(
         cell = tbl.rows[0].cells[index]
         cell.width = Cm(widths[index])
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        shade(cell, "DCE6F1")
+        set_header_bottom_border(cell)
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.line_spacing = 1.0
@@ -192,26 +192,34 @@ def table(
     return tbl
 
 
-def shade(cell, fill: str) -> None:
-    tc_pr = cell._tc.get_or_add_tcPr()
-    shd = OxmlElement("w:shd")
-    shd.set(qn("w:val"), "clear")
-    shd.set(qn("w:color"), "auto")
-    shd.set(qn("w:fill"), fill)
-    tc_pr.append(shd)
-
-
 def set_table_borders(tbl) -> None:
+    """三线表：仅保留顶线、底线，表头下线在表头单元格上单独添加。"""
     tbl_pr = tbl._tbl.tblPr
     borders = OxmlElement("w:tblBorders")
-    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+    for side in ("top", "bottom"):
         element = OxmlElement(f"w:{side}")
         element.set(qn("w:val"), "single")
-        element.set(qn("w:sz"), "4")
+        element.set(qn("w:sz"), "12")
         element.set(qn("w:space"), "0")
         element.set(qn("w:color"), "000000")
         borders.append(element)
+    for side in ("left", "right", "insideH", "insideV"):
+        element = OxmlElement(f"w:{side}")
+        element.set(qn("w:val"), "nil")
+        borders.append(element)
     tbl_pr.append(borders)
+
+
+def set_header_bottom_border(cell) -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()
+    borders = OxmlElement("w:tcBorders")
+    bottom = OxmlElement("w:bottom")
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), "8")
+    bottom.set(qn("w:space"), "0")
+    bottom.set(qn("w:color"), "000000")
+    borders.append(bottom)
+    tc_pr.append(borders)
 
 
 def set_table_cell_margins(tbl) -> None:
@@ -427,23 +435,10 @@ cover = doc.sections[0]
 cover.header.is_linked_to_previous = False
 cover.footer.is_linked_to_previous = False
 
-cover_fields = {
-    0: "                              序号：____________",
-    9: "题    目  小型图形绘制程序（自编代码实现）",
-    10: "姓    名  刘航宇",
-    11: "专业班级  ____________________",
-    12: "学    号  ____________________",
-    13: "教师姓名  谷亚楠",
-    14: "作品类型  VI类（自编代码实现）",
-    19: "    日期：2026 年 12 月",
-}
-for index, text in cover_fields.items():
-    p = doc.paragraphs[index]
-    for run in list(p.runs):
-        run._element.getparent().remove(run._element)
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    add_text(p, text, size=14)
-
+# 封面保持模板原样，由用户自行填写；正文样式改为 1.3 倍行距后，
+# 需把封面段落恢复为单倍行距，避免模板封面被挤到第二页。
+for paragraph in doc.paragraphs[:20]:
+    paragraph.paragraph_format.line_spacing = 1.0
 # 删除模板封面后的示例目录/正文，只保留封面。
 for paragraph in list(doc.paragraphs[20:]):
     paragraph._element.getparent().remove(paragraph._element)
@@ -863,7 +858,7 @@ references_heading.paragraph_format.page_break_before = True
 references = [
     "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027 学年第一学期.",
     "Bresenham J E. Algorithm for computer control of a digital plotter[J]. IBM Systems Journal, 1965, 4(1): 25-30.",
-    "Cohen D, Sutherland I E. A clipping divider[C]//Proceedings of the Fall Joint Computer Conference. 1968: 765-775.",
+    "Newman W M, Sproull R F. Principles of Interactive Computer Graphics[M]. McGraw-Hill, 1973: 124, 252.",
     "Liang Y D, Barsky B A. A new concept and method for line clipping[J]. ACM Transactions on Graphics, 1984, 3(1): 1-22.",
     "Phong B T. Illumination for computer generated pictures[J]. Communications of the ACM, 1975, 18(6): 311-317.",
     "Blinn J F. Models of light reflection for computer synthesized pictures[J]. ACM SIGGRAPH Computer Graphics, 1977, 11(2): 192-198.",

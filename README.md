@@ -97,8 +97,8 @@ cargo fmt --check
 - `docs/计算机图形学考查报告模板.docx`：报告版式模板。
 - `docs/计算机图形学考核报告-刘航宇-小型图形绘制程序.docx` / `.pdf`：课程报告，
   按“格式要求.docx”排版（正文小四宋体 1.3 倍行距、数字英文 Times New Roman、
-  三级标题、图/表/公式按章编号、目录与页眉页脚规范）。封面中的序号、专业班级、
-  学号、成绩与评语留空待填。
+  三级标题、三线表、图/表/公式按章编号、目录与页眉页脚规范）。封面保持模板原样，
+  序号、姓名、班级、学号、题目、作品类型与日期由使用者自行填写。
 - `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
   依赖 python-docx、Pillow、pywin32 与本机 Word；界面截图由 `--shot` 转换。
 - `docs/assets/report/`：七页界面截图，以及 `fig2_1_architecture.drawio`、
