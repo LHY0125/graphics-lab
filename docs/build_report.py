@@ -670,9 +670,10 @@ figure("fig1_4_model.png", "图1-4 Blender三维模型页")
 body(
     "模型资产由 Blender 5.3 制作：assets/blender/make_model.py 在无界面模式下组合倒角箱体、"
     "护角、面板、徽标与提手，执行 Smart UV Project 后导出 OBJ、两张 PNG 与 .blend；"
-    "OBJ 写入逐面法线与 vt，基色 PNG 是工业面板贴图，法线 PNG 从同一高度场生成切线空间"
-    "法线。Rust 端在编译期嵌入全部资产，启动时只解析一次，F4 旋转、缩放或切换投影时"
-    "不需要重新读文件。"
+    "OBJ 写入逐面法线与 vt，基色 PNG 是工业面板贴图。低模复制后经 Simple Subdivision"
+    "（2 级）与噪声位移得到 33,152 个顶点的高模，再用 Cycles 的 selected-to-active 把"
+    "切线空间法线烘焙到低模 512×512 UV 上。Rust 端在编译期嵌入全部资产，启动时只解析"
+    "一次，F4 旋转、缩放或切换投影时不需要重新读文件。"
 )
 body(
     "裁剪页的四条测试线覆盖了完全在外、两端穿过、一端在外以及与边界共线四类情况。"

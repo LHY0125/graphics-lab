@@ -55,7 +55,7 @@ F4 读取 Blender 5.3 生成的模型与贴图：
 blender -b -P assets/blender/make_model.py
 ```
 
-脚本完成建模、倒角、UV Smart Project、平直法线、OBJ 导出和 512×512 基色/法线 PNG 保存：
+脚本完成建模、倒角、UV Smart Project、高模细分/位移、低模 OBJ 导出，以及 512×512 基色/烘焙法线 PNG：
 
 
 | 文件                               | 用途                                 |
@@ -99,7 +99,8 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
   着色后插值，Phong 逐像素插值并归一化法线。法线用模型矩阵的逆转置变换。
 - **纹理**：OBJ 的 `vt` 或球体经纬 UV；颜色纹理为 8×8 棋盘，几何纹理用正弦
   高度场梯度扰动法线，环境纹理按反射方向采样程序化天空与太阳；F4 另外读取
-  Blender 导出的 512×512 基色 PNG 与法线 PNG，法线贴图按切线空间采样后扰动 Phong 法线。
+  Blender 导出的 512×512 基色 PNG；法线 PNG 由低模复制出高模（Simple Subdivision + Displace）
+  后经 Cycles selected-to-active 烘焙，运行时按切线空间采样并扰动 Phong 法线。
 - **光线跟踪**：解析球体与棋盘平面求交；阴影射线按光源距离截断；反射递归
   三次，主光线 2×2 超采样，最后做 gamma 编码。
 - **界面与字体**：界面文案全部为中文；正文 16px、标题 24px，字形由

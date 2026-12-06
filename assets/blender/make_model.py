@@ -106,55 +106,84 @@ def make_texture():
     return image
 
 
-def make_normal_map():
-    """从同一套面板/铆钉高度场生成切线空间法线贴图。"""
+def make_high_poly(model):
+    """复制低模并增加细分、噪声位移，作为烘焙法线的高模源。"""
+    bpy.ops.object.select_all(action="DESELECT")
+    model.select_set(True)
+    bpy.context.view_layer.objects.active = model
+    bpy.ops.object.duplicate()
+    high = bpy.context.object
+    high.name = "GraphicsLabCrateHigh"
+    # 简单细分只增加采样密度，不改变硬表面轮廓。
+    subdivision = high.modifiers.new("HighSubdivision", "SUBSURF")
+    subdivision.subdivision_type = "SIMPLE"
+    subdivision.levels = 2
+    subdivision.render_levels = 2
+    bpy.ops.object.modifier_apply(modifier=subdivision.name)
+    # 细颗粒位移沿法线向外，为低模烘焙出表面微结构。
+    texture = bpy.data.textures.new("HighFrequencyDetail", "CLOUDS")
+    texture.noise_scale = 0.11
+    texture.noise_depth = 3
+    displace = high.modifiers.new("HighFrequencyDisplace", "DISPLACE")
+    displace.texture = texture
+    displace.texture_coords = "GLOBAL"
+    displace.direction = "NORMAL"
+    displace.mid_level = 0.0
+    displace.strength = 0.035
+    bpy.ops.object.modifier_apply(modifier=displace.name)
+    bpy.ops.object.shade_smooth()
+    return high
+
+
+def bake_normal(low, high):
+    """把高模表面法线烘焙到低模的 UV 上，输出切线空间 PNG。"""
     normal = bpy.data.images.new(
         "GraphicsLabNormal", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
     )
     normal.colorspace_settings.name = "Non-Color"
-    pixels = [0.0] * (TEXTURE_SIZE * TEXTURE_SIZE * 4)
+    bake_material = bpy.data.materials.new("NormalBakeTarget")
+    bake_material.use_nodes = True
+    nodes = bake_material.node_tree.nodes
+    links = bake_material.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    output = nodes.new("ShaderNodeOutputMaterial")
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    image_node = nodes.new("ShaderNodeTexImage")
+    image_node.image = normal
+    nodes.active = image_node
+    links.new(shader.outputs["BSDF"], output.inputs["Surface"])
 
-    def height(x, y):
-        x %= TEXTURE_SIZE
-        y %= TEXTURE_SIZE
-        value = 0.0
-        # 主面板槽与细分槽。
-        if x % 64 < 3 or y % 64 < 3:
-            value -= 0.70
-        if x % 16 < 1 or y % 16 < 1:
-            value -= 0.16
-        # 与颜色贴图同方向的斜纹。
-        if (x + y) % 32 < 4:
-            value += 0.12
-        # 64 像素网格上的圆形铆钉。
-        cx = ((x + 32) // 64) * 64
-        cy = ((y + 32) // 64) * 64
-        dx = x - cx
-        dy = y - cy
-        radius = dx * dx + dy * dy
-        if radius < 36:
-            value += 0.65 * (1.0 - radius / 36.0)
-        return value
-
-    for y in range(TEXTURE_SIZE):
-        for x in range(TEXTURE_SIZE):
-            dx = (height(x + 1, y) - height(x - 1, y)) * 0.5
-            dy = (height(x, y + 1) - height(x, y - 1)) * 0.5
-            # 切线空间法线：x/y 为 UV 方向，z 指向表面外侧。
-            nx, ny, nz = -dx, -dy, 1.0
-            length = (nx * nx + ny * ny + nz * nz) ** 0.5
-            nx, ny, nz = nx / length, ny / length, nz / length
-            offset = (y * TEXTURE_SIZE + x) * 4
-            pixels[offset : offset + 4] = [
-                nx * 0.5 + 0.5,
-                ny * 0.5 + 0.5,
-                nz * 0.5 + 0.5,
-                1.0,
-            ]
-    normal.pixels.foreach_set(pixels)
+    original_materials = [slot.material for slot in low.material_slots]
+    low.data.materials.clear()
+    low.data.materials.append(bake_material)
+    bpy.context.view_layer.objects.active = low
+    bpy.ops.object.select_all(action="DESELECT")
+    low.select_set(True)
+    high.select_set(True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 1
+    scene.render.bake.margin = 16
+    scene.render.bake.use_selected_to_active = True
+    scene.render.bake.cage_extrusion = 0.05
+    scene.render.bake.max_ray_distance = 0.5
+    bpy.ops.object.bake(
+        type="NORMAL",
+        normal_space="TANGENT",
+        use_selected_to_active=True,
+        cage_extrusion=0.05,
+        max_ray_distance=0.5,
+        margin=16,
+    )
     normal.filepath_raw = str(NORMAL_PATH)
     normal.file_format = "PNG"
     normal.save()
+    # 恢复低模的基色材质，烘焙临时材质只用于写图。
+    low.data.materials.clear()
+    for material in original_materials:
+        low.data.materials.append(material)
     return normal
 
 
@@ -273,13 +302,15 @@ def export(model):
 def main():
     reset_scene()
     image = make_texture()
-    normal = make_normal_map()
     material = make_material(image)
     model = build_model(material)
     unwrap(model)
+    high = make_high_poly(model)
+    bake_normal(model, high)
     export(model)
     mesh = model.data
     print(f"BLENDER_MODEL verts={len(mesh.vertices)} faces={len(mesh.polygons)} uv_layers={len(mesh.uv_layers)}")
+    print(f"HIGH_POLY verts={len(high.data.vertices)} faces={len(high.data.polygons)}")
     print(f"OBJ={OBJ_PATH} bytes={OBJ_PATH.stat().st_size}")
     print(f"PNG={PNG_PATH} bytes={PNG_PATH.stat().st_size}")
     print(f"NORMAL={NORMAL_PATH} bytes={NORMAL_PATH.stat().st_size}")
