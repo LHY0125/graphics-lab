@@ -16,19 +16,26 @@ src/
 ├─ main.rs                  窗口循环 / --shot 出图
 ├─ ui/
 │  ├─ app.rs                App 状态、七页分派、键位映射、二维矩阵组合、光追缓存
-│  ├─ pages.rs              七页画面（图元/二维变换/直线裁剪/三维模型/光照/纹理/光线跟踪）
+│  ├─ pages.rs              七页画面（图元/二维变换/直线裁剪/Blender 模型/光照/纹理/光线跟踪）
 │  ├─ font.rs               中文字形图集（正文 16px / 标题 24px，Noto Sans SC OFL）
 │  └─ font_data.rs          生成的字形索引、步进与位图
 ├─ render/
 │  ├─ canvas.rs             逻辑坐标缩放、帧缓冲、基本图元、blit、alpha 混合、PPM
 │  ├─ pipeline.rs           齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充
-│  ├─ shade.rs              Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境纹理
+│  ├─ shade.rs              Blinn–Phong、Flat/Gouraud/Phong、颜色/凹凸/环境/图片纹理
+│  ├─ texture.rs            PNG 解码、UV 环绕、双线性采样
 │  └─ raytrace.rs           球体/平面求交、硬阴影、递归反射、超采样
 ├─ geometry/
 │  ├─ geom2d.rs             矩形 + Cohen–Sutherland / Liang–Barsky + 3×3 仿射
 │  └─ geom3d.rs             4×4 变换、法线逆转置、LookAt、正交/透视投影
 └─ model/
    └─ mesh.rs               OBJ（v/vt/vn、负索引）、属性补全、程序化球体
+assets/
+├─ cube.obj                    OBJ 解析单测用的手写立方体
+├─ blender/make_model.py       Blender 建模/UV/贴图/导出脚本
+├─ blender_model.obj           F4 运行时网格（嵌入二进制）
+├─ blender_model_texture.png   F4 图片纹理（嵌入二进制）
+└─ blender_model.blend         Blender 源场景
 ```
 
 依赖方向：`ui → render → geometry/model`，`geometry` 与 `model` 不反向依赖；
@@ -45,9 +52,10 @@ src/
 ```bash
 cargo run --release                 # 1440×960 交互窗口（F1–F7 切页）
 cargo run --release -- --shot       # 输出七页 PPM（当前目录）
-cargo test                          # 55 项单测
+cargo test                          # 57 项单测
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
+blender -b -P assets/blender/make_model.py  # 重新生成 F4 的 OBJ/PNG/BLEND
 "D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe" docs/build_report.py  # 重建报告并导出 PDF
 ```
 
@@ -57,7 +65,7 @@ cargo fmt --check
 - 模块职责单一：`render::canvas` 只管像素、缩放与图元，`geometry::geom2d/geom3d` 只管数学，
   `render::pipeline` 只管光栅化，`render::shade` 只管光照/纹理，`render::raytrace` 只管光线求交，
   `ui::app` 只管状态与输入，`ui::pages` 只管画面。
-- 依赖克制：新增 crate 前先证明标准库做不到；目前仅 `minifb`。
+- 依赖克制：新增 crate 前先证明标准库做不到；目前为窗口 `minifb` 与 PNG 解码 `png`。
 - 修改界面文字后必须运行 `assets/make_font.py` 重新生成字形，再 `cargo fmt`；
   字体只覆盖脚本扫描到的字符，缺字会退化为空白。
 - CLI 非法输入可 `panic!`（单机离线工具）；文件写出返回 `io::Result`。

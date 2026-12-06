@@ -4,3 +4,4 @@ pub mod canvas;
 pub mod pipeline;
 pub mod raytrace;
 pub mod shade;
+pub mod texture;

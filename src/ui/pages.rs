@@ -165,7 +165,7 @@ fn clipping(app: &mut App) {
     font::draw(&mut app.canvas, 744, 224, "T 键切换", 1, COLOR_GOLD);
 }
 
-/// 页 4：OBJ 立方体走完整的三维管线。
+/// 页 4：Blender 导出的 OBJ 与 PNG 贴图走完整三维管线。
 fn model(app: &mut App) {
     let (left, top) = (32, 80);
     let (view_w, view_h) = (670_usize, 484_usize);
@@ -189,7 +189,7 @@ fn model(app: &mut App) {
         _ => Mat4::perspective(50_f64.to_radians(), aspect, 0.1, 100.),
     };
 
-    let model = app.transform_3d();
+    let model_matrix = app.transform_3d();
     let flip_winding = app.mirror_flips_winding();
     let view_projection = proj * view;
 
@@ -199,8 +199,8 @@ fn model(app: &mut App) {
         &mut app.canvas,
         raster_left,
         raster_top,
-        &app.cube,
-        view_projection * model,
+        &app.model,
+        view_projection * model_matrix,
         pipeline::DrawOptions {
             backface_cull: app.cull,
             flip_winding,
@@ -208,6 +208,15 @@ fn model(app: &mut App) {
             reverse_order: app.reverse,
             near: 0.1,
             far: 100.,
+            shading: Shading::Phong,
+            texture: Texture::Image,
+            material: Material {
+                base: [1.0, 1.0, 1.0],
+                specular: 0.45,
+                shininess: 48.0,
+            },
+            camera: eye,
+            model: model_matrix,
             ..pipeline::DrawOptions::default()
         },
     );
@@ -222,7 +231,7 @@ fn model(app: &mut App) {
     }
 
     app.canvas.fill_rect(726, 80, 202, 484, COLOR_PANEL);
-    font::draw(&mut app.canvas, 744, 101, "模型 / 观察", 2, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 101, "Blender 模型", 2, COLOR_ACCENT);
     font::draw(&mut app.canvas, 744, 132, "投影", 1, COLOR_TEXT);
     for (i, name) in ["一点", "两点", "三点", "正交"].iter().enumerate() {
         let color = if app.projection as usize == i {
@@ -290,7 +299,7 @@ fn model(app: &mut App) {
         1,
         COLOR_TEXT,
     );
-    font::draw(&mut app.canvas, 744, 532, "5/6/7 镜像", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 532, "OBJ + PNG", 1, COLOR_GREEN);
 }
 
 /// 页 5：同一球体分别用均匀、平滑与 Phong 着色。

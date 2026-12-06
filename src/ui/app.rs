@@ -32,7 +32,7 @@ pub(crate) enum Projection {
 pub(crate) struct App {
     pub(crate) canvas: Canvas,
     pub(crate) rasterizer: Rasterizer,
-    pub(crate) cube: Mesh,
+    pub(crate) model: Mesh,
     pub(crate) sphere: Mesh,
     pub(crate) mode: usize,
     pub(crate) projection: Projection,
@@ -69,8 +69,8 @@ impl App {
         Self {
             canvas: Canvas::new_scaled(WIDTH, HEIGHT, UI_SCALE),
             rasterizer: Rasterizer::new(1005, 726),
-            cube: Mesh::from_obj(include_str!("../../assets/cube.obj"))
-                .expect("嵌入的立方体 OBJ 必须有效")
+            model: Mesh::from_obj(include_str!("../../assets/blender_model.obj"))
+                .expect("嵌入的 Blender OBJ 必须有效")
                 .normalized(),
             sphere: Mesh::sphere(40, 24),
             mode: 0,
@@ -90,7 +90,8 @@ impl App {
             shear: 0.24,
             reflect2: false,
             clip_test: false,
-            rotation3: [0.; 3],
+            // 默认给一个轻微三分之四视角，避免一点透视下只看到正面的平板。
+            rotation3: [0.18, -0.52, 0.0],
             translation3: [0.; 3],
             pivot3: [0.; 3],
             scale3: [1.; 3],

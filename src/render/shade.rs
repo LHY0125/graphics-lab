@@ -1,12 +1,14 @@
-//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境三种纹理。
+//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片四种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
 //! 光照采用单方向光 + 环境项的 Blinn–Phong 模型：
 //! `I = k_a I_a + k_d max(N·L,0) I_l + k_s max(N·H,0)^n I_l`，
-//! 其中 `H = normalize(L+V)`、`n` 是光泽度。纹理全部程序化生成，
-//! 不读取外部图片，保证离线可复现。
+//! 其中 `H = normalize(L+V)`、`n` 是光泽度。颜色/凹凸/环境纹理程序化生成；
+//! `Image` 纹理读取 Blender 导出的 PNG，像素随可执行文件嵌入。
 
 use crate::geometry::geom3d::{cross, dot, unit};
+use crate::render::texture::TextureImage;
+use std::sync::OnceLock;
 
 /// 着色方式。`Off` 保留旧的调色板纯色填充。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,6 +29,8 @@ pub(crate) enum Texture {
     Bump,
     /// 环境纹理：按反射方向采样程序化天空。
     Environment,
+    /// Blender 导出的 PNG 贴图。
+    Image,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -88,9 +92,11 @@ pub(crate) fn surface(
     }
 
     let mut base = material.base;
-    // 颜色纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
+    // 颜色/图片纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
+    } else if texture == Texture::Image {
+        base = image_texture().sample(uv);
     }
     if texture == Texture::Bump {
         normal = bump(normal, uv);
@@ -126,6 +132,15 @@ pub(crate) fn surface(
         color = std::array::from_fn(|channel| color[channel] * 0.22 + environment[channel] * 0.95);
     }
     color
+}
+
+/// Blender 贴图随二进制嵌入，首次使用时解码；固定资产不需要运行时文件。
+fn image_texture() -> &'static TextureImage {
+    static IMAGE: OnceLock<TextureImage> = OnceLock::new();
+    IMAGE.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_texture.png"))
+            .expect("嵌入的 Blender 纹理 PNG 必须可解码")
+    })
 }
 
 /// UV 棋盘格颜色纹理：8×8 格，红白相间。

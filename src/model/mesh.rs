@@ -642,6 +642,24 @@ f 1 2 3 4
     }
 
     #[test]
+    fn blender_export_has_complete_uv_and_normals() {
+        let mesh = Mesh::from_obj(include_str!("../../assets/blender_model.obj"))
+            .expect("Blender 导出的 OBJ 必须能读取");
+        assert!(mesh.vertices.len() > 1000);
+        assert!(mesh.triangles.len() > 1000);
+        assert_eq!(mesh.normals.len(), mesh.vertices.len());
+        assert_eq!(mesh.uvs.len(), mesh.vertices.len());
+        assert!(mesh
+            .uvs
+            .iter()
+            .all(|uv| uv[0].is_finite() && uv[1].is_finite()));
+        assert!(mesh
+            .normals
+            .iter()
+            .all(|normal| (normal.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-3));
+    }
+
+    #[test]
     fn sphere_has_unit_normals_and_bounded_uvs() {
         let sphere = Mesh::sphere(16, 8);
         assert_eq!(sphere.vertices.len(), 17 * 9);
