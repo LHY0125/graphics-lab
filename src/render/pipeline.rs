@@ -392,8 +392,7 @@ impl Rasterizer {
         let positive = area > 0.0;
         // 法线贴图需要切线空间；根据三角形世界坐标与 UV 导数求 TBN。
         // 其余纹理模式不需要这组额外计算，避免每帧无谓开销。
-        let normal_texture_mode =
-            matches!(options.texture, Texture::NormalMap | Texture::NormalMapAo);
+        let normal_texture_mode = options.texture == Texture::Pbr;
         let (tangent, bitangent) = if normal_texture_mode {
             tangent_basis(&attributes)
         } else {
@@ -401,7 +400,7 @@ impl Rasterizer {
         };
         let vertex_colors = if options.shading == Shading::Gouraud {
             Some(attributes.map(|attribute| {
-                let normal = if options.texture == Texture::NormalMap {
+                let normal = if normal_texture_mode {
                     shade::normal_map_normal(attribute.normal, tangent, bitangent, attribute.uv)
                 } else {
                     attribute.normal
@@ -1098,12 +1097,11 @@ mod tests {
         let color = render_lit(Shading::Phong, Texture::Color);
         let bump = render_lit(Shading::Phong, Texture::Bump);
         let environment = render_lit(Shading::Phong, Texture::Environment);
-        let normal = render_lit(Shading::Phong, Texture::NormalMap);
-        let normal_ao = render_lit(Shading::Phong, Texture::NormalMapAo);
+        let pbr = render_lit(Shading::Phong, Texture::Pbr);
         assert_ne!(plain, color);
         assert_ne!(plain, bump);
         assert_ne!(plain, environment);
         assert_ne!(color, environment);
-        assert_ne!(normal, normal_ao);
+        assert_ne!(plain, pbr);
     }
 }

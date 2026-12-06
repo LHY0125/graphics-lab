@@ -1,4 +1,4 @@
-//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/图片法线/AO 六种纹理。
+//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境/PBR 五种纹理。
 //!
 //! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
 //! 光照采用单方向光 + 环境项的 Blinn–Phong 模型：
@@ -29,10 +29,8 @@ pub(crate) enum Texture {
     Bump,
     /// 环境纹理：按反射方向采样程序化天空。
     Environment,
-    /// Blender 导出的基色 PNG + 切线空间法线贴图。
-    NormalMap,
-    /// 基色 + 法线 + AO 三张 Blender PNG。
-    NormalMapAo,
+    /// 基色 + 法线 + AO + 粗糙度 + 金属度，近似 metallic-roughness。
+    Pbr,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -95,14 +93,17 @@ pub(crate) fn surface(
 
     let mut base = material.base;
     let mut ao = 1.0;
+    let mut pbr_maps = None;
     // 颜色/图片纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
-    } else if matches!(texture, Texture::NormalMap | Texture::NormalMapAo) {
+    } else if texture == Texture::Pbr {
         base = image_texture().sample(uv);
-        if texture == Texture::NormalMapAo {
-            ao = ao_texture().sample(uv)[0];
-        }
+        ao = ao_texture().sample(uv)[0];
+        pbr_maps = Some((
+            roughness_texture().sample(uv)[0],
+            metallic_texture().sample(uv)[0],
+        ));
     }
     if texture == Texture::Bump {
         normal = bump(normal, uv);
@@ -126,10 +127,32 @@ pub(crate) fn surface(
         0.0
     };
 
-    let mut color = std::array::from_fn(|channel| {
-        base[channel] * (light.ambient * ao + diffuse * light.color[channel] * ao)
-            + highlight * light.color[channel]
-    });
+    let mut color = if let Some((roughness, metallic)) = pbr_maps {
+        // 近似的 metallic-roughness：金属没有漫反射，介电材质使用 4% 的 F0。
+        let roughness = roughness.clamp(0.04, 1.0);
+        let metallic = metallic.clamp(0.0, 1.0);
+        let shininess = (2.0 / (roughness * roughness).powi(2) - 2.0).clamp(1.0, 1024.0);
+        let diffuse_color = base.map(|value| value * (1.0 - metallic));
+        let specular = base.map(|value| 0.04 + (value - 0.04) * metallic);
+        let specular_term = if diffuse > 0.0 {
+            specular.map(|value| value * dot(normal, halfway).max(0.0).powf(shininess))
+        } else {
+            [0.0; 3]
+        };
+        // 没有环境贴图时，金属的漫反射为零会变成黑块；用 F0 乘环境项
+        // 近似 IBL 的最低限度环境反射，保持金属材质可读。
+        let ambient_specular = specular.map(|value| value * light.ambient * ao * 3.0);
+        std::array::from_fn(|channel| {
+            diffuse_color[channel] * (light.ambient * ao + diffuse * light.color[channel] * ao)
+                + specular_term[channel] * light.color[channel]
+                + ambient_specular[channel]
+        })
+    } else {
+        std::array::from_fn(|channel| {
+            base[channel] * (light.ambient * ao + diffuse * light.color[channel] * ao)
+                + highlight * light.color[channel]
+        })
+    };
 
     if texture == Texture::Environment {
         let reflected = reflect([-view[0], -view[1], -view[2]], normal);
@@ -205,6 +228,24 @@ pub(crate) fn normal_map_normal(
         ],
         normal,
     )
+}
+
+/// Blender 粗糙度贴图；只使用灰度通道。
+fn roughness_texture() -> &'static TextureImage {
+    static ROUGHNESS: OnceLock<TextureImage> = OnceLock::new();
+    ROUGHNESS.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_roughness.png"))
+            .expect("嵌入的 Blender 粗糙度 PNG 必须可解码")
+    })
+}
+
+/// Blender 金属度贴图；只使用灰度通道。
+fn metallic_texture() -> &'static TextureImage {
+    static METALLIC: OnceLock<TextureImage> = OnceLock::new();
+    METALLIC.get_or_init(|| {
+        TextureImage::from_png(include_bytes!("../../assets/blender_model_metallic.png"))
+            .expect("嵌入的 Blender 金属度 PNG 必须可解码")
+    })
 }
 
 /// Blender 环境光遮蔽贴图；只使用灰度通道。

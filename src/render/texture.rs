@@ -98,6 +98,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn embedded_blender_roughness_and_metallic_decode() {
+        for bytes in [
+            include_bytes!("../../assets/blender_model_roughness.png").as_slice(),
+            include_bytes!("../../assets/blender_model_metallic.png").as_slice(),
+        ] {
+            let image = TextureImage::from_png(bytes).expect("PBR 灰度 PNG 必须可解码");
+            assert_eq!((image.width, image.height), (512, 512));
+            assert!(image.pixels.iter().any(|pixel| *pixel != image.pixels[0]));
+        }
+    }
+
+    #[test]
     fn embedded_blender_ao_decodes() {
         let image = TextureImage::from_png(include_bytes!("../../assets/blender_model_ao.png"))
             .expect("嵌入的 Blender AO PNG 必须可解码");

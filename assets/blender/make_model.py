@@ -20,6 +20,8 @@ OBJ_PATH = ROOT / "assets" / "blender_model.obj"
 PNG_PATH = ROOT / "assets" / "blender_model_texture.png"
 NORMAL_PATH = ROOT / "assets" / "blender_model_normal.png"
 AO_PATH = ROOT / "assets" / "blender_model_ao.png"
+ROUGHNESS_PATH = ROOT / "assets" / "blender_model_roughness.png"
+METALLIC_PATH = ROOT / "assets" / "blender_model_metallic.png"
 BLEND_PATH = ROOT / "assets" / "blender_model.blend"
 TEXTURE_SIZE = 512
 
@@ -186,6 +188,60 @@ def bake_normal(low, high):
     for material in original_materials:
         low.data.materials.append(material)
     return normal
+
+
+def make_surface_maps():
+    """生成粗糙度与金属度灰度贴图，面板/斜纹/铆钉与基色贴图对齐。"""
+    roughness = bpy.data.images.new(
+        "GraphicsLabRoughness", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
+    )
+    metallic = bpy.data.images.new(
+        "GraphicsLabMetallic", width=TEXTURE_SIZE, height=TEXTURE_SIZE, alpha=True
+    )
+    roughness.colorspace_settings.name = "Non-Color"
+    metallic.colorspace_settings.name = "Non-Color"
+    roughness_pixels = [0.0] * (TEXTURE_SIZE * TEXTURE_SIZE * 4)
+    metallic_pixels = [0.0] * (TEXTURE_SIZE * TEXTURE_SIZE * 4)
+
+    def values(x, y):
+        grain = 0.5 + 0.5 * math.sin(x * 0.31 + y * 0.17) * math.sin(y * 0.23)
+        rough = 0.30 + 0.08 * grain
+        metal = 0.82
+        # 面板接缝更粗糙、金属度更低，模拟积灰的缝隙。
+        if x % 64 < 1 or y % 64 < 1:
+            rough, metal = 0.62, 0.42
+        elif x % 16 < 1 or y % 16 < 1:
+            rough, metal = 0.46, 0.62
+        # 斜纹是喷漆区域：高粗糙、非金属。
+        if (x + y) % 32 < 5 and (y // 48) % 3 != 0:
+            rough, metal = 0.52, 0.02
+        # 32 像素色块中少量铜色/暗色区域。
+        cell = (x // 32, y // 32)
+        selector = (cell[0] * 7 + cell[1] * 11) % 19
+        if selector == 0:
+            rough, metal = 0.58, 0.12
+        elif selector == 5:
+            rough, metal = 0.38, 0.72
+        # 铆钉是抛光金属。
+        if (x + 7) % 64 < 2 and (y + 11) % 64 < 2:
+            rough, metal = 0.18, 0.98
+        return rough, metal
+
+    for y in range(TEXTURE_SIZE):
+        for x in range(TEXTURE_SIZE):
+            rough, metal = values(x, y)
+            offset = (y * TEXTURE_SIZE + x) * 4
+            roughness_pixels[offset : offset + 4] = [rough, rough, rough, 1.0]
+            metallic_pixels[offset : offset + 4] = [metal, metal, metal, 1.0]
+    roughness.pixels.foreach_set(roughness_pixels)
+    metallic.pixels.foreach_set(metallic_pixels)
+    roughness.filepath_raw = str(ROUGHNESS_PATH)
+    roughness.file_format = "PNG"
+    roughness.save()
+    metallic.filepath_raw = str(METALLIC_PATH)
+    metallic.file_format = "PNG"
+    metallic.save()
+    return roughness, metallic
 
 
 def make_material(image):
@@ -357,6 +413,7 @@ def export(model):
 def main():
     reset_scene()
     image = make_texture()
+    roughness, metallic = make_surface_maps()
     material = make_material(image)
     model = build_model(material)
     unwrap(model)
@@ -371,6 +428,8 @@ def main():
     print(f"PNG={PNG_PATH} bytes={PNG_PATH.stat().st_size}")
     print(f"NORMAL={NORMAL_PATH} bytes={NORMAL_PATH.stat().st_size}")
     print(f"AO={AO_PATH} bytes={AO_PATH.stat().st_size}")
+    print(f"ROUGHNESS={ROUGHNESS_PATH} bytes={ROUGHNESS_PATH.stat().st_size}")
+    print(f"METALLIC={METALLIC_PATH} bytes={METALLIC_PATH.stat().st_size}")
     print(f"BLEND={BLEND_PATH} bytes={BLEND_PATH.stat().st_size}")
 
 
