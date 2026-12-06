@@ -1096,7 +1096,7 @@ body(
     "“离线单文件程序”的目标不符。"
 )
 body(
-    "解决：用 include_str! 在编译期嵌入 assets/cube.obj，启动时只解析一次并 normalized；"
+    "解决：用 include_str! 在编译期嵌入 Blender OBJ，启动时只解析一次并 normalized；"
     "运行时不再访问文件系统。模型改为按顶点索引绘制，三角形顺序保持不变。"
 )
 body(
