@@ -1,13 +1,17 @@
 //! 齐次空间裁剪、透视除法与三角形重心坐标光栅化。
 //!
 //! 每个三角形先经 MVP 进入裁剪空间，在除以 `w` 之前用六个齐次平面
-//! `x±w`、`y±w`、`z±w` 做 Sutherland–Hodgman 裁剪；裁剪后的多边形
-//! 扇形拆成若干屏幕空间三角形，再进行背面剔除与 Z-buffer 填充。
-//! 单次 `draw_mesh` 只使用栈上的定长多边形缓冲，不会为三角形分配堆内存。
+//! `x±w`、`y±w`、`z±w` 做 Sutherland–Hodgman 裁剪；裁剪会同时插值
+//! 世界坐标、法线与 UV。裁剪后的多边形扇形拆成屏幕空间三角形，再做
+//! 背面剔除与 Z-buffer 填充。
+//!
+//! 着色支持均匀（每个三角形一次）、平滑（顶点着色后插值）与 Phong
+//! （逐像素插值法线）三种模式；纹理支持颜色、几何（法线扰动）与环境。
 
 use crate::canvas::Canvas;
-use crate::geom3d::Mat4;
+use crate::geom3d::{cross, Mat4};
 use crate::mesh::Mesh;
+use crate::shade::{self, Light, Material, Shading, Texture};
 
 /// 齐次裁剪平面数量：左右上下近远。
 const CLIP_PLANES: usize = 6;
@@ -23,7 +27,7 @@ const DEFAULT_PALETTE: [u32; 6] = [
     0x00A7_8BFA,
 ];
 
-/// 一次网格绘制的开关与投影参数。
+/// 一次网格绘制的开关、材质、光源与相机。
 #[derive(Clone, Copy, Debug)]
 pub struct DrawOptions {
     /// 按 NDC 中的逆时针为正面做背面剔除。
@@ -38,17 +42,33 @@ pub struct DrawOptions {
     pub near: f64,
     /// 与调用方投影矩阵一致的远平面距离。
     pub far: f64,
+    /// 着色方式；`Off` 保留调色板纯色，用于旧页面。
+    pub shading: Shading,
+    /// 纹理方式。
+    pub texture: Texture,
+    pub material: Material,
+    pub light: Light,
+    /// 世界空间相机位置，用于镜面反射与环境映射。
+    pub camera: [f64; 3],
+    /// 模型矩阵；世界坐标与法线由它计算，`mvp` 参数仍负责裁剪。
+    pub model: Mat4,
 }
 
 impl Default for DrawOptions {
     fn default() -> Self {
         Self {
             backface_cull: false,
-            depth_test: true,
             flip_winding: false,
+            depth_test: true,
             reverse_order: false,
             near: 0.1,
             far: 100.0,
+            shading: Shading::Off,
+            texture: Texture::None,
+            material: Material::default(),
+            light: Light::default(),
+            camera: [0.0, 0.0, 0.0],
+            model: Mat4::IDENTITY,
         }
     }
 }
@@ -67,6 +87,24 @@ pub struct Rasterizer {
     width: usize,
     height: usize,
     depth: Vec<f64>,
+}
+
+/// 裁剪多边形顶点：裁剪坐标与着色所需的顶点属性一起插值。
+#[derive(Clone, Copy, Default)]
+struct PolyVertex {
+    clip: [f64; 4],
+    world: [f64; 3],
+    normal: [f64; 3],
+    uv: [f64; 2],
+}
+
+/// 一次扇形三角形的屏幕坐标、透视权重、顶点属性与可选纯色。
+#[derive(Clone, Copy, Default)]
+struct TriangleDraw {
+    screen: [[f64; 3]; 3],
+    inverse_ws: [f64; 3],
+    attributes: [PolyVertex; 3],
+    flat_color: Option<u32>,
 }
 
 impl Rasterizer {
@@ -89,7 +127,8 @@ impl Rasterizer {
 
     /// 将一个网格绘制到画布 `(left, top)` 起始的视口中。
     ///
-    /// 三角形颜色由内置调色板按输入三角形编号循环分配。
+    /// 关闭着色时三角形颜色由内置调色板按输入三角形编号循环分配；
+    /// 开启着色时颜色来自 `options.material` / `options.texture` / `options.light`。
     /// 返回的统计中 `triangles` 按裁剪后的扇形三角形计数。
     pub fn draw_mesh(
         &mut self,
@@ -112,6 +151,7 @@ impl Rasterizer {
         } else {
             f64::EPSILON
         };
+        let normal_matrix = options.model.normal_matrix();
 
         let triangle_count = mesh.triangles.len();
         for step in 0..triangle_count {
@@ -130,21 +170,67 @@ impl Rasterizer {
                 continue;
             };
 
-            let clip0 = mvp.apply([p0[0], p0[1], p0[2], 1.0]);
-            let clip1 = mvp.apply([p1[0], p1[1], p1[2], 1.0]);
-            let clip2 = mvp.apply([p2[0], p2[1], p2[2], 1.0]);
-            if !finite4(clip0) || !finite4(clip1) || !finite4(clip2) {
+            let world = [p0, p1, p2].map(|p| {
+                let w = options.model.apply([p[0], p[1], p[2], 1.0]);
+                [w[0], w[1], w[2]]
+            });
+            let face_normal = normalize_or(
+                cross(
+                    [
+                        world[1][0] - world[0][0],
+                        world[1][1] - world[0][1],
+                        world[1][2] - world[0][2],
+                    ],
+                    [
+                        world[2][0] - world[0][0],
+                        world[2][1] - world[0][1],
+                        world[2][2] - world[0][2],
+                    ],
+                ),
+                [0.0, 1.0, 0.0],
+            );
+
+            let indices = [i0, i1, i2];
+            let mut polygon = [PolyVertex::default(); POLY_CAPACITY];
+            for corner in 0..3 {
+                let index = indices[corner];
+                let normal = mesh
+                    .normals
+                    .get(index)
+                    .copied()
+                    .map(|normal| {
+                        normalize_or(
+                            [
+                                normal_matrix[0][0] * normal[0]
+                                    + normal_matrix[0][1] * normal[1]
+                                    + normal_matrix[0][2] * normal[2],
+                                normal_matrix[1][0] * normal[0]
+                                    + normal_matrix[1][1] * normal[1]
+                                    + normal_matrix[1][2] * normal[2],
+                                normal_matrix[2][0] * normal[0]
+                                    + normal_matrix[2][1] * normal[1]
+                                    + normal_matrix[2][2] * normal[2],
+                            ],
+                            face_normal,
+                        )
+                    })
+                    .unwrap_or(face_normal);
+                let uv = mesh.uvs.get(index).copied().unwrap_or([0.0, 0.0]);
+                let point = [p0, p1, p2][corner];
+                polygon[corner] = PolyVertex {
+                    clip: mvp.apply([point[0], point[1], point[2], 1.0]),
+                    world: world[corner],
+                    normal,
+                    uv,
+                };
+            }
+            if !finite4(polygon[0].clip) || !finite4(polygon[1].clip) || !finite4(polygon[2].clip) {
                 continue;
             }
 
-            let mut polygon = [[0.0; 4]; POLY_CAPACITY];
-            polygon[0] = clip0;
-            polygon[1] = clip1;
-            polygon[2] = clip2;
             let mut polygon_len = 3;
-
             if !all_planes_inside(&polygon, polygon_len) {
-                let mut scratch = [[0.0; 4]; POLY_CAPACITY];
+                let mut scratch = [PolyVertex::default(); POLY_CAPACITY];
                 for plane in 0..CLIP_PLANES {
                     polygon_len = clip_against_plane(&polygon, polygon_len, plane, &mut scratch);
                     if polygon_len < 3 {
@@ -157,11 +243,11 @@ impl Rasterizer {
                 continue;
             }
 
-            let mut ndc = [[0.0; 3]; POLY_CAPACITY];
             let mut screen = [[0.0; 3]; POLY_CAPACITY];
+            let mut inverse_ws = [0.0; POLY_CAPACITY];
             let mut valid = true;
             for i in 0..polygon_len {
-                let [x, y, z, w] = polygon[i];
+                let [x, y, z, w] = polygon[i].clip;
                 if !w.is_finite() || w <= w_epsilon {
                     valid = false;
                     break;
@@ -174,12 +260,12 @@ impl Rasterizer {
                     valid = false;
                     break;
                 }
-                ndc[i] = [nx, ny, nz];
                 screen[i] = [
                     (nx * 0.5 + 0.5) * self.width as f64,
                     (0.5 - ny * 0.5) * self.height as f64,
                     nz,
                 ];
+                inverse_ws[i] = inverse_w;
             }
             if !valid {
                 continue;
@@ -188,13 +274,16 @@ impl Rasterizer {
             // 用闭合多边形面积判断朝向；NDC 为 y 向上，正面积即逆时针正面。
             let mut area_ndc = 0.0;
             let mut area_screen = 0.0;
+            let ndc = polygon.map(|vertex| {
+                let w = vertex.clip[3];
+                [vertex.clip[0] / w, vertex.clip[1] / w, vertex.clip[2] / w]
+            });
             for i in 0..polygon_len {
                 let j = (i + 1) % polygon_len;
                 area_ndc += ndc[i][0] * ndc[j][1] - ndc[j][0] * ndc[i][1];
                 area_screen += screen[i][0] * screen[j][1] - screen[j][0] * screen[i][1];
             }
             if !area_ndc.is_finite() || !area_screen.is_finite() || area_screen.abs() <= 1e-12 {
-                // 面积为零或数值退化，没有可填充的像素。
                 continue;
             }
             let front_area = if options.flip_winding {
@@ -207,7 +296,31 @@ impl Rasterizer {
                 continue;
             }
 
-            let color = DEFAULT_PALETTE[triangle_index % DEFAULT_PALETTE.len()];
+            let flat_color = match options.shading {
+                Shading::Off => Some(DEFAULT_PALETTE[triangle_index % DEFAULT_PALETTE.len()]),
+                Shading::Flat => {
+                    let centroid = [
+                        (world[0][0] + world[1][0] + world[2][0]) / 3.0,
+                        (world[0][1] + world[1][1] + world[2][1]) / 3.0,
+                        (world[0][2] + world[1][2] + world[2][2]) / 3.0,
+                    ];
+                    let average_uv = [
+                        (polygon[0].uv[0] + polygon[1].uv[0] + polygon[2].uv[0]) / 3.0,
+                        (polygon[0].uv[1] + polygon[1].uv[1] + polygon[2].uv[1]) / 3.0,
+                    ];
+                    Some(shade::to_u32(shade::surface(
+                        face_normal,
+                        centroid,
+                        options.camera,
+                        average_uv,
+                        options.material,
+                        options.texture,
+                        options.light,
+                    )))
+                }
+                Shading::Gouraud | Shading::Phong => None,
+            };
+
             // 凸多边形扇形三角化：裁剪后 n 个顶点产生 n-2 个三角形。
             stats.triangles += polygon_len - 2;
             for i in 1..polygon_len - 1 {
@@ -215,9 +328,13 @@ impl Rasterizer {
                     canvas,
                     left,
                     top,
-                    [screen[0], screen[i], screen[i + 1]],
-                    color,
-                    options.depth_test,
+                    TriangleDraw {
+                        screen: [screen[0], screen[i], screen[i + 1]],
+                        inverse_ws: [inverse_ws[0], inverse_ws[i], inverse_ws[i + 1]],
+                        attributes: [polygon[0], polygon[i], polygon[i + 1]],
+                        flat_color,
+                    },
+                    options,
                 );
             }
         }
@@ -229,11 +346,15 @@ impl Rasterizer {
         canvas: &mut Canvas,
         left: i32,
         top: i32,
-        vertices: [[f64; 3]; 3],
-        color: u32,
-        depth_test: bool,
+        triangle: TriangleDraw,
+        options: DrawOptions,
     ) {
-        let [a, b, c] = vertices;
+        let TriangleDraw {
+            screen: [a, b, c],
+            inverse_ws,
+            attributes,
+            flat_color,
+        } = triangle;
         let area = edge(a, b, c);
         if !area.is_finite() || area.abs() <= 1e-12 {
             return;
@@ -259,7 +380,21 @@ impl Rasterizer {
         }
 
         let positive = area > 0.0;
-        let color = color & 0x00FF_FFFF;
+        let vertex_colors = if options.shading == Shading::Gouraud {
+            Some(attributes.map(|attribute| {
+                shade::surface(
+                    attribute.normal,
+                    attribute.world,
+                    options.camera,
+                    attribute.uv,
+                    options.material,
+                    options.texture,
+                    options.light,
+                )
+            }))
+        } else {
+            None
+        };
 
         for y in y0..=y1 {
             let py = y as f64 + 0.5;
@@ -292,7 +427,7 @@ impl Rasterizer {
                 }
 
                 let depth_index = y as usize * self.width + x as usize;
-                if depth_test {
+                if options.depth_test {
                     if z >= self.depth[depth_index] {
                         continue;
                     }
@@ -309,9 +444,79 @@ impl Rasterizer {
                     continue;
                 }
                 let index = canvas_y as usize * canvas.width + canvas_x as usize;
-                if index < canvas.pixels.len() {
-                    canvas.pixels[index] = color;
+                if index >= canvas.pixels.len() {
+                    continue;
                 }
+
+                if let Some(color) = flat_color {
+                    canvas.pixels[index] = color & 0x00FF_FFFF;
+                    continue;
+                }
+
+                // 透视校正：先插值 1/w 与 attribute/w，再除以插值后的 1/w。
+                let weight_a = edge_bc / area;
+                let weight_b = edge_ca / area;
+                let weight_c = edge_ab / area;
+                let inverse_w =
+                    weight_a * inverse_ws[0] + weight_b * inverse_ws[1] + weight_c * inverse_ws[2];
+                if !inverse_w.is_finite() || inverse_w <= 0.0 {
+                    continue;
+                }
+                let inverse = 1.0 / inverse_w;
+                let attribute = |values: [[f64; 3]; 3]| -> [f64; 3] {
+                    let weighted = [
+                        weight_a * inverse_ws[0] * values[0][0]
+                            + weight_b * inverse_ws[1] * values[1][0]
+                            + weight_c * inverse_ws[2] * values[2][0],
+                        weight_a * inverse_ws[0] * values[0][1]
+                            + weight_b * inverse_ws[1] * values[1][1]
+                            + weight_c * inverse_ws[2] * values[2][1],
+                        weight_a * inverse_ws[0] * values[0][2]
+                            + weight_b * inverse_ws[1] * values[1][2]
+                            + weight_c * inverse_ws[2] * values[2][2],
+                    ];
+                    weighted.map(|value| value * inverse)
+                };
+                let uv = {
+                    let u = (weight_a * inverse_ws[0] * attributes[0].uv[0]
+                        + weight_b * inverse_ws[1] * attributes[1].uv[0]
+                        + weight_c * inverse_ws[2] * attributes[2].uv[0])
+                        * inverse;
+                    let v = (weight_a * inverse_ws[0] * attributes[0].uv[1]
+                        + weight_b * inverse_ws[1] * attributes[1].uv[1]
+                        + weight_c * inverse_ws[2] * attributes[2].uv[1])
+                        * inverse;
+                    [u, v]
+                };
+
+                let color = if let Some(colors) = vertex_colors {
+                    let color = std::array::from_fn(|channel| {
+                        (weight_a * inverse_ws[0] * colors[0][channel]
+                            + weight_b * inverse_ws[1] * colors[1][channel]
+                            + weight_c * inverse_ws[2] * colors[2][channel])
+                            * inverse
+                    });
+                    shade::to_u32(color)
+                } else {
+                    shade::to_u32(shade::surface(
+                        attribute([
+                            attributes[0].normal,
+                            attributes[1].normal,
+                            attributes[2].normal,
+                        ]),
+                        attribute([
+                            attributes[0].world,
+                            attributes[1].world,
+                            attributes[2].world,
+                        ]),
+                        options.camera,
+                        uv,
+                        options.material,
+                        options.texture,
+                        options.light,
+                    ))
+                };
+                canvas.pixels[index] = color;
             }
         }
     }
@@ -322,21 +527,21 @@ fn finite4(value: [f64; 4]) -> bool {
 }
 
 /// 点在六个齐次平面内的有符号距离；非负表示保留。
-fn plane_distance(vertex: [f64; 4], plane: usize) -> f64 {
+fn plane_distance(vertex: &PolyVertex, plane: usize) -> f64 {
     match plane {
-        0 => vertex[0] + vertex[3],
-        1 => vertex[3] - vertex[0],
-        2 => vertex[1] + vertex[3],
-        3 => vertex[3] - vertex[1],
-        4 => vertex[2] + vertex[3],
-        _ => vertex[3] - vertex[2],
+        0 => vertex.clip[0] + vertex.clip[3],
+        1 => vertex.clip[3] - vertex.clip[0],
+        2 => vertex.clip[1] + vertex.clip[3],
+        3 => vertex.clip[3] - vertex.clip[1],
+        4 => vertex.clip[2] + vertex.clip[3],
+        _ => vertex.clip[3] - vertex.clip[2],
     }
 }
 
-fn all_planes_inside(polygon: &[[f64; 4]; POLY_CAPACITY], count: usize) -> bool {
+fn all_planes_inside(polygon: &[PolyVertex; POLY_CAPACITY], count: usize) -> bool {
     for vertex in polygon.iter().take(count) {
         for plane in 0..CLIP_PLANES {
-            let distance = plane_distance(*vertex, plane);
+            let distance = plane_distance(vertex, plane);
             if !distance.is_finite() || distance < 0.0 {
                 return false;
             }
@@ -347,10 +552,10 @@ fn all_planes_inside(polygon: &[[f64; 4]; POLY_CAPACITY], count: usize) -> bool 
 
 /// 用单个齐次平面对凸多边形做一步 Sutherland–Hodgman 裁剪。
 fn clip_against_plane(
-    input: &[[f64; 4]; POLY_CAPACITY],
+    input: &[PolyVertex; POLY_CAPACITY],
     count: usize,
     plane: usize,
-    output: &mut [[f64; 4]; POLY_CAPACITY],
+    output: &mut [PolyVertex; POLY_CAPACITY],
 ) -> usize {
     if count == 0 {
         return 0;
@@ -358,13 +563,13 @@ fn clip_against_plane(
 
     let mut output_len = 0;
     let mut previous = input[count - 1];
-    let mut previous_distance = plane_distance(previous, plane);
+    let mut previous_distance = plane_distance(&previous, plane);
     if !previous_distance.is_finite() {
         return 0;
     }
 
     for &current in input.iter().take(count) {
-        let current_distance = plane_distance(current, plane);
+        let current_distance = plane_distance(&current, plane);
         if !current_distance.is_finite() {
             return 0;
         }
@@ -380,16 +585,10 @@ fn clip_against_plane(
             if output_len >= POLY_CAPACITY {
                 return 0;
             }
-            let intersection = [
-                previous[0] + (current[0] - previous[0]) * t,
-                previous[1] + (current[1] - previous[1]) * t,
-                previous[2] + (current[2] - previous[2]) * t,
-                previous[3] + (current[3] - previous[3]) * t,
-            ];
-            if !finite4(intersection) {
+            output[output_len] = lerp_vertex(previous, current, t);
+            if !finite4(output[output_len].clip) {
                 return 0;
             }
-            output[output_len] = intersection;
             output_len += 1;
         }
 
@@ -407,6 +606,16 @@ fn clip_against_plane(
     output_len
 }
 
+fn lerp_vertex(a: PolyVertex, b: PolyVertex, t: f64) -> PolyVertex {
+    let lerp = |x: f64, y: f64| x + (y - x) * t;
+    PolyVertex {
+        clip: std::array::from_fn(|i| lerp(a.clip[i], b.clip[i])),
+        world: std::array::from_fn(|i| lerp(a.world[i], b.world[i])),
+        normal: std::array::from_fn(|i| lerp(a.normal[i], b.normal[i])),
+        uv: std::array::from_fn(|i| lerp(a.uv[i], b.uv[i])),
+    }
+}
+
 /// 屏幕空间有符号边函数；A、B、P 共线时为零。
 fn edge(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> f64 {
     (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
@@ -419,6 +628,15 @@ fn is_top_left(a: [f64; 3], b: [f64; 3]) -> bool {
     dy < 0.0 || (dy == 0.0 && dx > 0.0)
 }
 
+fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
+    let length = vector.iter().map(|value| value * value).sum::<f64>().sqrt();
+    if length.is_finite() && length > 1e-12 {
+        vector.map(|value| value / length)
+    } else {
+        fallback
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,11 +644,9 @@ mod tests {
     fn options(backface_cull: bool, depth_test: bool, reverse_order: bool) -> DrawOptions {
         DrawOptions {
             backface_cull,
-            flip_winding: false,
             depth_test,
             reverse_order,
-            near: 0.1,
-            far: 100.0,
+            ..DrawOptions::default()
         }
     }
 
@@ -438,6 +654,7 @@ mod tests {
         Mesh {
             vertices,
             triangles: vec![triangle],
+            ..Mesh::default()
         }
     }
 
@@ -530,6 +747,7 @@ mod tests {
         let mesh = Mesh {
             vertices: vec![[-1., 1., 0.], [1., 1., 0.], [1., -1., 0.], [-1., -1., 0.]],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
+            ..Mesh::default()
         };
         let mut forward = Canvas::new(16, 16);
         let mut reversed = Canvas::new(16, 16);
@@ -610,6 +828,7 @@ mod tests {
         let mesh = Mesh {
             vertices: vec![[-1.0, -1.0, -2.0], [1.0, -1.0, -2.0], [0.0, 1.0, -0.05]],
             triangles: vec![[0, 1, 2]],
+            ..Mesh::default()
         };
         let mut canvas = Canvas::new(32, 32);
         let mut rasterizer = Rasterizer::new(32, 32);
@@ -694,6 +913,7 @@ mod tests {
                 [0.0, 0.8, -0.5],
             ],
             triangles: vec![[3, 4, 5], [0, 1, 2]],
+            ..Mesh::default()
         };
         let mut canvas = Canvas::new(16, 16);
         let mut rasterizer = Rasterizer::new(16, 16);
@@ -736,5 +956,58 @@ mod tests {
         );
         assert_eq!(canvas.pixels[8 * 32 + 8], 0);
         assert_eq!(canvas.pixels[(8 + 8) * 32 + (16 + 8)], DEFAULT_PALETTE[0]);
+    }
+
+    fn lit_scene() -> (Mesh, Mat4, [f64; 3]) {
+        let sphere = Mesh::sphere(24, 12);
+        let eye = [0.0, 0.0, 4.0];
+        let view_projection = Mat4::perspective(std::f64::consts::FRAC_PI_2, 1.0, 0.1, 100.0)
+            * Mat4::look_at(eye, [0.0, 0.0, 0.0]);
+        (sphere, view_projection, eye)
+    }
+
+    fn render_lit(shading: Shading, texture: Texture) -> Vec<u32> {
+        let (mesh, view_projection, eye) = lit_scene();
+        let mut canvas = Canvas::new(48, 48);
+        let mut rasterizer = Rasterizer::new(48, 48);
+        rasterizer.clear_depth();
+        rasterizer.draw_mesh(
+            &mut canvas,
+            0,
+            0,
+            &mesh,
+            view_projection,
+            DrawOptions {
+                backface_cull: true,
+                shading,
+                texture,
+                camera: eye,
+                ..DrawOptions::default()
+            },
+        );
+        canvas.pixels
+    }
+
+    #[test]
+    fn shading_modes_produce_distinct_lighting() {
+        let flat = render_lit(Shading::Flat, Texture::None);
+        let gouraud = render_lit(Shading::Gouraud, Texture::None);
+        let phong = render_lit(Shading::Phong, Texture::None);
+        assert!(flat.iter().any(|&pixel| pixel != 0));
+        assert_ne!(flat, gouraud);
+        assert_ne!(gouraud, phong);
+        assert_ne!(flat, phong);
+    }
+
+    #[test]
+    fn texture_modes_produce_distinct_surfaces() {
+        let plain = render_lit(Shading::Phong, Texture::None);
+        let color = render_lit(Shading::Phong, Texture::Color);
+        let bump = render_lit(Shading::Phong, Texture::Bump);
+        let environment = render_lit(Shading::Phong, Texture::Environment);
+        assert_ne!(plain, color);
+        assert_ne!(plain, bump);
+        assert_ne!(plain, environment);
+        assert_ne!(color, environment);
     }
 }

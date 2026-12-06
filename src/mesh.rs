@@ -1,8 +1,10 @@
-//! OBJ 网格读取：保留顶点与三角面，解析失败一律返回带行号的错误。
+//! OBJ 网格读取、法线/UV 补全与程序化球体。
 //!
-//! 只处理 `v` 与 `f` 两类记录；`vt`、`vn`、材质等其余记录忽略。
 //! 面索引支持 `v`、`v/vt`、`v//vn`、`v/vt/vn` 四种写法以及 OBJ 的相对负索引。
+//! 纹理坐标与法线是逐顶点属性：只有所有面都引用 `vt`/`vn` 时才使用文件值，
+//! 否则分别用包围盒投影和面积加权平均生成，保证光栅化阶段属性长度一致。
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 
@@ -30,17 +32,30 @@ impl fmt::Display for ObjError {
 
 impl Error for ObjError {}
 
-/// CPU 端三角网格。
+/// CPU 端三角网格；`normals` 与 `uvs` 始终和 `vertices` 等长。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mesh {
     pub vertices: Vec<[f64; 3]>,
+    pub normals: Vec<[f64; 3]>,
+    pub uvs: Vec<[f64; 2]>,
     pub triangles: Vec<[usize; 3]>,
+}
+
+#[derive(Clone, Copy)]
+struct Corner {
+    position: usize,
+    texcoord: Option<usize>,
+    normal: Option<usize>,
 }
 
 impl Mesh {
     /// 从 OBJ 文本构造网格；遇到非法顶点、非法面或非平面凹面时返回错误。
     pub fn from_obj(source: &str) -> Result<Self, ObjError> {
-        let mut mesh = Self::default();
+        let mut positions = Vec::new();
+        let mut texcoords = Vec::new();
+        let mut normals = Vec::new();
+        let mut faces: Vec<Vec<Corner>> = Vec::new();
+
         for (line_index, raw_line) in source.lines().enumerate() {
             let line_number = line_index + 1;
             // 行内注释在 `#` 之后，直接截断；空行跳过。
@@ -51,16 +66,81 @@ impl Mesh {
             let mut fields = line.split_whitespace();
             let keyword = fields.next().unwrap_or("");
             match keyword {
-                "v" => {
-                    let vertex = parse_vertex(fields, line_number)?;
-                    mesh.vertices.push(vertex);
-                }
+                "v" => positions.push(parse_vertex(fields, line_number)?),
+                "vt" => texcoords.push(parse_uv(fields, line_number)?),
+                "vn" => normals.push(parse_normal(fields, line_number)?),
                 "f" => {
-                    let indices = parse_face(fields, mesh.vertices.len(), line_number)?;
-                    triangulate_face(&mesh.vertices, &indices, line_number, &mut mesh.triangles)?;
+                    let corners = parse_face(
+                        fields,
+                        positions.len(),
+                        texcoords.len(),
+                        normals.len(),
+                        line_number,
+                    )?;
+                    let indices: Vec<usize> = corners.iter().map(|c| c.position).collect();
+                    validate_planar_convex(&positions, &indices, line_number)?;
+                    faces.push(corners);
                 }
                 _ => {}
             }
+        }
+
+        // 属性必须完整才启用：部分面缺 vt/vn 时整张网格回退到生成属性。
+        let use_uv = !texcoords.is_empty()
+            && faces
+                .iter()
+                .all(|face| face.iter().all(|corner| corner.texcoord.is_some()));
+        let use_normal = !normals.is_empty()
+            && faces
+                .iter()
+                .all(|face| face.iter().all(|corner| corner.normal.is_some()));
+
+        let mut mesh = Self::default();
+        let mut vertex_map: HashMap<(usize, usize, usize), usize> = HashMap::new();
+        for face in &faces {
+            let mut indices = Vec::with_capacity(face.len());
+            for corner in face {
+                let key = (
+                    corner.position,
+                    if use_uv {
+                        corner.texcoord.unwrap()
+                    } else {
+                        usize::MAX
+                    },
+                    if use_normal {
+                        corner.normal.unwrap()
+                    } else {
+                        usize::MAX
+                    },
+                );
+                let index = if let Some(&existing) = vertex_map.get(&key) {
+                    existing
+                } else {
+                    let index = mesh.vertices.len();
+                    mesh.vertices.push(positions[corner.position]);
+                    if use_normal {
+                        mesh.normals.push(normals[corner.normal.unwrap()]);
+                    }
+                    if use_uv {
+                        mesh.uvs.push(texcoords[corner.texcoord.unwrap()]);
+                    }
+                    vertex_map.insert(key, index);
+                    index
+                };
+                indices.push(index);
+            }
+            // 面已在解析时验证为平面凸多边形，直接扇形三角化。
+            for i in 1..indices.len() - 1 {
+                mesh.triangles
+                    .push([indices[0], indices[i], indices[i + 1]]);
+            }
+        }
+
+        if !use_normal {
+            mesh.generate_normals();
+        }
+        if !use_uv {
+            mesh.generate_uvs();
         }
         Ok(mesh)
     }
@@ -111,7 +191,100 @@ impl Mesh {
                 };
             }
         }
+        // 均匀缩放 + 平移不改变方向，法线与 UV 原样保留。
         self
+    }
+
+    /// 生成单位球（半径 1），带有解析法线与经纬 UV。
+    ///
+    /// `segments` 是经度分段，`rings` 是纬度分段。极点处会出现零面积三角形，
+    /// 光栅化阶段会按面积过滤，换取索引简单。
+    pub fn sphere(segments: usize, rings: usize) -> Self {
+        let segments = segments.max(3);
+        let rings = rings.max(2);
+        let mut mesh = Self::default();
+        for ring in 0..=rings {
+            let theta = std::f64::consts::PI * ring as f64 / rings as f64;
+            let (sin_theta, cos_theta) = theta.sin_cos();
+            for segment in 0..=segments {
+                let phi = std::f64::consts::TAU * segment as f64 / segments as f64;
+                let (sin_phi, cos_phi) = phi.sin_cos();
+                let point = [sin_theta * cos_phi, cos_theta, sin_theta * sin_phi];
+                mesh.vertices.push(point);
+                mesh.normals.push(point);
+                mesh.uvs
+                    .push([segment as f64 / segments as f64, ring as f64 / rings as f64]);
+            }
+        }
+        let row = segments + 1;
+        for ring in 0..rings {
+            for segment in 0..segments {
+                let a = ring * row + segment;
+                let b = a + 1;
+                let d = (ring + 1) * row + segment;
+                let c = d + 1;
+                // 纬度增大的方向与经度增大的方向叉乘指向球外。
+                mesh.triangles.push([a, b, c]);
+                mesh.triangles.push([a, c, d]);
+            }
+        }
+        mesh
+    }
+
+    fn generate_normals(&mut self) {
+        let mut normals = vec![[0.0; 3]; self.vertices.len()];
+        for triangle in &self.triangles {
+            let [a, b, c] = triangle.map(|index| self.vertices[index]);
+            let face = [
+                (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+                (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+                (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+            ];
+            for &index in triangle {
+                for axis in 0..3 {
+                    normals[index][axis] += face[axis];
+                }
+            }
+        }
+        self.normals = normals
+            .into_iter()
+            .map(|normal| normalize_or(normal, [0., 1., 0.]))
+            .collect();
+    }
+
+    fn generate_uvs(&mut self) {
+        let mut min = [f64::INFINITY; 2];
+        let mut max = [f64::NEG_INFINITY; 2];
+        for vertex in &self.vertices {
+            min[0] = min[0].min(vertex[0]);
+            min[1] = min[1].min(vertex[2]);
+            max[0] = max[0].max(vertex[0]);
+            max[1] = max[1].max(vertex[2]);
+        }
+        let extent = [max[0] - min[0], max[1] - min[1]];
+        self.uvs = self
+            .vertices
+            .iter()
+            .map(|vertex| {
+                let mut uv = [0.5; 2];
+                for axis in 0..2 {
+                    if extent[axis].is_finite() && extent[axis] > 1e-12 {
+                        uv[axis] =
+                            (vertex[if axis == 0 { 0 } else { 2 }] - min[axis]) / extent[axis];
+                    }
+                }
+                uv
+            })
+            .collect();
+    }
+}
+
+fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
+    let length = vector.iter().map(|value| value * value).sum::<f64>().sqrt();
+    if length.is_finite() && length > 1e-12 {
+        vector.map(|value| value / length)
+    } else {
+        fallback
     }
 }
 
@@ -124,59 +297,111 @@ fn parse_vertex<'a>(
         let token = fields
             .next()
             .ok_or_else(|| ObjError::new(line, "顶点需要 3 个坐标"))?;
-        let coordinate = token
-            .parse::<f64>()
-            .map_err(|_| ObjError::new(line, format!("顶点坐标 `{token}` 不是数字")))?;
-        if !coordinate.is_finite() {
-            return Err(ObjError::new(
-                line,
-                format!("顶点坐标 `{token}` 不是有限数值"),
-            ));
-        }
+        let coordinate = parse_number(token, line, "顶点坐标")?;
         *value = coordinate;
     }
     Ok(vertex)
 }
 
+fn parse_uv<'a>(
+    mut fields: impl Iterator<Item = &'a str>,
+    line: usize,
+) -> Result<[f64; 2], ObjError> {
+    let mut uv = [0.0; 2];
+    for value in &mut uv {
+        let token = fields
+            .next()
+            .ok_or_else(|| ObjError::new(line, "纹理坐标需要 2 个分量"))?;
+        *value = parse_number(token, line, "纹理坐标")?;
+    }
+    Ok(uv)
+}
+
+fn parse_normal<'a>(
+    mut fields: impl Iterator<Item = &'a str>,
+    line: usize,
+) -> Result<[f64; 3], ObjError> {
+    let mut normal = [0.0; 3];
+    for value in &mut normal {
+        let token = fields
+            .next()
+            .ok_or_else(|| ObjError::new(line, "法线需要 3 个分量"))?;
+        *value = parse_number(token, line, "法线")?;
+    }
+    Ok(normal)
+}
+
+fn parse_number(token: &str, line: usize, kind: &str) -> Result<f64, ObjError> {
+    let value = token
+        .parse::<f64>()
+        .map_err(|_| ObjError::new(line, format!("{kind} `{token}` 不是数字")))?;
+    if !value.is_finite() {
+        return Err(ObjError::new(
+            line,
+            format!("{kind} `{token}` 不是有限数值"),
+        ));
+    }
+    Ok(value)
+}
+
 fn parse_face<'a>(
     fields: impl Iterator<Item = &'a str>,
-    vertex_count: usize,
+    position_count: usize,
+    texcoord_count: usize,
+    normal_count: usize,
     line: usize,
-) -> Result<Vec<usize>, ObjError> {
-    let mut indices = Vec::new();
+) -> Result<Vec<Corner>, ObjError> {
+    let mut corners = Vec::new();
     for token in fields {
-        let vertex_field = token.split('/').next().unwrap_or("");
+        let mut parts = token.split('/');
+        let vertex_field = parts.next().unwrap_or("");
         if vertex_field.is_empty() {
             return Err(ObjError::new(
                 line,
                 format!("面顶点 `{token}` 缺少顶点索引"),
             ));
         }
-        let raw = vertex_field
-            .parse::<i64>()
-            .map_err(|_| ObjError::new(line, format!("面索引 `{vertex_field}` 不是整数")))?;
-        indices.push(resolve_index(raw, vertex_count, line, token)?);
+        let position = resolve_position(vertex_field, position_count, line, token)?;
+        let texcoord = match parts.next() {
+            None | Some("") => None,
+            Some(field) => Some(resolve_position(field, texcoord_count, line, token)?),
+        };
+        let normal = match parts.next() {
+            None | Some("") => None,
+            Some(field) => Some(resolve_position(field, normal_count, line, token)?),
+        };
+        if parts.next().is_some() {
+            return Err(ObjError::new(line, format!("面顶点 `{token}` 字段过多")));
+        }
+        corners.push(Corner {
+            position,
+            texcoord,
+            normal,
+        });
     }
 
-    if indices.len() < 3 {
+    if corners.len() < 3 {
         return Err(ObjError::new(line, "面至少需要 3 个顶点"));
     }
-    for i in 0..indices.len() {
-        for j in i + 1..indices.len() {
-            if indices[i] == indices[j] {
+    for i in 0..corners.len() {
+        for j in i + 1..corners.len() {
+            if corners[i].position == corners[j].position {
                 return Err(ObjError::new(line, "面包含重复顶点"));
             }
         }
     }
-    Ok(indices)
+    Ok(corners)
 }
 
-fn resolve_index(
-    raw: i64,
-    vertex_count: usize,
+fn resolve_position(
+    field: &str,
+    count: usize,
     line: usize,
     token: &str,
 ) -> Result<usize, ObjError> {
+    let raw = field
+        .parse::<i64>()
+        .map_err(|_| ObjError::new(line, format!("面索引 `{field}` 不是整数")))?;
     if raw == 0 {
         return Err(ObjError::new(line, format!("面索引 `{token}` 不能为 0")));
     }
@@ -184,43 +409,29 @@ fn resolve_index(
         // OBJ 正索引从 1 开始。
         let index = usize::try_from(raw - 1)
             .map_err(|_| ObjError::new(line, format!("面索引 `{token}` 超出范围")))?;
-        if index >= vertex_count {
+        if index >= count {
             return Err(ObjError::new(
                 line,
-                format!("面索引 `{token}` 超出当前顶点数 {vertex_count}"),
+                format!("面索引 `{token}` 超出当前记录数 {count}"),
             ));
         }
         index
     } else {
-        // 负索引相对当前已读顶点：-1 是最后一个，-vertex_count 是第一个。
+        // 负索引相对当前已读记录：-1 是最后一个。
         let offset = usize::try_from(raw.unsigned_abs())
             .map_err(|_| ObjError::new(line, format!("面索引 `{token}` 超出范围")))?;
-        if offset == 0 || offset > vertex_count {
+        if offset == 0 || offset > count {
             return Err(ObjError::new(
                 line,
-                format!("面索引 `{token}` 超出当前顶点数 {vertex_count}"),
+                format!("面索引 `{token}` 超出当前记录数 {count}"),
             ));
         }
-        vertex_count - offset
+        count - offset
     };
     Ok(resolved)
 }
 
-/// 校验并扇形三角化一个平面凸多边形。
-fn triangulate_face(
-    vertices: &[[f64; 3]],
-    indices: &[usize],
-    line: usize,
-    triangles: &mut Vec<[usize; 3]>,
-) -> Result<(), ObjError> {
-    validate_planar_convex(vertices, indices, line)?;
-    let first = indices[0];
-    for i in 1..indices.len() - 1 {
-        triangles.push([first, indices[i], indices[i + 1]]);
-    }
-    Ok(())
-}
-
+/// 校验一个平面凸多边形；顶点顺序来自 OBJ，不做重排。
 fn validate_planar_convex(
     vertices: &[[f64; 3]],
     indices: &[usize],
@@ -345,6 +556,9 @@ f -4//1 -3//1 -2//1
         let mesh = Mesh::from_obj(source).unwrap();
         assert_eq!(mesh.vertices.len(), 4);
         assert_eq!(mesh.triangles, vec![[0, 1, 2], [0, 2, 3], [0, 1, 2]]);
+        // 第二个面没有 vt，整张网格回退到生成的 UV；法线则来自文件。
+        assert_eq!(mesh.uvs.len(), 4);
+        assert_eq!(mesh.normals, vec![[0., 0., 1.]; 4]);
     }
 
     #[test]
@@ -403,5 +617,32 @@ f 1 2 3 4
 
         let empty = Mesh::default().normalized();
         assert!(empty.vertices.is_empty());
+    }
+
+    #[test]
+    fn cube_uvs_and_normals_are_split_per_face() {
+        let mesh = Mesh::from_obj(include_str!("../assets/cube.obj")).unwrap();
+        assert_eq!(mesh.vertices.len(), 24);
+        assert_eq!(mesh.triangles.len(), 12);
+        assert_eq!(mesh.normals.len(), 24);
+        assert_eq!(mesh.uvs.len(), 24);
+        for normal in &mesh.normals {
+            assert!((normal.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn sphere_has_unit_normals_and_bounded_uvs() {
+        let sphere = Mesh::sphere(16, 8);
+        assert_eq!(sphere.vertices.len(), 17 * 9);
+        assert_eq!(sphere.triangles.len(), 16 * 8 * 2);
+        for (vertex, normal) in sphere.vertices.iter().zip(&sphere.normals) {
+            assert!((vertex.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
+            assert!((normal.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
+        }
+        assert!(sphere
+            .uvs
+            .iter()
+            .all(|uv| (0.0..=1.0).contains(&uv[0]) && (0.0..=1.0).contains(&uv[1])));
     }
 }

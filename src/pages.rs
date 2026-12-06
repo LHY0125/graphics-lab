@@ -1,11 +1,12 @@
-//! 四个演示页与窗口内的页眉、页脚和面板文字。
+//! 七个演示页与窗口内的页眉、页脚和面板文字。
 
-use crate::app::{App, Projection};
+use crate::app::{App, Projection, RT_HEIGHT, RT_WIDTH};
 use crate::canvas::Canvas;
 use crate::font;
 use crate::geom2d;
 use crate::geom3d::Mat4;
 use crate::pipeline;
+use crate::shade::{Light, Material, Shading, Texture};
 
 pub(crate) const COLOR_BG: u32 = 0x00101622;
 const COLOR_PANEL: u32 = 0x00182030;
@@ -25,7 +26,10 @@ pub(crate) fn draw(app: &mut App) {
         0 => primitives(app),
         1 => transforms(app),
         2 => clipping(app),
-        _ => model(app),
+        3 => model(app),
+        4 => lighting(app),
+        5 => textures(app),
+        _ => raytrace_page(app),
     }
     controls(&mut app.canvas, app.mode);
 }
@@ -205,6 +209,7 @@ fn model(app: &mut App) {
             reverse_order: app.reverse,
             near: 0.1,
             far: 100.,
+            ..pipeline::DrawOptions::default()
         },
     );
     if let Some((x, y)) = pivot_screen(
@@ -291,6 +296,221 @@ fn model(app: &mut App) {
     );
 }
 
+/// 页 5：同一球体分别用均匀、平滑与 Phong 着色。
+fn lighting(app: &mut App) {
+    let (left, top) = (32, 84);
+    let (view_projection, eye) = sphere_stage(app);
+    let modes = [Shading::Flat, Shading::Gouraud, Shading::Phong];
+    let names = ["FLAT", "GOURAUD", "PHONG"];
+    for (i, (&shading, name)) in modes.iter().zip(names).enumerate() {
+        let model = Mat4::translation([-2.25 + 2.25 * i as f64, 0., 0.]);
+        let options = pipeline::DrawOptions {
+            backface_cull: true,
+            shading,
+            texture: Texture::None,
+            material: Material {
+                base: [0.86, 0.40, 0.24],
+                specular: 0.55,
+                shininess: 64.0,
+            },
+            light: Light::default(),
+            camera: eye,
+            model,
+            ..pipeline::DrawOptions::default()
+        };
+        app.rasterizer.draw_mesh(
+            &mut app.canvas,
+            left,
+            top,
+            &app.sphere,
+            view_projection * model,
+            options,
+        );
+        font::draw(
+            &mut app.canvas,
+            left + 44 + i as i32 * 212,
+            top + 438,
+            name,
+            2,
+            COLOR_TEXT,
+        );
+    }
+
+    app.canvas.fill_rect(726, 84, 202, 484, COLOR_PANEL);
+    font::draw(&mut app.canvas, 744, 103, "LIGHTING", 2, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 146, "FLAT", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 164, "ONE FACE NORMAL", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 198, "GOURAUD", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 216, "VERTEX COLORS", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 250, "PHONG", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 268, "PER PIXEL", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 302, "BLINN-PHONG", 1, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 334, "AMBIENT 0.16", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 356, "1 DIRECTIONAL", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 390, "MATERIAL", 1, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 408, "BASE ORANGE", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 426, "SPECULAR 0.55", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 444, "SHININESS 64", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 492, "F5 / 3 SPHERES", 1, COLOR_GOLD);
+}
+
+/// 页 6：颜色、几何与环境三种纹理。
+fn textures(app: &mut App) {
+    let (left, top) = (32, 84);
+    let (view_projection, eye) = sphere_stage(app);
+    let modes = [Texture::Color, Texture::Bump, Texture::Environment];
+    let names = ["COLOR", "BUMP", "ENV MAP"];
+    for (i, (&texture, name)) in modes.iter().zip(names).enumerate() {
+        let model = Mat4::translation([-2.25 + 2.25 * i as f64, 0., 0.]);
+        let material = match texture {
+            Texture::Color => Material {
+                base: [0.9, 0.9, 0.9],
+                specular: 0.25,
+                shininess: 32.0,
+            },
+            Texture::Bump => Material {
+                base: [0.28, 0.50, 0.86],
+                specular: 0.8,
+                shininess: 110.0,
+            },
+            _ => Material {
+                base: [0.07, 0.08, 0.09],
+                specular: 0.95,
+                shininess: 180.0,
+            },
+        };
+        let options = pipeline::DrawOptions {
+            backface_cull: true,
+            shading: Shading::Phong,
+            texture,
+            material,
+            light: Light::default(),
+            camera: eye,
+            model,
+            ..pipeline::DrawOptions::default()
+        };
+        app.rasterizer.draw_mesh(
+            &mut app.canvas,
+            left,
+            top,
+            &app.sphere,
+            view_projection * model,
+            options,
+        );
+        font::draw(
+            &mut app.canvas,
+            left + 44 + i as i32 * 212,
+            top + 438,
+            name,
+            2,
+            COLOR_TEXT,
+        );
+    }
+
+    app.canvas.fill_rect(726, 84, 202, 484, COLOR_PANEL);
+    font::draw(&mut app.canvas, 744, 103, "TEXTURES", 2, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 146, "COLOR", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 164, "UV CHECKER 8X8", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 198, "BUMP", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 216, "SINE HEIGHT", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 234, "NORMAL PERTURB", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 268, "ENVIRONMENT", 1, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 286, "REFLECTED SKY", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 304, "SUN HIGHLIGHT", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 338, "SHADING PHONG", 1, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 370, "UV FROM OBJ VT", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 392, "OR SPHERE UV", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 426, "BUMP STRENGTH", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 444, "0.018", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 492, "F6 / 3 SPHERES", 1, COLOR_GOLD);
+}
+
+/// 页 7：CPU 光线跟踪，含硬阴影与递归反射。
+fn raytrace_page(app: &mut App) {
+    let (left, top) = (32, 84);
+    app.canvas
+        .fill_rect(left, top, RT_WIDTH, RT_HEIGHT, 0x000A0E16);
+    if let Some(image) = &app.rt_image {
+        app.canvas.blit(left, top, RT_WIDTH, RT_HEIGHT, image);
+    }
+    app.canvas.line(
+        [left, top + RT_HEIGHT as i32 - 1],
+        [left + RT_WIDTH as i32 - 1, top + RT_HEIGHT as i32 - 1],
+        COLOR_GRID,
+    );
+
+    app.canvas.fill_rect(726, 84, 202, 484, COLOR_PANEL);
+    font::draw(&mut app.canvas, 744, 103, "RAY TRACE", 2, COLOR_ACCENT);
+    font::draw(&mut app.canvas, 744, 134, "WHITTED / CPU", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 170, "SHADOWS", 1, COLOR_TEXT);
+    font::draw(
+        &mut app.canvas,
+        744,
+        190,
+        if app.rt_shadows { "ON" } else { "OFF" },
+        2,
+        if app.rt_shadows {
+            COLOR_GREEN
+        } else {
+            COLOR_RED
+        },
+    );
+    font::draw(&mut app.canvas, 744, 226, "REFLECT", 1, COLOR_TEXT);
+    font::draw(
+        &mut app.canvas,
+        744,
+        246,
+        if app.rt_reflections { "ON" } else { "OFF" },
+        2,
+        if app.rt_reflections {
+            COLOR_GREEN
+        } else {
+            COLOR_RED
+        },
+    );
+    let (rays, milliseconds) = app
+        .rt_stats
+        .map(|stats| (stats.rays.to_string(), stats.milliseconds))
+        .unwrap_or_else(|| ("-".to_string(), 0.0));
+    font::draw(&mut app.canvas, 744, 292, "RAYS", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 310, &rays, 2, COLOR_GOLD);
+    font::draw(&mut app.canvas, 744, 346, "TIME MS", 1, COLOR_TEXT);
+    font::draw(
+        &mut app.canvas,
+        744,
+        364,
+        &format!("{milliseconds:.0}"),
+        2,
+        COLOR_GOLD,
+    );
+    font::draw(&mut app.canvas, 744, 406, "1 SHADOWS", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 426, "2 REFLECT", 1, COLOR_TEXT);
+    font::draw(&mut app.canvas, 744, 446, "R RERENDER", 1, COLOR_TEXT);
+    font::draw(
+        &mut app.canvas,
+        744,
+        482,
+        "3 SPHERES + FLOOR",
+        1,
+        COLOR_GOLD,
+    );
+    font::draw(&mut app.canvas, 744, 500, "4X AA 3 BOUNCES", 1, COLOR_TEXT);
+}
+
+/// 光照/纹理页共用的暗色舞台、相机与深度清理。
+fn sphere_stage(app: &mut App) -> (Mat4, [f64; 3]) {
+    let (left, top) = (32, 84);
+    app.canvas.fill_rect(left, top, 670, 484, 0x000A0E16);
+    app.canvas
+        .line([left, top + 400], [left + 669, top + 400], COLOR_GRID);
+    let eye = [0.0, 0.0, 7.6];
+    let aspect = 670.0 / 484.0;
+    let view = Mat4::look_at(eye, [0.0, 0.0, 0.0]);
+    let projection = Mat4::perspective(40_f64.to_radians(), aspect, 0.1, 100.0);
+    app.rasterizer.clear_depth();
+    (projection * view, eye)
+}
+
 /// 把任意变换中心投影到屏幕，证明旋转/缩放确实绕该点进行。
 fn pivot_screen(
     view_projection: Mat4,
@@ -336,7 +556,7 @@ fn header(canvas: &mut Canvas, mode: usize) {
         canvas,
         720,
         19,
-        &format!("PAGE {}/4", mode + 1),
+        &format!("PAGE {}/7", mode + 1),
         1,
         COLOR_ACCENT,
     );
@@ -345,10 +565,13 @@ fn header(canvas: &mut Canvas, mode: usize) {
 fn controls(canvas: &mut Canvas, mode: usize) {
     canvas.fill_rect(0, 580, crate::app::WIDTH, 60, 0x000B0F16);
     let pages = [
-        (24, "F1 PRIMITIVES"),
-        (179, "F2 TRANSFORM"),
-        (331, "F3 CLIPPING"),
-        (467, "F4 3D MODEL"),
+        (18, "F1 PRIM"),
+        (104, "F2 XFORM"),
+        (198, "F3 CLIP"),
+        (286, "F4 MODEL"),
+        (382, "F5 LIGHT"),
+        (476, "F6 TEX"),
+        (562, "F7 RAY"),
     ];
     for (i, (x, name)) in pages.iter().enumerate() {
         font::draw(
@@ -360,11 +583,14 @@ fn controls(canvas: &mut Canvas, mode: usize) {
             if mode == i { COLOR_GOLD } else { COLOR_TEXT },
         );
     }
-    font::draw(canvas, 650, 592, "S SAVE PPM", 1, COLOR_GREEN);
-    font::draw(canvas, 788, 592, "ESC QUIT", 1, COLOR_TEXT);
+    font::draw(canvas, 646, 592, "S SAVE PPM", 1, COLOR_GREEN);
+    font::draw(canvas, 756, 592, "ESC QUIT", 1, COLOR_TEXT);
     let hint = match mode {
         1 => Some("2D: IJKL MOVE AD PIVOT Q/E U/O SCALE M MIRROR PG SHEAR"),
         3 => Some("3D: ARROWS/JL ROTATE H/; IK/NB MOVE Q/E SCALE M MIRROR PG SHEAR"),
+        4 => Some("LIGHTING: FLAT FACE / GOURAUD VERTEX / PHONG PIXEL"),
+        5 => Some("TEXTURES: COLOR CHECKER / SINE BUMP / ENVIRONMENT MAP"),
+        6 => Some("RAY TRACE: 1 SHADOWS 2 REFLECT R RERENDER"),
         _ => None,
     };
     if let Some(hint) = hint {

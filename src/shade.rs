@@ -1,0 +1,266 @@
+//! 光照与纹理：均匀/平滑/Phong 三种着色，颜色/几何/环境三种纹理。
+//!
+//! 所有函数都是纯函数，输入世界空间位置、法线与纹理坐标，输出线性 RGB。
+//! 光照采用单方向光 + 环境项的 Blinn–Phong 模型；纹理全部程序化生成，
+//! 不读取外部图片，保证离线可复现。
+
+use crate::geom3d::{cross, dot, unit};
+
+/// 着色方式。`Off` 保留旧的调色板纯色填充。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Shading {
+    Off,
+    Flat,
+    Gouraud,
+    Phong,
+}
+
+/// 纹理方式。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Texture {
+    None,
+    /// 颜色纹理：UV 棋盘格。
+    Color,
+    /// 几何纹理：正弦高度场扰动法线。
+    Bump,
+    /// 环境纹理：按反射方向采样程序化天空。
+    Environment,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Material {
+    pub base: [f64; 3],
+    pub specular: f64,
+    pub shininess: f64,
+}
+
+impl Default for Material {
+    fn default() -> Self {
+        Self {
+            base: [0.72, 0.74, 0.78],
+            specular: 0.35,
+            shininess: 40.0,
+        }
+    }
+}
+
+/// 方向光：`direction` 是从表面指向光源的单位向量。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Light {
+    pub direction: [f64; 3],
+    pub color: [f64; 3],
+    pub ambient: f64,
+}
+
+impl Default for Light {
+    fn default() -> Self {
+        Self {
+            direction: unit([-0.45, 0.75, 0.55]),
+            color: [1.0, 0.97, 0.92],
+            ambient: 0.16,
+        }
+    }
+}
+
+/// 对一个表面点求颜色；法线不必预先归一化，背面会自动翻向观察者。
+pub(crate) fn surface(
+    normal: [f64; 3],
+    world: [f64; 3],
+    eye: [f64; 3],
+    uv: [f64; 2],
+    material: Material,
+    texture: Texture,
+    light: Light,
+) -> [f64; 3] {
+    let view = normalize_or(
+        [eye[0] - world[0], eye[1] - world[1], eye[2] - world[2]],
+        [0., 0., 1.],
+    );
+    let mut normal = normalize_or(normal, [0., 1., 0.]);
+    if dot(normal, view) < 0.0 {
+        normal = normal.map(|v| -v);
+    }
+
+    let mut base = material.base;
+    if texture == Texture::Color {
+        base = checker(uv);
+    }
+    if texture == Texture::Bump {
+        normal = bump(normal, uv);
+    }
+
+    let to_light = normalize_or(light.direction, [0., 1., 0.]);
+    let diffuse = dot(normal, to_light).max(0.0);
+    let halfway = normalize_or(
+        [
+            to_light[0] + view[0],
+            to_light[1] + view[1],
+            to_light[2] + view[2],
+        ],
+        view,
+    );
+    let highlight = if diffuse > 0.0 {
+        material.specular * dot(normal, halfway).max(0.0).powf(material.shininess)
+    } else {
+        0.0
+    };
+
+    let mut color = std::array::from_fn(|channel| {
+        base[channel] * (light.ambient + diffuse * light.color[channel])
+            + highlight * light.color[channel]
+    });
+
+    if texture == Texture::Environment {
+        let reflected = reflect([-view[0], -view[1], -view[2]], normal);
+        let environment = environment(reflected);
+        // 环境纹理以反射为主，保留少量漫反射避免完全失去体积感。
+        color = std::array::from_fn(|channel| color[channel] * 0.22 + environment[channel] * 0.95);
+    }
+    color
+}
+
+/// UV 棋盘格颜色纹理：8×8 格，红白相间。
+pub(crate) fn checker(uv: [f64; 2]) -> [f64; 3] {
+    let cells = 8.0;
+    let cell_x = (uv[0] * cells).floor() as i64;
+    let cell_y = (uv[1] * cells).floor() as i64;
+    if (cell_x + cell_y).rem_euclid(2) == 0 {
+        [0.86, 0.24, 0.18]
+    } else {
+        [0.94, 0.90, 0.82]
+    }
+}
+
+/// 几何纹理：用 8 周期的正弦高度场求切线空间法线扰动。
+fn bump(normal: [f64; 3], uv: [f64; 2]) -> [f64; 3] {
+    const FREQUENCY: f64 = 8.0;
+    let (sin_u, cos_u) = (uv[0] * std::f64::consts::TAU * FREQUENCY).sin_cos();
+    let (sin_v, cos_v) = (uv[1] * std::f64::consts::TAU * FREQUENCY).sin_cos();
+    let slope_u = 0.5 * std::f64::consts::TAU * FREQUENCY * cos_u * sin_v;
+    let slope_v = 0.5 * std::f64::consts::TAU * FREQUENCY * sin_u * cos_v;
+
+    let helper = if normal[1].abs() < 0.9 {
+        [0.0, 1.0, 0.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let tangent = normalize_or(cross(helper, normal), [1., 0., 0.]);
+    let bitangent = cross(normal, tangent);
+    let strength = 0.018;
+    normalize_or(
+        [
+            normal[0] - strength * (slope_u * tangent[0] + slope_v * bitangent[0]),
+            normal[1] - strength * (slope_u * tangent[1] + slope_v * bitangent[1]),
+            normal[2] - strength * (slope_u * tangent[2] + slope_v * bitangent[2]),
+        ],
+        normal,
+    )
+}
+
+/// 程序化环境纹理：天顶/地平线/地面渐变 + 一个太阳亮斑。
+fn environment(direction: [f64; 3]) -> [f64; 3] {
+    let direction = normalize_or(direction, [0., 1., 0.]);
+    let sky = if direction[1] >= 0.0 {
+        mix([0.95, 0.62, 0.34], [0.10, 0.28, 0.68], direction[1].sqrt())
+    } else {
+        mix(
+            [0.95, 0.62, 0.34],
+            [0.06, 0.06, 0.07],
+            (-direction[1]).sqrt(),
+        )
+    };
+    let sun = unit([-0.45, 0.72, 0.55]);
+    let highlight = dot(direction, sun).max(0.0).powf(220.0);
+    [
+        sky[0] + highlight * 0.9,
+        sky[1] + highlight * 0.85,
+        sky[2] + highlight * 0.7,
+    ]
+}
+
+pub(crate) fn to_u32(color: [f64; 3]) -> u32 {
+    let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
+    (channel(color[0]) << 16) | (channel(color[1]) << 8) | channel(color[2])
+}
+
+fn reflect(incident: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
+    let factor = 2.0 * dot(incident, normal);
+    [
+        incident[0] - factor * normal[0],
+        incident[1] - factor * normal[1],
+        incident[2] - factor * normal[2],
+    ]
+}
+
+fn mix(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
+fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
+    let length = dot(vector, vector).sqrt();
+    if length.is_finite() && length > 1e-12 {
+        vector.map(|value| value / length)
+    } else {
+        fallback
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checker_alternates_and_wraps() {
+        assert_ne!(checker([0.01, 0.01]), checker([0.14, 0.01]));
+        assert_eq!(checker([0.0, 0.0]), checker([1.0, 0.0]));
+        assert_eq!(checker([0.25, 0.25]), checker([0.75, 0.75]));
+    }
+
+    #[test]
+    fn bump_perturbs_normals_but_keeps_unit_length() {
+        let normal = unit([0.3, 0.8, 0.5]);
+        let bumped = bump(normal, [0.13, 0.27]);
+        assert_ne!(bumped, normal);
+        assert!((dot(bumped, bumped) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn environment_has_bright_sun_and_dark_ground() {
+        let sun = environment(unit([-0.45, 0.72, 0.55]));
+        let ground = environment([0., -1., 0.]);
+        assert!(sun[0] > ground[0] + 0.5);
+        assert!(sun.iter().all(|value| value.is_finite()));
+    }
+
+    #[test]
+    fn light_direction_changes_diffuse_and_specular() {
+        let material = Material::default();
+        let light = Light::default();
+        let front = surface(
+            [0., 0., 1.],
+            [0., 0., 0.],
+            [0., 0., 5.],
+            [0., 0.],
+            material,
+            Texture::None,
+            light,
+        );
+        let side = surface(
+            [0., 0., 1.],
+            [0., 0., 0.],
+            [0., 0., 5.],
+            [0., 0.],
+            material,
+            Texture::None,
+            Light {
+                direction: unit([0., 0., -1.]),
+                ..light
+            },
+        );
+        assert!(front.iter().zip(side).any(|(a, b)| (a - b).abs() > 0.1));
+    }
+}

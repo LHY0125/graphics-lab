@@ -5,11 +5,15 @@ use crate::geom2d::Mat3;
 use crate::mesh::Mesh;
 use crate::pages;
 use crate::pipeline::Rasterizer;
+use crate::raytrace;
 use minifb::{Key, KeyRepeat, Window};
 use std::path::Path;
 
 pub(crate) const WIDTH: usize = 960;
 pub(crate) const HEIGHT: usize = 640;
+/// 光线跟踪页的渲染分辨率，与左侧视口一致。
+pub(crate) const RT_WIDTH: usize = 670;
+pub(crate) const RT_HEIGHT: usize = 478;
 
 /// 一点、两点、三点透视与正交投影。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -24,11 +28,18 @@ pub(crate) struct App {
     pub(crate) canvas: Canvas,
     pub(crate) rasterizer: Rasterizer,
     pub(crate) cube: Mesh,
+    pub(crate) sphere: Mesh,
     pub(crate) mode: usize,
     pub(crate) projection: Projection,
     pub(crate) cull: bool,
     pub(crate) depth: bool,
     pub(crate) reverse: bool,
+    // 光线跟踪页：开关、缓存与统计。
+    pub(crate) rt_shadows: bool,
+    pub(crate) rt_reflections: bool,
+    pub(crate) rt_image: Option<Vec<u32>>,
+    pub(crate) rt_stats: Option<raytrace::Stats>,
+    pub(crate) rt_samples: usize,
     // 二维变换：旋转角、变换中心、平移、缩放、错切与镜像。
     pub(crate) angle: f64,
     pub(crate) pivot: [f64; 2],
@@ -54,11 +65,17 @@ impl App {
             cube: Mesh::from_obj(include_str!("../assets/cube.obj"))
                 .expect("嵌入的立方体 OBJ 必须有效")
                 .normalized(),
+            sphere: Mesh::sphere(40, 24),
             mode: 0,
             projection: Projection::OnePoint,
             cull: false,
             depth: true,
             reverse: false,
+            rt_shadows: true,
+            rt_reflections: true,
+            rt_image: None,
+            rt_stats: None,
+            rt_samples: 2,
             angle: 0.48,
             pivot: [210., 240.],
             shift: [0., 0.],
@@ -76,6 +93,17 @@ impl App {
     }
 
     pub(crate) fn render(&mut self) {
+        if self.mode == 6 && self.rt_image.is_none() {
+            let (image, stats) = raytrace::render(
+                RT_WIDTH,
+                RT_HEIGHT,
+                self.rt_shadows,
+                self.rt_reflections,
+                self.rt_samples,
+            );
+            self.rt_image = Some(image);
+            self.rt_stats = Some(stats);
+        }
         pages::draw(self);
     }
 
@@ -94,7 +122,15 @@ impl App {
 
     pub(crate) fn update(&mut self, window: &Window) {
         let pressed = |key| window.is_key_pressed(key, KeyRepeat::No);
-        for (key, mode) in [(Key::F1, 0), (Key::F2, 1), (Key::F3, 2), (Key::F4, 3)] {
+        for (key, mode) in [
+            (Key::F1, 0),
+            (Key::F2, 1),
+            (Key::F3, 2),
+            (Key::F4, 3),
+            (Key::F5, 4),
+            (Key::F6, 5),
+            (Key::F7, 6),
+        ] {
             if pressed(key) {
                 self.mode = mode;
             }
@@ -106,34 +142,45 @@ impl App {
                 Err(error) => eprintln!("无法保存 {name}: {error}"),
             }
         }
-        if pressed(Key::T) {
+
+        if self.mode == 2 && pressed(Key::T) {
             self.clip_test = !self.clip_test;
         }
-        if pressed(Key::C) {
-            self.cull = !self.cull;
-        }
-        if pressed(Key::Z) {
-            self.depth = !self.depth;
-        }
-        if pressed(Key::R) {
-            self.reverse = !self.reverse;
-        }
-
         if self.mode == 3 {
+            if pressed(Key::C) {
+                self.cull = !self.cull;
+            }
+            if pressed(Key::Z) {
+                self.depth = !self.depth;
+            }
+            if pressed(Key::R) {
+                self.reverse = !self.reverse;
+            }
             self.update_3d(window);
+            for (key, projection) in [
+                (Key::Key1, Projection::OnePoint),
+                (Key::Key2, Projection::TwoPoint),
+                (Key::Key3, Projection::ThreePoint),
+                (Key::Key4, Projection::Orthographic),
+            ] {
+                if pressed(key) {
+                    self.projection = projection;
+                    self.reset_model_pose();
+                }
+            }
         } else if self.mode == 1 {
             self.update_2d(window);
-        }
-
-        for (key, projection) in [
-            (Key::Key1, Projection::OnePoint),
-            (Key::Key2, Projection::TwoPoint),
-            (Key::Key3, Projection::ThreePoint),
-            (Key::Key4, Projection::Orthographic),
-        ] {
-            if pressed(key) {
-                self.projection = projection;
-                self.reset_model_pose();
+        } else if self.mode == 6 {
+            if pressed(Key::Key1) {
+                self.rt_shadows = !self.rt_shadows;
+                self.rt_image = None;
+            }
+            if pressed(Key::Key2) {
+                self.rt_reflections = !self.rt_reflections;
+                self.rt_image = None;
+            }
+            if pressed(Key::R) {
+                self.rt_image = None;
             }
         }
     }
@@ -259,7 +306,8 @@ mod tests {
     #[test]
     fn every_demonstration_page_renders_a_nonblank_image() {
         let mut app = App::new();
-        for mode in 0..4 {
+        app.rt_samples = 1;
+        for mode in 0..7 {
             app.mode = mode;
             app.render();
             assert!(app.canvas.pixels.iter().any(|&p| p != pages::COLOR_BG));

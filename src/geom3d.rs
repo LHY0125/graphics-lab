@@ -2,7 +2,7 @@
 
 use std::ops::Mul;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Mat4([[f64; 4]; 4]);
 
 impl Mat4 {
@@ -63,6 +63,37 @@ impl Mat4 {
         Self::translation(pivot) * self * Self::translation(pivot.map(|x| -x))
     }
 
+    /// 左上 3×3 的逆转置，用于变换法线；奇异矩阵退化为恒等。
+    ///
+    /// 均匀缩放时它与旋转部分只差一个正标量，但剪切/非均匀缩放必须用
+    /// 逆转置才能保持法线与表面垂直。
+    pub fn normal_matrix(self) -> [[f64; 3]; 3] {
+        let m = self.0;
+        let cofactor = [
+            [
+                m[1][1] * m[2][2] - m[1][2] * m[2][1],
+                m[1][2] * m[2][0] - m[1][0] * m[2][2],
+                m[1][0] * m[2][1] - m[1][1] * m[2][0],
+            ],
+            [
+                m[0][2] * m[2][1] - m[0][1] * m[2][2],
+                m[0][0] * m[2][2] - m[0][2] * m[2][0],
+                m[0][1] * m[2][0] - m[0][0] * m[2][1],
+            ],
+            [
+                m[0][1] * m[1][2] - m[0][2] * m[1][1],
+                m[0][2] * m[1][0] - m[0][0] * m[1][2],
+                m[0][0] * m[1][1] - m[0][1] * m[1][0],
+            ],
+        ];
+        let determinant =
+            m[0][0] * cofactor[0][0] + m[0][1] * cofactor[0][1] + m[0][2] * cofactor[0][2];
+        if !determinant.is_finite() || determinant.abs() < 1e-12 {
+            return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        }
+        cofactor.map(|row| row.map(|value| value / determinant))
+    }
+
     pub fn look_at(eye: [f64; 3], target: [f64; 3]) -> Self {
         let backward = unit(std::array::from_fn(|i| eye[i] - target[i]));
         let right = unit(cross([0., 1., 0.], backward));
@@ -110,7 +141,7 @@ pub(crate) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a.into_iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -154,6 +185,29 @@ mod tests {
         close(rotation.apply(center), center);
         close(scale.apply(center), center);
         close((rotation * scale).apply(input), [2., 1., 5., 1.]);
+    }
+
+    #[test]
+    fn normal_matrix_stays_perpendicular_under_nonuniform_scale() {
+        // 球面上一点的法线与其两条切向量，缩放后仍应保持垂直。
+        let transform = Mat4::scale([3.0, 1.0, 0.5]);
+        let normal = unit([0.3, 0.8, 0.5]);
+        let tangent = unit(cross(normal, [0., 1., 0.]));
+        let bitangent = cross(normal, tangent);
+        let n = transform.normal_matrix();
+        let apply = |v: [f64; 3]| {
+            [
+                n[0][0] * v[0] + n[0][1] * v[1] + n[0][2] * v[2],
+                n[1][0] * v[0] + n[1][1] * v[1] + n[1][2] * v[2],
+                n[2][0] * v[0] + n[2][1] * v[1] + n[2][2] * v[2],
+            ]
+        };
+        let scaled_normal = unit(apply(normal));
+        for tangent in [tangent, bitangent] {
+            let scaled_tangent = transform.apply([tangent[0], tangent[1], tangent[2], 0.0]);
+            let scaled_tangent = [scaled_tangent[0], scaled_tangent[1], scaled_tangent[2]];
+            assert!(dot(scaled_normal, scaled_tangent).abs() < 1e-9);
+        }
     }
 
     #[test]

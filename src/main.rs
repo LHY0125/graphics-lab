@@ -8,16 +8,26 @@ mod geom3d;
 mod mesh;
 mod pages;
 mod pipeline;
+mod raytrace;
+mod shade;
 
 use app::{App, HEIGHT, WIDTH};
 use minifb::{Key, Window, WindowOptions};
 use std::path::Path;
 
-/// 无窗口模式：输出四页 PPM，供课程报告插图。
+/// 无窗口模式：输出七页 PPM，供课程报告插图。
 fn shoot(app: &mut App) {
-    for (mode, name) in ["primitives", "transforms", "clipping", "model"]
-        .iter()
-        .enumerate()
+    for (mode, name) in [
+        "primitives",
+        "transforms",
+        "clipping",
+        "model",
+        "lighting",
+        "textures",
+        "raytrace",
+    ]
+    .iter()
+    .enumerate()
     {
         app.mode = mode;
         app.render();

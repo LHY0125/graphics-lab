@@ -239,6 +239,23 @@ impl Canvas {
         }
     }
 
+    /// 把外部行优先像素块贴到画布 `(x, y)`，越界部分裁掉。
+    pub fn blit(&mut self, x: i32, y: i32, width: usize, height: usize, pixels: &[u32]) {
+        let expected = width.saturating_mul(height);
+        if pixels.len() < expected {
+            return;
+        }
+        for row in 0..height {
+            for column in 0..width {
+                self.put(
+                    x as i64 + column as i64,
+                    y as i64 + row as i64,
+                    pixels[row * width + column],
+                );
+            }
+        }
+    }
+
     /// 以二进制 P6 格式保存为 PPM（每通道 8 位，忽略颜色高 8 位）。
     pub fn save_ppm(&self, path: &Path) -> io::Result<()> {
         let row_len = self
