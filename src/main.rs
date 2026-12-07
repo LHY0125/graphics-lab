@@ -19,6 +19,7 @@ use minifb::{Key, Window, WindowOptions};
 use std::path::Path;
 use ui::app::App;
 
+// Win32：DPI 感知、从 EXE 资源加载图标并发送到窗口标题栏/任务栏。
 #[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
@@ -92,6 +93,7 @@ fn shoot(app: &mut App) {
     }
 }
 
+/// 程序入口：无窗口的 `--shot` 出图模式，或创建窗口进入 60 FPS 交互循环。
 fn main() {
     enable_dpi_awareness();
     let mut app = App::new();

@@ -5,6 +5,7 @@
 //! 错切和镜像占据左上 2x2 块。复合矩阵 `A * B` 表示先应用 B 再应用 A。
 //! 裁剪函数对非有限输入返回 `None`，并保留输入线段的方向。
 
+/// 轴对齐矩形；字段允许反向，裁剪函数会先规范化再使用。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub xmin: f64,
@@ -57,6 +58,7 @@ const RIGHT: u8 = 2;
 const TOP: u8 = 4;
 const BOTTOM: u8 = 8;
 
+/// 生成 Cohen–Sutherland 的四位区域码：左、右、上、下各占一位。
 #[inline]
 fn outcode(x: f64, y: f64, xmin: f64, ymin: f64, xmax: f64, ymax: f64) -> u8 {
     let mut code = 0;
@@ -202,16 +204,19 @@ pub struct Mat3 {
 }
 
 impl Mat3 {
+    /// 单位矩阵：应用后点保持不变。
     pub const IDENTITY: Self = Self {
         m: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     };
 
+    /// 平移矩阵：x/y 平移量写在第三列，乘以齐次点后直接加到坐标上。
     pub fn translation(x: f64, y: f64) -> Self {
         Self {
             m: [[1.0, 0.0, x], [0.0, 1.0, y], [0.0, 0.0, 1.0]],
         }
     }
 
+    /// 绕原点逆时针旋转 `radians`；左上 2×2 块是余弦/正弦矩阵。
     pub fn rotation(radians: f64) -> Self {
         let (sin, cos) = radians.sin_cos();
         Self {
@@ -219,6 +224,7 @@ impl Mat3 {
         }
     }
 
+    /// 非均匀缩放：x/y 两个方向分别乘 `x`、`y`。
     pub fn scale(x: f64, y: f64) -> Self {
         Self {
             m: [[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, 1.0]],

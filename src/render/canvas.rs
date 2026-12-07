@@ -56,6 +56,7 @@ impl Canvas {
         [x, y]
     }
 
+    /// 用同一颜色填满整个物理像素缓冲，作为每帧绘制的起点。
     pub fn clear(&mut self, color: u32) {
         self.pixels.fill(color);
     }

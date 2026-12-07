@@ -351,6 +351,8 @@ impl Rasterizer {
         stats
     }
 
+    /// 光栅化一个屏幕三角形：包围盒扫描、top-left 边界规则、Z-buffer、
+    /// 透视校正插值和逐像素着色都在这里完成。
     fn raster_triangle(
         &mut self,
         canvas: &mut Canvas,
@@ -609,6 +611,7 @@ fn tangent_basis(attributes: &[PolyVertex; 3]) -> ([f64; 3], [f64; 3]) {
     )
 }
 
+/// 四个齐次分量都是有限值时返回 true。
 fn finite4(value: [f64; 4]) -> bool {
     value.into_iter().all(f64::is_finite)
 }
@@ -628,6 +631,7 @@ fn plane_distance(vertex: &PolyVertex, plane: usize) -> f64 {
     }
 }
 
+/// 快速路径：多边形所有顶点都在六个裁剪平面内侧时无需逐平面裁剪。
 fn all_planes_inside(polygon: &[PolyVertex; POLY_CAPACITY], count: usize) -> bool {
     for vertex in polygon.iter().take(count) {
         for plane in 0..CLIP_PLANES {
@@ -698,6 +702,7 @@ fn clip_against_plane(
     output_len
 }
 
+/// 在裁剪边上按参数 `t` 线性插值齐次坐标、世界坐标、法线与 UV。
 fn lerp_vertex(a: PolyVertex, b: PolyVertex, t: f64) -> PolyVertex {
     let lerp = |x: f64, y: f64| x + (y - x) * t;
     PolyVertex {
@@ -720,6 +725,7 @@ fn is_top_left(a: [f64; 3], b: [f64; 3]) -> bool {
     dy < 0.0 || (dy == 0.0 && dx > 0.0)
 }
 
+/// 归一化三维向量；长度为零或非有限时使用 `fallback`。
 fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     let length = vector.iter().map(|value| value * value).sum::<f64>().sqrt();
     if length.is_finite() && length > 1e-12 {

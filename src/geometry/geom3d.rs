@@ -10,6 +10,7 @@ use std::ops::Mul;
 pub(crate) struct Mat4([[f64; 4]; 4]);
 
 impl Mat4 {
+    /// 单位矩阵：应用后点保持不变。
     pub const IDENTITY: Self = Self([
         [1., 0., 0., 0.],
         [0., 1., 0., 0.],
@@ -17,6 +18,7 @@ impl Mat4 {
         [0., 0., 0., 1.],
     ]);
 
+    /// 对列向量执行 4×4 矩阵乘法；返回值仍是齐次坐标。
     pub fn apply(self, v: [f64; 4]) -> [f64; 4] {
         self.0
             .map(|row| row.into_iter().zip(v).map(|(a, b)| a * b).sum())
@@ -165,10 +167,12 @@ impl Mul for Mat4 {
     }
 }
 
+/// 三维点积；也用于求向量长度平方。
 pub(crate) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a.into_iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+/// 三维叉积；结果垂直于 a、b，方向服从右手定则。
 pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
@@ -177,6 +181,7 @@ pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// 把向量归一化为单位长度；调用方负责避免传入零向量。
 pub(crate) fn unit(v: [f64; 3]) -> [f64; 3] {
     let length = dot(v, v).sqrt();
     v.map(|x| x / length)

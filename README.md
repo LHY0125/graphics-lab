@@ -152,7 +152,9 @@ cargo fmt --check
   序号、姓名、班级、学号、题目、作品类型与日期由使用者自行填写。
 - `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
   依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word；界面截图由 `--shot` 转换。
+  附录代码按顺序从 `docs/代码插入部分.docx` 读取，行数或内容不一致会直接报错；
   构建结束会检查目录是否为 1 页，不是则直接报错。
+  排版、代码着色、公式、正文和导出拆分在 `docs/report/`，`build_report.py` 只保留入口。
 - `docs/assets/report/`：七页界面截图，以及 `fig2_1_architecture.drawio`、
   `fig2_2_pipeline.drawio` 两份流程图源文件和对应的 `.drawio.svg` 矢量导出。
   修改流程图后用 draw.io 重新导出 SVG；`docs/build_report.py` 由 Word 把 SVG 嵌入
