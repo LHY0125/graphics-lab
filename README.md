@@ -8,6 +8,26 @@
 不参与任何绘制。光栅化、着色、纹理采样和光线跟踪全部为手写 CPU 代码，
 不使用图形 API、游戏引擎或 GPU 管线。
 
+## 运行截图
+
+以下截图与 Word 报告中的图1-1 至图1-7 使用同一组源 PNG，均由
+`cargo run --release -- --shot` 生成：
+
+| F1 图元 | F2 二维变换 | F3 直线裁剪 |
+|:---:|:---:|:---:|
+| <img src="docs/assets/report/fig1_1_primitives.png" width="300" alt="F1 图元"> | <img src="docs/assets/report/fig1_2_transforms.png" width="300" alt="F2 二维变换"> | <img src="docs/assets/report/fig1_3_clipping.png" width="300" alt="F3 直线裁剪"> |
+
+| F4 Blender 模型 | F5 光照 | F6 纹理 |
+|:---:|:---:|:---:|
+| <img src="docs/assets/report/fig1_4_model.png" width="300" alt="F4 Blender 模型"> | <img src="docs/assets/report/fig1_5_lighting.png" width="300" alt="F5 光照"> | <img src="docs/assets/report/fig1_6_textures.png" width="300" alt="F6 纹理"> |
+
+| F7 光线跟踪 |
+|:---:|
+| <img src="docs/assets/report/fig1_7_raytrace.png" width="360" alt="F7 光线跟踪"> |
+
+Word 文档中的图片是嵌入副本，不能直接作为 Markdown 图片引用；这里直接引用
+`docs/assets/report/` 下的报告源图，避免维护第二套截图。
+
 ## 运行
 
 ```powershell
