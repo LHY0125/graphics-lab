@@ -86,6 +86,7 @@ blender -b -P assets/blender/make_model.py  # 重新生成 F4 的 OBJ/PNG/BLEND
 - 改窗口/输入：实际启动窗口并操作对应按键，不能只看编译通过。
 - 报告公式必须使用 Word 公式对象（OMML），不要用纯文本上下标。
 - 改报告后重新运行 `docs/build_report.py`，用 Word COM 更新目录页码并导出 PDF；脚本会检查目录是否为 1 页，超过则报错。随后逐页检查目录、页眉页脚、图表编号与公式渲染。
+- 附录代码以 `docs/代码插入部分.docx` 为输入；`build_report.py` 按顺序读取并保留 CodeInWord 配色，行数或内容不一致时直接报错。
 - 流程图源文件是 `docs/assets/report/*.drawio`，编辑后导出同名 `.drawio.svg`；报告构建时由 Word 嵌入 SVG，不直接改 PNG。
 - 提交材料命名：报告 PDF 为「图形学考核报告-序号-姓名-题目」，代码压缩包为「图形学程序-序号-姓名-题目」。
 

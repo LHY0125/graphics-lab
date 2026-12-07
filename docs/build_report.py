@@ -7,11 +7,14 @@
 依赖：python-docx、Pillow、PyMuPDF、pywin32（Word COM 用于更新目录与导出 PDF）。
 图片由 graphics-lab 的 --shot 输出转换而来；流程图源文件为 docs/assets/report/*.drawio，
 构建时使用对应的 *.drawio.svg 并通过 Word 嵌入矢量图。
+附录代码按顺序从 docs/代码插入部分.docx 读取；行数或内容与脚本中的 code_block
+不一致时直接报错，避免再次手工插入造成代码错位。
 """
 
 from __future__ import annotations
 
 import re
+from copy import deepcopy
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -32,6 +35,8 @@ SVG_FIGURES: list[tuple[str, Path, float]] = []
 TEMPLATE = DOCS / "计算机图形学考查报告模板.docx"
 OUT_DOCX = DOCS / "计算机图形学考核报告-刘航宇-小型图形绘制程序.docx"
 OUT_PDF = OUT_DOCX.with_suffix(".pdf")
+# 由 CodeInWord 整理、再粘贴回 Word 的附录代码；构建时按顺序消费。
+CODE_INSERT = DOCS / "代码插入部分.docx"
 
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -283,29 +288,185 @@ _CODE_TOKEN = re.compile(
 )
 
 
-def add_code_runs(paragraph, line: str) -> None:
-    """按模板的代码配色：关键字蓝色加粗，普通代码黑色，空白深灰。"""
-    for part in _CODE_TOKEN.split(line):
-        if not part:
+_FORMATTED_CODE_GROUPS = None
+_FORMATTED_CODE_INDEX = 0
+
+
+def _is_code_paragraph(paragraph) -> bool:
+    return any(
+        (run.font.name or "").replace(" ", "").lower().startswith("consolas")
+        for run in paragraph.runs
+    )
+
+
+def _normalized_code(text: str) -> str:
+    return text.replace("\xa0", " ").rstrip()
+
+
+def _load_formatted_code_groups() -> list[list]:
+    """读取 CodeInWord 整理后的附录代码，按空行分成代码组。"""
+    if not CODE_INSERT.exists() or CODE_INSERT.stat().st_size == 0:
+        raise RuntimeError(f"缺少可用的代码插入文档：{CODE_INSERT}")
+    source = Document(str(CODE_INSERT))
+    groups: list[list] = []
+    current: list = []
+    for paragraph in source.paragraphs:
+        if paragraph.text.strip() == "":
+            if current:
+                groups.append(current)
+                current = []
             continue
-        keyword = part in CODE_KEYWORDS
-        run = paragraph.add_run(part)
-        set_run_font(
-            run,
-            east="宋体",
-            west="Consolas",
-            size=10.5,
-            bold=True if keyword else None,
-            color=(0x00, 0x66, 0x99) if keyword else (
-                (0x33, 0x33, 0x33) if not part.strip() else (0x00, 0x00, 0x00)
-            ),
+        if not _is_code_paragraph(paragraph):
+            raise RuntimeError(
+                f"代码插入文档第 {len(groups) + 1} 组包含非代码段落："
+                f"{paragraph.text[:40]!r}"
+            )
+        current.append(paragraph)
+    if current:
+        groups.append(current)
+    if not groups:
+        raise RuntimeError(f"代码插入文档没有代码：{CODE_INSERT}")
+    return groups
+
+
+def _next_formatted_code(lines: list[str]) -> list:
+    global _FORMATTED_CODE_GROUPS, _FORMATTED_CODE_INDEX
+    if _FORMATTED_CODE_GROUPS is None:
+        _FORMATTED_CODE_GROUPS = _load_formatted_code_groups()
+    if _FORMATTED_CODE_INDEX >= len(_FORMATTED_CODE_GROUPS):
+        raise RuntimeError(
+            f"代码插入文档缺少第 {_FORMATTED_CODE_INDEX + 1} 组代码；"
+            f"第一行应为 {lines[0]!r}"
         )
-        for t in run._element.findall(qn("w:t")):
-            t.set(qn("xml:space"), "preserve")
+    group = _FORMATTED_CODE_GROUPS[_FORMATTED_CODE_INDEX]
+    expected = [_normalized_code(line) for line in lines]
+    actual = [_normalized_code(paragraph.text) for paragraph in group]
+    if len(actual) != len(expected):
+        raise RuntimeError(
+            f"代码插入文档第 {_FORMATTED_CODE_INDEX + 1} 组行数不一致："
+            f"{len(actual)} != {len(expected)}"
+        )
+    for line_number, (source, wanted) in enumerate(zip(actual, expected), 1):
+        if source.lstrip() != wanted.lstrip():
+            raise RuntimeError(
+                f"代码插入文档第 {_FORMATTED_CODE_INDEX + 1} 组第 {line_number} 行"
+                f"与 build_report.py 不一致：\n  source={source!r}\n  wanted={wanted!r}"
+            )
+    _FORMATTED_CODE_INDEX += 1
+    return group
+
+
+def _style_code_run(run) -> None:
+    rpr = run.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = OxmlElement("w:rPr")
+        run.insert(0, rpr)
+    fonts = rpr.find(qn("w:rFonts"))
+    if fonts is None:
+        fonts = OxmlElement("w:rFonts")
+        rpr.insert(0, fonts)
+    fonts.set(qn("w:ascii"), "Consolas")
+    fonts.set(qn("w:hAnsi"), "Consolas")
+    fonts.set(qn("w:eastAsia"), "宋体")
+    fonts.set(qn("w:cs"), "宋体")
+    for tag in ("w:sz", "w:szCs"):
+        element = rpr.find(qn(tag))
+        if element is None:
+            element = OxmlElement(tag)
+            rpr.append(element)
+        element.set(qn("w:val"), "21")
+    for text in run.findall(qn("w:t")):
+        text.set(qn("xml:space"), "preserve")
+
+
+def _indent_run(count: int):
+    run = OxmlElement("w:r")
+    rpr = OxmlElement("w:rPr")
+    run.append(rpr)
+    fonts = OxmlElement("w:rFonts")
+    fonts.set(qn("w:ascii"), "Consolas")
+    fonts.set(qn("w:hAnsi"), "Consolas")
+    fonts.set(qn("w:eastAsia"), "宋体")
+    fonts.set(qn("w:cs"), "宋体")
+    rpr.append(fonts)
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "333333")
+    rpr.append(color)
+    for tag in ("w:sz", "w:szCs"):
+        size = OxmlElement(tag)
+        size.set(qn("w:val"), "21")
+        rpr.append(size)
+    text = OxmlElement("w:t")
+    text.set(qn("xml:space"), "preserve")
+    text.text = "\u00a0" * count
+    run.append(text)
+    return run
+
+
+def _mark_keyword(rpr) -> None:
+    color = rpr.find(qn("w:color"))
+    if color is None:
+        color = OxmlElement("w:color")
+        rpr.append(color)
+    color.set(qn("w:val"), "006699")
+    for tag in ("w:b", "w:bCs"):
+        bold = rpr.find(qn(tag))
+        if bold is None:
+            bold = OxmlElement(tag)
+            rpr.append(bold)
+        bold.set(qn("w:val"), "1")
+
+
+def _apply_rust_keywords(paragraph) -> None:
+    """CodeInWord 可能按 Python 词法导出，补齐 Rust 关键字的蓝色加粗。"""
+    for run in list(paragraph._p.findall(qn("w:r"))):
+        text = "".join(node.text or "" for node in run.findall(qn("w:t")))
+        if not text:
+            continue
+        parts = _CODE_TOKEN.split(text)
+        if len(parts) <= 1:
+            continue
+        rpr = run.find(qn("w:rPr"))
+        parent = paragraph._p
+        index = parent.index(run)
+        parent.remove(run)
+        insert_at = index
+        for part in parts:
+            if not part:
+                continue
+            new_run = OxmlElement("w:r")
+            new_rpr = deepcopy(rpr) if rpr is not None else OxmlElement("w:rPr")
+            new_run.append(new_rpr)
+            if part in CODE_KEYWORDS:
+                _mark_keyword(new_rpr)
+            node = OxmlElement("w:t")
+            node.set(qn("xml:space"), "preserve")
+            node.text = part
+            new_run.append(node)
+            parent.insert(insert_at, new_run)
+            insert_at += 1
+
+
+def _add_formatted_code_runs(paragraph, source_paragraph, expected_line: str) -> None:
+    source_text = source_paragraph.text.replace("\xa0", " ")
+    expected = expected_line.replace("\xa0", " ")
+    source_indent = len(source_text) - len(source_text.lstrip())
+    expected_indent = len(expected) - len(expected.lstrip())
+    extra = expected_indent - source_indent
+    if extra < 0:
+        raise RuntimeError(f"代码插入文档缩进比报告更多：{source_text!r}")
+    if extra:
+        paragraph._p.append(_indent_run(extra))
+    for source_run in source_paragraph.runs:
+        run = deepcopy(source_run._r)
+        paragraph._p.append(run)
+        _style_code_run(run)
+    _apply_rust_keywords(paragraph)
 
 
 def code_block(lines: list[str]) -> None:
-    for line in lines:
+    source_group = _next_formatted_code(lines)
+    for line, source_paragraph in zip(lines, source_group):
         p = doc.add_paragraph()
         no_auto_space(p)
         fmt = p.paragraph_format
@@ -347,7 +508,7 @@ def code_block(lines: list[str]) -> None:
                 element.set(qn("w:val"), "333333")
             else:
                 element.set(qn("w:val"), value)
-        add_code_runs(p, line if line else " ")
+        _add_formatted_code_runs(p, source_paragraph, line)
 
 
 # ---------------------------------------------------------------------------
@@ -1386,10 +1547,6 @@ code_block(
         "    if e2 >= dy { err += dy; x0 += sx; }",
         "    if e2 <= dx { err += dx; y0 += sy; }",
         "}",
-    ]
-)
-code_block(
-    [
         "let mut x = r;",
         "let mut y = 0;",
         "let mut err = 1 - r;",
@@ -1530,6 +1687,13 @@ code_block(
         "});",
     ]
 )
+
+if _FORMATTED_CODE_INDEX != len(_FORMATTED_CODE_GROUPS):
+    raise RuntimeError(
+        f"代码插入文档还有 {len(_FORMATTED_CODE_GROUPS) - _FORMATTED_CODE_INDEX} 组"
+        "代码未使用；检查 build_report.py 的 code_block 顺序"
+    )
+
 
 def toc_page_count(path: Path) -> int:
     """统计 PDF 中以“目录”为页眉的页面数，用于检查目录是否只有一页。"""
