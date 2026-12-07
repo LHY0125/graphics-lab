@@ -7,14 +7,13 @@
 依赖：python-docx、Pillow、PyMuPDF、pywin32（Word COM 用于更新目录与导出 PDF）。
 图片由 graphics-lab 的 --shot 输出转换而来；流程图源文件为 docs/assets/report/*.drawio，
 构建时使用对应的 *.drawio.svg 并通过 Word 嵌入矢量图。
-附录代码按顺序从 docs/代码插入部分.docx 读取；行数或内容与脚本中的 code_block
-不一致时直接报错，避免再次手工插入造成代码错位。
+附录代码按顺序从 docs/代码插入部分.docx 读取，并统一套用 Rust 语法配色；
+行数或内容与脚本中的 code_block 不一致时直接报错，避免再次手工插入造成代码错位。
 """
 
 from __future__ import annotations
 
 import re
-from copy import deepcopy
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -279,13 +278,12 @@ def set_table_cell_margins(tbl) -> None:
 
 
 CODE_KEYWORDS = {
-    "as", "const", "else", "false", "fn", "for", "if", "impl", "in",
-    "let", "loop", "match", "move", "mut", "pub", "ref", "return",
-    "self", "Self", "static", "struct", "true", "use", "while",
+    "as", "async", "await", "break", "const", "continue", "crate", "dyn",
+    "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+    "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
+    "self", "Self", "static", "struct", "super", "trait", "true", "type",
+    "union", "unsafe", "use", "where", "while",
 }
-_CODE_TOKEN = re.compile(
-    r"\b(" + "|".join(sorted(CODE_KEYWORDS, key=len, reverse=True)) + r")\b"
-)
 
 
 _FORMATTED_CODE_GROUPS = None
@@ -356,112 +354,126 @@ def _next_formatted_code(lines: list[str]) -> list:
     return group
 
 
-def _style_code_run(run) -> None:
-    rpr = run.find(qn("w:rPr"))
-    if rpr is None:
-        rpr = OxmlElement("w:rPr")
-        run.insert(0, rpr)
-    fonts = rpr.find(qn("w:rFonts"))
-    if fonts is None:
-        fonts = OxmlElement("w:rFonts")
-        rpr.insert(0, fonts)
-    fonts.set(qn("w:ascii"), "Consolas")
-    fonts.set(qn("w:hAnsi"), "Consolas")
-    fonts.set(qn("w:eastAsia"), "宋体")
-    fonts.set(qn("w:cs"), "宋体")
-    for tag in ("w:sz", "w:szCs"):
-        element = rpr.find(qn(tag))
-        if element is None:
-            element = OxmlElement(tag)
-            rpr.append(element)
-        element.set(qn("w:val"), "21")
-    for text in run.findall(qn("w:t")):
-        text.set(qn("xml:space"), "preserve")
+SYNTAX_COLORS = {
+    "keyword": (0x00, 0x66, 0x99),
+    "type": (0x26, 0x7F, 0x99),
+    "function": (0x79, 0x5E, 0x26),
+    "number": (0x09, 0x86, 0x58),
+    "constant": (0x00, 0x70, 0xC1),
+    "comment": (0x00, 0x80, 0x00),
+    "string": (0xA3, 0x15, 0x15),
+    "variable": (0x00, 0x10, 0x80),
+    "punctuation": (0x33, 0x33, 0x33),
+    "default": (0x00, 0x00, 0x00),
+}
+
+PRIMITIVE_TYPES = {
+    "bool", "char", "str", "i8", "i16", "i32", "i64", "i128", "isize",
+    "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64",
+}
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_NUMBER = re.compile(
+    r"(?:0x[0-9A-Fa-f_]+|0b[01_]+|[0-9][0-9_]*(?:\.[0-9_]+)?"
+    r"(?:[eE][+-]?[0-9]+)?)"
+)
 
 
-def _indent_run(count: int):
-    run = OxmlElement("w:r")
-    rpr = OxmlElement("w:rPr")
-    run.append(rpr)
-    fonts = OxmlElement("w:rFonts")
-    fonts.set(qn("w:ascii"), "Consolas")
-    fonts.set(qn("w:hAnsi"), "Consolas")
-    fonts.set(qn("w:eastAsia"), "宋体")
-    fonts.set(qn("w:cs"), "宋体")
-    rpr.append(fonts)
-    color = OxmlElement("w:color")
-    color.set(qn("w:val"), "333333")
-    rpr.append(color)
-    for tag in ("w:sz", "w:szCs"):
-        size = OxmlElement(tag)
-        size.set(qn("w:val"), "21")
-        rpr.append(size)
-    text = OxmlElement("w:t")
-    text.set(qn("xml:space"), "preserve")
-    text.text = "\u00a0" * count
-    run.append(text)
-    return run
+def _syntax_tokens(line: str) -> list[tuple[str, str]]:
+    """粗粒度 Rust 词法切分；附录只含表达式和函数体，不解析宏与生命周期。"""
+    tokens: list[tuple[str, str]] = []
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char in " \t":
+            end = index + 1
+            while end < len(line) and line[end] in " \t":
+                end += 1
+            tokens.append(("default", line[index:end]))
+            index = end
+        elif line.startswith("//", index):
+            tokens.append(("comment", line[index:]))
+            break
+        elif char in "\"'":
+            quote = char
+            end = index + 1
+            while end < len(line):
+                if line[end] == "\\":
+                    end += 2
+                elif line[end] == quote:
+                    end += 1
+                    break
+                else:
+                    end += 1
+            tokens.append(("string", line[index:end]))
+            index = end
+        elif char.isdigit():
+            match = _NUMBER.match(line, index)
+            if match is None:
+                tokens.append(("default", char))
+                index += 1
+            else:
+                tokens.append(("number", match.group()))
+                index = match.end()
+        elif char.isalpha() or char == "_":
+            match = _IDENTIFIER.match(line, index)
+            assert match is not None
+            tokens.append(("ident", match.group()))
+            index = match.end()
+        else:
+            end = index + 1
+            while end < len(line) and line[end] in "(){}[],:;.+-*/%=<>!&|^~?":
+                end += 1
+            tokens.append(("punctuation", line[index:end]))
+            index = end
 
-
-def _mark_keyword(rpr) -> None:
-    color = rpr.find(qn("w:color"))
-    if color is None:
-        color = OxmlElement("w:color")
-        rpr.append(color)
-    color.set(qn("w:val"), "006699")
-    for tag in ("w:b", "w:bCs"):
-        bold = rpr.find(qn(tag))
-        if bold is None:
-            bold = OxmlElement(tag)
-            rpr.append(bold)
-        bold.set(qn("w:val"), "1")
-
-
-def _apply_rust_keywords(paragraph) -> None:
-    """CodeInWord 可能按 Python 词法导出，补齐 Rust 关键字的蓝色加粗。"""
-    for run in list(paragraph._p.findall(qn("w:r"))):
-        text = "".join(node.text or "" for node in run.findall(qn("w:t")))
-        if not text:
+    # 标识符分类：关键字、类型、常量、函数、普通变量。
+    for position, (kind, text) in enumerate(tokens):
+        if kind != "ident":
             continue
-        parts = _CODE_TOKEN.split(text)
-        if len(parts) <= 1:
+        if text in CODE_KEYWORDS:
+            tokens[position] = ("keyword", text)
             continue
-        rpr = run.find(qn("w:rPr"))
-        parent = paragraph._p
-        index = parent.index(run)
-        parent.remove(run)
-        insert_at = index
-        for part in parts:
-            if not part:
-                continue
-            new_run = OxmlElement("w:r")
-            new_rpr = deepcopy(rpr) if rpr is not None else OxmlElement("w:rPr")
-            new_run.append(new_rpr)
-            if part in CODE_KEYWORDS:
-                _mark_keyword(new_rpr)
-            node = OxmlElement("w:t")
+        if text in PRIMITIVE_TYPES or text in {"Option", "Some", "None"}:
+            tokens[position] = ("type", text)
+            continue
+        if re.fullmatch(r"[A-Z][A-Z0-9_]+", text):
+            tokens[position] = ("constant", text)
+            continue
+        if text[0].isupper():
+            tokens[position] = ("type", text)
+            continue
+        previous = tokens[position - 1][1] if position else ""
+        following = ""
+        for next_kind, next_text in tokens[position + 1:]:
+            if next_kind != "default" or next_text.strip():
+                following = next_text
+                break
+        if previous == "fn" or following.startswith("("):
+            tokens[position] = ("function", text)
+        else:
+            tokens[position] = ("variable", text)
+    return tokens
+
+
+def _add_syntax_runs(paragraph, line: str) -> None:
+    for kind, text in _syntax_tokens(line):
+        run = paragraph.add_run(text)
+        set_run_font(
+            run,
+            east="宋体",
+            west="Consolas",
+            size=10.5,
+            bold=True if kind == "keyword" else None,
+            color=SYNTAX_COLORS[kind],
+        )
+        for node in run._element.findall(qn("w:t")):
             node.set(qn("xml:space"), "preserve")
-            node.text = part
-            new_run.append(node)
-            parent.insert(insert_at, new_run)
-            insert_at += 1
 
 
 def _add_formatted_code_runs(paragraph, source_paragraph, expected_line: str) -> None:
-    source_text = source_paragraph.text.replace("\xa0", " ")
-    expected = expected_line.replace("\xa0", " ")
-    source_indent = len(source_text) - len(source_text.lstrip())
-    expected_indent = len(expected) - len(expected.lstrip())
-    extra = expected_indent - source_indent
-    if extra < 0:
-        raise RuntimeError(f"代码插入文档缩进比报告更多：{source_text!r}")
-    if extra:
-        paragraph._p.append(_indent_run(extra))
-    for source_run in source_paragraph.runs:
-        run = deepcopy(source_run._r)
-        paragraph._p.append(run)
-        _style_code_run(run)
-    _apply_rust_keywords(paragraph)
+    # 文本取自代码插入文档；颜色由本脚本的 Rust 语法分类统一生成，
+    # 不再依赖 CodeInWord 当时选中的语言和主题。
+    _add_syntax_runs(paragraph, expected_line)
 
 
 def code_block(lines: list[str]) -> None:
