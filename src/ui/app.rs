@@ -65,6 +65,8 @@ pub(crate) struct App {
 }
 
 impl App {
+    /// 创建应用状态：加载内嵌 Blender 模型，建立 1.5 倍画布与固定光栅化器，
+    /// 并写入七页演示的默认相机、变换和光追参数。
     pub(crate) fn new() -> Self {
         Self {
             canvas: Canvas::new_scaled(WIDTH, HEIGHT, UI_SCALE),
@@ -162,6 +164,7 @@ impl App {
         self.mirror3.iter().filter(|&&enabled| enabled).count() % 2 == 1
     }
 
+    /// 处理当前帧的键盘输入：F1–F7 切页，S 保存 PPM，其余键位按页面修改变换参数。
     pub(crate) fn update(&mut self, window: &Window) {
         let pressed = |key| window.is_key_pressed(key, KeyRepeat::No);
         for (key, mode) in [
@@ -341,6 +344,7 @@ impl App {
         }
     }
 
+    /// 把 F4 的三维旋转、平移、中心、缩放、镜像和错切恢复为初始值。
     fn reset_model_pose(&mut self) {
         self.rotation3 = [0.; 3];
         self.translation3 = [0.; 3];

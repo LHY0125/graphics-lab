@@ -35,9 +35,13 @@ impl Error for ObjError {}
 /// CPU 端三角网格；`normals` 与 `uvs` 始终和 `vertices` 等长。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mesh {
+    /// 世界/模型空间顶点坐标。
     pub vertices: Vec<[f64; 3]>,
+    /// 与 `vertices` 等长的顶点法线。
     pub normals: Vec<[f64; 3]>,
+    /// 与 `vertices` 等长的 UV。
     pub uvs: Vec<[f64; 2]>,
+    /// 每个三角形的三个顶点下标，统一按逆时针绕序。
     pub triangles: Vec<[usize; 3]>,
 }
 
@@ -237,6 +241,7 @@ impl Mesh {
         mesh
     }
 
+    /// 缺少 `vn` 时按面积加权累加相邻三角形法线，再归一化为顶点法线。
     fn generate_normals(&mut self) {
         // 叉积的模长正比于三角形面积，因此直接累加未归一化的面法线，
         // 就得到“面积加权”的顶点法线；大三角形对平滑结果影响更大。
@@ -260,6 +265,7 @@ impl Mesh {
             .collect();
     }
 
+    /// 缺少 `vt` 时把 x/z 包围盒投影到 [0,1]，作为程序化球体与降级模型的纹理坐标。
     fn generate_uvs(&mut self) {
         // 缺少 vt 时，用 x/z 包围盒做平面投影：把模型俯视投影到单位方形，
         // 作为最简纹理坐标；它不适合复杂曲面，但足以演示棋盘纹理。
@@ -289,6 +295,7 @@ impl Mesh {
     }
 }
 
+/// 归一化三维向量；长度为零或非有限时使用 `fallback`。
 fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     let length = vector.iter().map(|value| value * value).sum::<f64>().sqrt();
     if length.is_finite() && length > 1e-12 {
@@ -298,6 +305,7 @@ fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     }
 }
 
+/// 解析一行 `v x y z`；坐标必须是有限数值。
 fn parse_vertex<'a>(
     mut fields: impl Iterator<Item = &'a str>,
     line: usize,
@@ -313,6 +321,7 @@ fn parse_vertex<'a>(
     Ok(vertex)
 }
 
+/// 解析一行 `vt u v`；OBJ 的第三维 w 不使用。
 fn parse_uv<'a>(
     mut fields: impl Iterator<Item = &'a str>,
     line: usize,
@@ -327,6 +336,7 @@ fn parse_uv<'a>(
     Ok(uv)
 }
 
+/// 解析一行 `vn x y z`；文件中的法线允许非单位长度，使用时再归一化。
 fn parse_normal<'a>(
     mut fields: impl Iterator<Item = &'a str>,
     line: usize,
@@ -341,6 +351,7 @@ fn parse_normal<'a>(
     Ok(normal)
 }
 
+/// 把 OBJ 字段解析为有限 f64；`kind` 只用于错误信息。
 fn parse_number(token: &str, line: usize, kind: &str) -> Result<f64, ObjError> {
     let value = token
         .parse::<f64>()
@@ -354,6 +365,7 @@ fn parse_number(token: &str, line: usize, kind: &str) -> Result<f64, ObjError> {
     Ok(value)
 }
 
+/// 解析 `f` 面的每个 `v/vt/vn` 字段，并把一基索引换算为当前网格下标。
 fn parse_face<'a>(
     fields: impl Iterator<Item = &'a str>,
     position_count: usize,
@@ -403,6 +415,7 @@ fn parse_face<'a>(
     Ok(corners)
 }
 
+/// 把 OBJ 正/负索引解析为绝对下标；负索引相对当前已读记录数计数。
 fn resolve_position(
     field: &str,
     count: usize,

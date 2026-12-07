@@ -33,10 +33,14 @@ pub(crate) enum Texture {
     Pbr,
 }
 
+/// Blinn–Phong/PBR 共用材质参数。
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Material {
+    /// 线性 RGB 基色；PBR 模式下会被基色贴图覆盖。
     pub base: [f64; 3],
+    /// 镜面反射强度系数。
     pub specular: f64,
+    /// Phong 高光指数；越大高光越集中。
     pub shininess: f64,
 }
 
@@ -54,7 +58,9 @@ impl Default for Material {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Light {
     pub direction: [f64; 3],
+    /// 方向光的线性 RGB 强度。
     pub color: [f64; 3],
+    /// 均匀环境光系数。
     pub ambient: f64,
 }
 
@@ -334,11 +340,13 @@ fn environment(direction: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// 把线性 RGB（通常大于 1）夹到 [0,1] 后量化为 `0x00RRGGBB`。
 pub(crate) fn to_u32(color: [f64; 3]) -> u32 {
     let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
     (channel(color[0]) << 16) | (channel(color[1]) << 8) | channel(color[2])
 }
 
+/// 求入射方向关于单位法线的镜面反射方向。
 fn reflect(incident: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
     let factor = 2.0 * dot(incident, normal);
     [
@@ -348,6 +356,7 @@ fn reflect(incident: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// 逐通道线性插值：`t=0` 返回 a，`t=1` 返回 b。
 fn mix(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     [
         a[0] + (b[0] - a[0]) * t,
@@ -356,6 +365,7 @@ fn mix(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     ]
 }
 
+/// 归一化三维向量；长度为零或非有限时使用 `fallback`。
 fn normalize_or(vector: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     let length = dot(vector, vector).sqrt();
     if length.is_finite() && length > 1e-12 {

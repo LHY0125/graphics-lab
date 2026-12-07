@@ -23,6 +23,8 @@ const COLOR_GOLD: u32 = 0x00FFD166;
 /// 变换前的参考轮廓。
 const GHOST: u32 = 0x00858C99;
 
+/// 绘制当前页：先清屏并画公共页眉，再按 `App::mode` 分派到七个页面，
+/// 最后画底部键位提示。
 pub(crate) fn draw(app: &mut App) {
     app.canvas.clear(COLOR_BG);
     header(&mut app.canvas, app.mode);
@@ -556,12 +558,14 @@ fn pivot_screen(
     ))
 }
 
+/// 画金色十字准星，用于标出变换中心或投影采样点。
 fn crosshair(canvas: &mut Canvas, x: i32, y: i32) {
     canvas.circle([x, y], 7, COLOR_GOLD);
     canvas.line([x - 11, y], [x + 11, y], COLOR_GOLD);
     canvas.line([x, y - 11], [x, y + 11], COLOR_GOLD);
 }
 
+/// 顶部页眉：课程标题与当前页码。
 fn header(canvas: &mut Canvas, mode: usize) {
     canvas.fill_rect(0, 0, crate::ui::app::WIDTH, 64, 0x000B0F16);
     font::draw(
@@ -582,6 +586,7 @@ fn header(canvas: &mut Canvas, mode: usize) {
     );
 }
 
+/// 底部键位栏：F1–F7 页签、保存提示与当前页专用操作。
 fn controls(canvas: &mut Canvas, mode: usize) {
     canvas.fill_rect(0, 580, crate::ui::app::WIDTH, 60, 0x000B0F16);
     let pages = [
@@ -620,6 +625,7 @@ fn controls(canvas: &mut Canvas, mode: usize) {
     }
 }
 
+/// 在指定视口内画 32 像素间距的暗色参考网格。
 fn grid(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     for gx in (x..x + w).step_by(32) {
         canvas.line([gx, y], [gx, y + h], COLOR_GRID);

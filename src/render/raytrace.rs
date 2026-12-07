@@ -58,6 +58,8 @@ pub(crate) struct Stats {
 }
 
 impl Scene {
+    /// 固定的三球一地面场景：左红球、中间高反射黑球、右青球，
+    /// 位置与材质都写死，保证报告截图和回归测试可复现。
     fn demo() -> Self {
         Self {
             spheres: vec![
@@ -323,6 +325,7 @@ fn encode(color: [f64; 3]) -> u32 {
     (channel(color[0]) << 16) | (channel(color[1]) << 8) | channel(color[2])
 }
 
+/// 求入射方向关于单位法线的镜面反射方向。
 fn reflect(incident: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
     let factor = 2.0 * dot(incident, normal);
     [
@@ -332,14 +335,17 @@ fn reflect(incident: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// 三维向量加法。
 fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// 三维向量减法。
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
+/// 三维向量长度。
 fn length(vector: [f64; 3]) -> f64 {
     dot(vector, vector).sqrt()
 }
