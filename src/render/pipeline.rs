@@ -194,6 +194,7 @@ impl Rasterizer {
             );
 
             let indices = [i0, i1, i2];
+            let uvs = indices.map(|index| mesh.uvs.get(index).copied().unwrap_or([0.0, 0.0]));
             let mut polygon = [PolyVertex::default(); POLY_CAPACITY];
             for corner in 0..3 {
                 let index = indices[corner];
@@ -218,13 +219,12 @@ impl Rasterizer {
                         )
                     })
                     .unwrap_or(face_normal);
-                let uv = mesh.uvs.get(index).copied().unwrap_or([0.0, 0.0]);
                 let point = [p0, p1, p2][corner];
                 polygon[corner] = PolyVertex {
                     clip: mvp.apply([point[0], point[1], point[2], 1.0]),
                     world: world[corner],
                     normal,
-                    uv,
+                    uv: uvs[corner],
                 };
             }
             if !finite4(polygon[0].clip) || !finite4(polygon[1].clip) || !finite4(polygon[2].clip) {
@@ -314,8 +314,8 @@ impl Rasterizer {
                         (world[0][2] + world[1][2] + world[2][2]) / 3.0,
                     ];
                     let average_uv = [
-                        (polygon[0].uv[0] + polygon[1].uv[0] + polygon[2].uv[0]) / 3.0,
-                        (polygon[0].uv[1] + polygon[1].uv[1] + polygon[2].uv[1]) / 3.0,
+                        (uvs[0][0] + uvs[1][0] + uvs[2][0]) / 3.0,
+                        (uvs[0][1] + uvs[1][1] + uvs[2][1]) / 3.0,
                     ];
                     Some(shade::to_u32(shade::surface(
                         face_normal,
@@ -1109,5 +1109,59 @@ mod tests {
         assert_ne!(plain, environment);
         assert_ne!(color, environment);
         assert_ne!(plain, pbr);
+    }
+
+    #[test]
+    fn flat_texture_uses_original_centroid_uv_after_clipping() {
+        let draw = DrawOptions {
+            shading: Shading::Flat,
+            texture: Texture::Color,
+            light: Light {
+                color: [0.0; 3],
+                ambient: 1.0,
+                ..Light::default()
+            },
+            ..DrawOptions::default()
+        };
+        // 近裁剪平面改变可见多边形，原始三角形的面中心纹理应保持不变。
+        for (depths, triangles) in [
+            ([0.0, 0.0, 0.0], 1),
+            ([-2.0, 0.0, 0.0], 2),
+            ([-2.0, -2.0, 0.0], 1),
+        ] {
+            for uvs in [vec![[0.0, 0.0], [0.0, 0.0], [0.45, 0.0]], Vec::new()] {
+                let mesh = Mesh {
+                    vertices: vec![
+                        [-0.8, -0.8, depths[0]],
+                        [0.8, -0.8, depths[1]],
+                        [0.0, 0.8, depths[2]],
+                    ],
+                    triangles: vec![[0, 1, 2]],
+                    uvs,
+                    ..Mesh::default()
+                };
+                let expected = if mesh.uvs.is_empty() {
+                    [0.86, 0.24, 0.18]
+                } else {
+                    [0.94, 0.90, 0.82]
+                };
+                let mut canvas = Canvas::new(32, 32);
+                let stats = Rasterizer::new(32, 32).draw_mesh(
+                    &mut canvas,
+                    0,
+                    0,
+                    &mesh,
+                    Mat4::IDENTITY,
+                    draw,
+                );
+                assert_eq!(stats.triangles, triangles);
+                assert!(canvas.pixels.iter().any(|&pixel| pixel != 0));
+                assert!(canvas
+                    .pixels
+                    .iter()
+                    .filter(|&&pixel| pixel != 0)
+                    .all(|&pixel| pixel == shade::to_u32(expected)));
+            }
+        }
     }
 }

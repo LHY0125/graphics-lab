@@ -93,6 +93,17 @@ fn shoot(app: &mut App) {
     }
 }
 
+/// 完成本帧绘制后再保存，使页面编号、变换参数与写出的像素保持一致。
+fn render_frame(app: &mut App, save_requested: bool, output_dir: &Path) -> std::io::Result<()> {
+    app.render();
+    if save_requested {
+        let name = format!("graphics-lab-page{}.ppm", app.mode + 1);
+        app.canvas.save_ppm(&output_dir.join(&name))?;
+        println!("已保存 {name}");
+    }
+    Ok(())
+}
+
 /// 程序入口：无窗口的 `--shot` 出图模式，或创建窗口进入 60 FPS 交互循环。
 fn main() {
     enable_dpi_awareness();
@@ -117,10 +128,96 @@ fn main() {
     set_window_icon(&window);
     window.set_target_fps(60);
     while window.is_open() && !window.is_key_down(Key::Escape) {
-        app.update(&window);
-        app.render();
+        let save_requested = app.update(&window);
+        if let Err(error) = render_frame(&mut app, save_requested, Path::new(".")) {
+            eprintln!("无法保存当前页: {error}");
+        }
         window
             .update_with_buffer(&app.canvas.pixels, width, height)
             .expect("窗口缓冲区更新失败");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct SnapshotDir(PathBuf);
+
+    impl SnapshotDir {
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "graphics-lab-save-{}-{}",
+                std::process::id(),
+                NEXT_ID.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for SnapshotDir {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    fn ppm_bytes(app: &App) -> Vec<u8> {
+        let mut bytes =
+            format!("P6\n{} {}\n255\n", app.canvas.width, app.canvas.height).into_bytes();
+        for &pixel in &app.canvas.pixels {
+            bytes.extend_from_slice(&[(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8]);
+        }
+        bytes
+    }
+
+    #[test]
+    fn saving_after_page_switch_and_transform_uses_the_current_frame() {
+        let dir = SnapshotDir::new();
+        let mut app = App::new();
+        render_frame(&mut app, false, &dir.0).unwrap();
+        let previous_page = app.canvas.pixels.clone();
+
+        app.mode = 1;
+        app.shift = [20.0, -10.0];
+        render_frame(&mut app, true, &dir.0).unwrap();
+        let filename = dir.0.join("graphics-lab-page2.ppm");
+        let first_save = fs::read(&filename).unwrap();
+        assert_eq!(first_save, ppm_bytes(&app));
+        assert_ne!(app.canvas.pixels, previous_page);
+        assert!(!dir.0.join("graphics-lab-page1.ppm").exists());
+
+        app.angle += 0.5;
+        render_frame(&mut app, true, &dir.0).unwrap();
+        let second_save = fs::read(&filename).unwrap();
+        assert_eq!(second_save, ppm_bytes(&app));
+        assert_ne!(first_save, second_save);
+
+        render_frame(&mut app, true, &dir.0).unwrap();
+        assert_eq!(fs::read(filename).unwrap(), second_save);
+    }
+
+    #[test]
+    fn saving_failure_keeps_the_rendered_frame_and_allows_the_next_save() {
+        let dir = SnapshotDir::new();
+        let invalid_dir = dir.0.join("regular-file");
+        fs::write(&invalid_dir, b"occupied").unwrap();
+        let mut app = App::new();
+        app.mode = 1;
+
+        render_frame(&mut app, false, &invalid_dir).unwrap();
+        let previous_frame = app.canvas.pixels.clone();
+        app.shift[0] += 40.0;
+        assert!(render_frame(&mut app, true, &invalid_dir).is_err());
+        assert_ne!(app.canvas.pixels, previous_frame);
+        render_frame(&mut app, true, &dir.0).unwrap();
+        assert_eq!(
+            fs::read(dir.0.join("graphics-lab-page2.ppm")).unwrap(),
+            ppm_bytes(&app)
+        );
     }
 }

@@ -100,6 +100,10 @@ impl Mesh {
             && faces
                 .iter()
                 .all(|face| face.iter().all(|corner| corner.normal.is_some()));
+        if !use_normal {
+            // 先按源位置累计，再复制给 UV 接缝两侧的渲染顶点。
+            normals = Self::generate_normals(&positions, &faces);
+        }
 
         let mut mesh = Self::default();
         // OBJ 的同一个位置在不同面上可以带不同 uv/normal；用
@@ -129,6 +133,8 @@ impl Mesh {
                     mesh.vertices.push(positions[corner.position]);
                     if use_normal {
                         mesh.normals.push(normals[corner.normal.unwrap()]);
+                    } else {
+                        mesh.normals.push(normals[corner.position]);
                     }
                     if use_uv {
                         mesh.uvs.push(texcoords[corner.texcoord.unwrap()]);
@@ -146,9 +152,6 @@ impl Mesh {
             }
         }
 
-        if !use_normal {
-            mesh.generate_normals();
-        }
         if !use_uv {
             mesh.generate_uvs();
         }
@@ -241,28 +244,34 @@ impl Mesh {
         mesh
     }
 
-    /// 缺少 `vn` 时按面积加权累加相邻三角形法线，再归一化为顶点法线。
-    fn generate_normals(&mut self) {
-        // 叉积的模长正比于三角形面积，因此直接累加未归一化的面法线，
-        // 就得到“面积加权”的顶点法线；大三角形对平滑结果影响更大。
-        let mut normals = vec![[0.0; 3]; self.vertices.len()];
-        for triangle in &self.triangles {
-            let [a, b, c] = triangle.map(|index| self.vertices[index]);
-            let face = [
-                (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-                (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-                (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
-            ];
-            for &index in triangle {
-                for axis in 0..3 {
-                    normals[index][axis] += face[axis];
+    /// 按源位置索引生成面积加权法线，避免 UV 拆分制造额外的光照接缝。
+    fn generate_normals(positions: &[[f64; 3]], faces: &[Vec<Corner>]) -> Vec<[f64; 3]> {
+        let mut normals = vec![[0.0; 3]; positions.len()];
+        for polygon in faces {
+            // 与最终网格使用相同的扇形三角化及面积权重。
+            for i in 1..polygon.len() - 1 {
+                let triangle = [
+                    polygon[0].position,
+                    polygon[i].position,
+                    polygon[i + 1].position,
+                ];
+                let [a, b, c] = triangle.map(|index| positions[index]);
+                let face = [
+                    (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+                    (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+                    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+                ];
+                for index in triangle {
+                    for axis in 0..3 {
+                        normals[index][axis] += face[axis];
+                    }
                 }
             }
         }
-        self.normals = normals
+        normals
             .into_iter()
             .map(|normal| normalize_or(normal, [0., 1., 0.]))
-            .collect();
+            .collect()
     }
 
     /// 缺少 `vt` 时把 x/z 包围盒投影到 [0,1]，作为程序化球体与降级模型的纹理坐标。
@@ -699,5 +708,52 @@ f 1/1/1 2/2/1 3/3/1 4/4/1
             .uvs
             .iter()
             .all(|uv| (0.0..=1.0).contains(&uv[0]) && (0.0..=1.0).contains(&uv[1])));
+    }
+
+    #[test]
+    fn generated_normals_cross_uv_seams_with_area_weights() {
+        let geometry = "v 0 0 0\nv 2 0 0\nv 0 1 0\nv 0 0 2\n";
+        let uv = "vt 0 0\nvt 1 0\nvt 0 1\nvt 1 1\nvt 0.5 0\nvt 0.5 1\n";
+        let expected = [0.0, 4.0 / 20.0_f64.sqrt(), 2.0 / 20.0_f64.sqrt()];
+        for faces in [
+            "f 1/1 2/2 3/3\nf 1/4 4/5 2/6\n",
+            "vn 1 0 0\nf 1/1/1 2/2/1 3/3/1\nf 1/4 4/5 2/6\n",
+        ] {
+            let mesh = Mesh::from_obj(&format!("{geometry}{uv}{faces}")).unwrap();
+            let first = mesh.triangles[0][0];
+            let second = mesh.triangles[1][0];
+            assert_ne!(first, second);
+            assert_eq!(mesh.uvs[first], [0.0, 0.0]);
+            assert_eq!(mesh.uvs[second], [1.0, 1.0]);
+            for index in [first, second, mesh.triangles[0][1], mesh.triangles[1][2]] {
+                for (actual, expected) in mesh.normals[index].into_iter().zip(expected) {
+                    assert!((actual - expected).abs() < 1e-12);
+                }
+            }
+        }
+
+        let mesh = Mesh::from_obj(&format!("{geometry}f 1 2 3\nf 1 4 2\n")).unwrap();
+        for (actual, expected) in mesh.normals[0].into_iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn complete_obj_normals_preserve_hard_edges_at_uv_seams() {
+        let mesh = Mesh::from_obj(
+            "v 0 0 0\nv 2 0 0\nv 0 1 0\nv 0 0 2\n\
+             vt 0 0\nvt 1 1\nvn 0 0 1\nvn 0 1 0\n\
+             f 1/1/1 2/1/1 3/1/1\nf 1/2/2 4/2/2 2/2/2\n",
+        )
+        .unwrap();
+        assert_eq!(mesh.normals[mesh.triangles[0][0]], [0.0, 0.0, 1.0]);
+        assert_eq!(mesh.normals[mesh.triangles[1][0]], [0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn cancelling_generated_normals_use_the_existing_fallback() {
+        let mesh = Mesh::from_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 3 2\n").unwrap();
+        assert_eq!(mesh.normals, vec![[0.0, 1.0, 0.0]; 3]);
+        assert_eq!(Mesh::from_obj("").unwrap(), Mesh::default());
     }
 }

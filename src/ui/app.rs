@@ -8,7 +8,6 @@ use crate::render::pipeline::Rasterizer;
 use crate::render::raytrace;
 use crate::ui::pages;
 use minifb::{Key, KeyRepeat, Window};
-use std::path::Path;
 
 pub(crate) const WIDTH: usize = 960;
 pub(crate) const HEIGHT: usize = 640;
@@ -164,8 +163,8 @@ impl App {
         self.mirror3.iter().filter(|&&enabled| enabled).count() % 2 == 1
     }
 
-    /// 处理当前帧的键盘输入：F1–F7 切页，S 保存 PPM，其余键位按页面修改变换参数。
-    pub(crate) fn update(&mut self, window: &Window) {
+    /// 处理当前帧的键盘输入，返回是否在本帧绘制后保存 PPM。
+    pub(crate) fn update(&mut self, window: &Window) -> bool {
         let pressed = |key| window.is_key_pressed(key, KeyRepeat::No);
         for (key, mode) in [
             (Key::F1, 0),
@@ -178,13 +177,6 @@ impl App {
         ] {
             if pressed(key) {
                 self.mode = mode;
-            }
-        }
-        if pressed(Key::S) {
-            let name = format!("graphics-lab-page{}.ppm", self.mode + 1);
-            match self.canvas.save_ppm(Path::new(&name)) {
-                Ok(()) => println!("已保存 {name}"),
-                Err(error) => eprintln!("无法保存 {name}: {error}"),
             }
         }
 
@@ -228,6 +220,7 @@ impl App {
                 self.rt_image = None;
             }
         }
+        pressed(Key::S)
     }
 
     /// 三维页：Shift+方向键移动变换中心，否则旋转模型。
