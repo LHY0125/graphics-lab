@@ -1,8 +1,8 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**Phase 4 完成，待进入 Phase 5**
+> 状态：**已完成，已合并到 `main`（PR #1，合并提交 `60e402c`）**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
-> 目标分支：`feature/tauri-vue-ui`
+> 开发分支：`feature/tauri-vue-ui`（已合入 `main`）
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
 
 ---
@@ -53,7 +53,7 @@
 | 测试 | 67 项 Rust 单测 |
 | 无窗口模式 | `graphics-lab-shot --shot` 输出七张 PPM |
 | 回归基线 | `docs/qa/golden/` + `docs/qa/compare_shot.py` |
-| 分支状态 | `feature/tauri-vue-ui`，Phase 1 已完成 |
+| 分支状态 | `feature/tauri-vue-ui` 已完成并合并到 `main` |
 
 Phase 1 已保留 `feature/blender-model-pipeline` 上已经修复的：
 
