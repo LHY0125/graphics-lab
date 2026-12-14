@@ -15,3 +15,4 @@ tauri-build = { version = "2.8.1", features = [] }
 graphics-lab-core = { path = "../src-core" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2"

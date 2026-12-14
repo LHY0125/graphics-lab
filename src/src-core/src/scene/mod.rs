@@ -4,6 +4,7 @@
 //! 画布上绘制，再由 [`render_viewport`] 裁出视口。这样 `--shot` 可以和
 //! Phase 1 golden 逐字节比较；Phase 3 再把场景改成直接输出视口帧。
 
+use crate::app::{App, HEIGHT, UI_SCALE, WIDTH};
 use crate::geometry::geom3d::Mat4;
 use crate::render::canvas::Canvas;
 

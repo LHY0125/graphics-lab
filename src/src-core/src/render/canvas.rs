@@ -347,6 +347,22 @@ impl Canvas {
         }
     }
 
+    /// 把当前画布写成 8 位 RGB PNG；用于保存视口截图。
+    pub fn save_png(&self, path: &Path) -> io::Result<()> {
+        let file = File::create(path)?;
+        let writer = BufWriter::new(file);
+        let mut encoder = png::Encoder::new(writer, self.width as u32, self.height as u32);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header()?;
+        let mut bytes = Vec::with_capacity(self.pixels.len() * 3);
+        for &pixel in &self.pixels {
+            bytes.extend_from_slice(&[(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8]);
+        }
+        writer.write_image_data(&bytes)?;
+        Ok(())
+    }
+
     /// 以二进制 P6 格式保存为 PPM（每通道 8 位，忽略颜色高 8 位）。
     pub fn save_ppm(&self, path: &Path) -> io::Result<()> {
         let row_len = self
