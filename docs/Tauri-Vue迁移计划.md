@@ -1,6 +1,6 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**Phase 1 完成，待进入 Phase 2**
+> 状态：**Phase 2 完成，待进入 Phase 3**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
 > 目标分支：`feature/tauri-vue-ui`
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
@@ -242,7 +242,7 @@ pub fn render_viewport(&mut self, page: Page, width: usize, height: usize) -> Fr
 
 原 `src/ui/pages.rs` 目前同时负责“场景 + 面板 + 文字”。拆为：
 
-- **Rust `src/src-core/scene/`**：只画视口内的场景、网格、坐标轴、模型、球体、光追结果；
+- **Rust `src/src-core/src/scene/`**：只画视口内的场景、网格、坐标轴、模型、球体、光追结果；
 - **Vue `src/ui/`**：画页签、标题、说明、参数、状态、快捷键提示；
 - **删除** `font.rs`/`font_data.rs` 的运行时文字绘制（等 Vue 文字全部接管后再删，避免中途破坏 `--shot` 对照）。
 
@@ -538,7 +538,7 @@ Vue 侧实现：
 
 ### Phase 2：视口场景拆分
 
-- `src/src-core/src/ui/pages.rs` 拆为 `src/src-core/scene/`；
+- `src/src-core/src/ui/pages.rs` 拆为 `src/src-core/src/scene/`；
 - 移除 Rust 绘制面板/文字的部分，只保留视口场景；
 - 保留网格、坐标轴、模型、球体、光追画面；
 - 旧 `src/src-core/src/ui/pages.rs` 暂留作对照，不立即删除。
@@ -548,6 +548,17 @@ Vue 侧实现：
 - 七个视口都能渲染；
 - 同尺寸下与旧画面裁剪区域逐像素一致（面板区域除外）；
 - 算法测试全部通过。
+
+**Phase 2 结果（已完成）：**
+
+- 新增 `src/src-core/src/scene/`，拆出 primitives/transforms/clipping/model_page/
+  lighting/textures/raytrace_page；`scene::render_viewport` 直接返回裁好的视口画布；
+- `ui/pages.rs` 保留为旧完整页对照，`--full` 继续输出 1440×960；
+- `--shot` 默认改为视口 PPM：普通页 `1005×726`，光追 `1005×717`；
+- 面板、页眉、页脚不再进入 scene；光照/纹理页视口内三个标签暂时保留，
+  以维持 golden 逐字节一致，Phase 4 由 Vue 接管后删除；
+- 67 项测试通过；`--shot` 与 Phase 1 golden `--viewport` 比较七页全部 PASS；
+  `--full` 旧完整页也七页 PASS。
 
 ### Phase 3：Tauri 命令与帧通道
 
@@ -726,8 +737,8 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**Phase 1 已完成；核心算法未改，七页输出与迁移前 golden 逐字节一致。Phase 0 结果见
-[tauri-spike.md](./tauri-spike.md)。**
+**Phase 2 已完成；scene 视口与旧画面裁剪区逐字节一致，`--full` 保留旧完整页作对照。
+Phase 0 结果见 [tauri-spike.md](./tauri-spike.md)。**
 
 ---
 
@@ -755,7 +766,7 @@ Phase 6  硬编码 + 文档/报告收尾
 src/src-core/core/config.rs      # 视口比例、默认渲染尺寸、窗口约束
 src/src-core/core/defaults.rs    # 变换/材质/光追默认值
 src/src-core/core/paths.rs       # 资产清单、--shot 输出模式
-src/src-core/scene/style.rs      # 网格/坐标轴/背景等场景颜色
+src/src-core/src/scene/style.rs  # 网格/坐标轴/背景等场景颜色
 ```
 
 要求：

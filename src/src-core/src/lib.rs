@@ -7,4 +7,5 @@
 pub mod geometry;
 pub mod model;
 pub mod render;
+pub mod scene;
 pub mod ui;

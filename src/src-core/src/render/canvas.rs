@@ -43,6 +43,22 @@ impl Canvas {
         }
     }
 
+    /// 从物理像素缓冲裁出一个独立画布，倍率为 1，供视口 PPM 输出。
+    pub fn crop(&self, left: usize, top: usize, width: usize, height: usize) -> Self {
+        assert!(left + width <= self.width && top + height <= self.height);
+        let mut pixels = Vec::with_capacity(width * height);
+        for y in top..top + height {
+            let start = y * self.width + left;
+            pixels.extend_from_slice(&self.pixels[start..start + width]);
+        }
+        Self {
+            width,
+            height,
+            pixels,
+            scale: 1.0,
+        }
+    }
+
     /// 逻辑坐标 → 物理像素坐标，供光栅化器等绕过统一缩放的模块使用。
     pub fn physical_point(&self, x: i32, y: i32) -> (i32, i32) {
         (

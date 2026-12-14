@@ -1,7 +1,7 @@
 """逐字节比较当前 --shot 与 golden 视口基线。
 
 Usage:
-    python docs/qa/compare_shot.py --current target/phase1-after
+    python docs/qa/compare_shot.py --current target/phase2-after
     python docs/qa/compare_shot.py --current target/phase2-after --viewport
 """
 
@@ -59,7 +59,7 @@ def compare_page(name: str, current: Path, golden: Path, viewport: bool) -> bool
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--current", type=Path, default=Path("target/phase1-after"))
+    parser.add_argument("--current", type=Path, default=Path("target/phase2-after"))
     parser.add_argument("--golden", type=Path, default=Path("docs/qa/golden"))
     parser.add_argument(
         "--viewport",

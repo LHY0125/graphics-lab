@@ -11,7 +11,7 @@
 ## 运行截图
 
 以下截图与 Word 报告中的图1-1 至图1-7 使用同一组源 PNG，均由
-`graphics-lab-shot --shot` 生成：
+`graphics-lab-shot --shot --full` 生成：
 
 | F1 图元 | F2 二维变换 | F3 直线裁剪 |
 |:---:|:---:|:---:|
@@ -34,10 +34,16 @@ Word 文档中的图片是嵌入副本，不能直接作为 Markdown 图片引�
 cargo run -p graphics-lab-core --features legacy-minifb --bin graphics-lab-legacy --release
 ```
 
-离线输出七页 PPM（报告插图）：
+Phase 2 默认输出七页视口 PPM：
 
 ```powershell
 cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
+```
+
+需要旧完整页（含面板/页眉页脚，用于对照或报告）时：
+
+```powershell
+cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --full
 ```
 
 窗口 1440×960（逻辑布局 960×640，按 1.5 倍物理像素绘制；启动时声明 DPI 感知，
@@ -116,7 +122,7 @@ Rust 核心在 `src/src-core/`，模块按职责分为四组：`ui/` 负责应�
 | -------------------------- | -------------------------------------------------- |
 | `src/src-core/build.rs`  | 用 `windres` 把程序图标链接进 Windows 可执行文件 |
 | `src/src-core/src/bin/legacy.rs` | 交互窗口与旧 `minifb` 键位入口 |
-| `src/src-core/src/bin/shot.rs` | `--shot` 七页 PPM |
+| `src/src-core/src/bin/shot.rs` | `--shot` 视口 PPM；`--shot --full` 旧完整页 |
 | `src/src-core/src/ui/app.rs` | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
 | `src/src-core/src/ui/pages.rs` | 七页绘制，以及页眉、页脚、网格与面板文字 |
 | `src/src-core/src/ui/font.rs` | 中文位图字体绘制（正文 16px、标题 24px） |
@@ -160,8 +166,8 @@ cargo clippy -p graphics-lab-core --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-`graphics-lab-shot --shot` 生成 `graphics-lab-primitives.ppm` 等七个 1440×960 文件；PPM 已在
-`.gitignore` 中忽略。
+`graphics-lab-shot --shot` 生成七个视口 PPM（普通页 1005×726，光追 1005×717）；
+加上 `--full` 则生成旧 1440×960 完整页。PPM 已在 `.gitignore` 中忽略。
 
 ## 文档与报告
 
@@ -172,7 +178,8 @@ cargo fmt --all --check
   三级标题、三线表、图/表/公式按章编号、目录与页眉页脚规范）。封面保持模板原样，
   序号、姓名、班级、学号、题目、作品类型与日期由使用者自行填写。
 - `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
-  依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word；界面截图由 `--shot` 转换。
+  依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word；完整界面截图由
+  `--shot --full` 生成，Phase 2 视口用 `--shot`。
   附录代码按顺序从 `docs/代码插入部分.docx` 读取，行数或内容不一致会直接报错；
   构建结束会检查目录是否为 1 页，不是则直接报错。
   排版、代码着色、公式、正文和导出拆分在 `docs/report/`，`build_report.py` 只保留入口。

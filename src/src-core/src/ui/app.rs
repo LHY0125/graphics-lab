@@ -111,7 +111,8 @@ impl App {
     ///
     /// 光追结果缓存在 `rt_image`，避免 60 FPS 下每帧重复追踪同一张图；
     /// 切换阴影/反射开关或按 R 时把缓存置空，下一帧自然重算。
-    pub fn render(&mut self) {
+    /// F7 首次进入或参数变化后重算光追缓存；旧窗口和 scene 共用。
+    pub(crate) fn ensure_raytrace(&mut self) {
         if self.mode == 6 && self.rt_image.is_none() {
             let (image, stats) = raytrace::render(
                 RT_PIXEL_WIDTH,
@@ -123,6 +124,10 @@ impl App {
             self.rt_image = Some(image);
             self.rt_stats = Some(stats);
         }
+    }
+
+    pub fn render(&mut self) {
+        self.ensure_raytrace();
         pages::draw(self);
     }
 
