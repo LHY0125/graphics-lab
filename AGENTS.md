@@ -1,12 +1,11 @@
 # Repository Guidelines
 
 > **Scope:** `graphics-lab-tauri` worktree, branch `feature/tauri-vue-ui`.
-> **Current state:** Rust 2021 + `minifb` CPU renderer, **67 inline Rust tests**;
-> Phase 0 Tauri/Vue spike exists under `src/src-tauri/` and `src/ui/` (Vue).
-> **Still planned:** the seven-page Tauri/Vue migration in `docs/Tauri-Vue迁移计划.md`.
-> Do not assume `src/src-core/` or migrated Tauri pages exist. Current Rust algorithms
-> under `src/` remain the source of truth; Phase 0 Vue temporarily shares `src/ui/`
-> with the old Rust UI, so never move that directory wholesale in Phase 1.
+> **Current state:** Phase 1 complete — root Cargo workspace, core library at
+> `src/src-core/` (**67 tests**), legacy `minifb` window behind `legacy-minifb`,
+> and Phase 0 Tauri/Vue shell at `src/src-tauri/` + `src/ui/`.
+> **Next:** Phase 2 viewport scene split in `docs/Tauri-Vue迁移计划.md`.
+> The old Rust UI is now `src/src-core/src/ui/`; `src/ui/` is Vue only.
 
 ## Project Overview
 
@@ -22,35 +21,39 @@
 - `--shot` 不创建窗口，直接输出七页 PPM，供报告和回归使用。
 - 报告、任务书和迁移计划都在 `docs/`；课程下发的 DOCX 是只读输入。
 
-**迁移状态：** `docs/Tauri-Vue迁移计划.md` 是已确认方向的计划，但 Phase 0 尚未开始。迁移目标是 Tauri 2 + Vue 3 + TypeScript + Vite + pnpm：Vue 只做界面/控件/像素显示，Rust 继续做全部图形算法与唯一状态源。当前代码仍按 minifb 架构维护；不要提前把文件搬到计划中的 `src/src-core/`、`src/src-tauri/`、`src/ui/` 结构。
+**迁移状态：** Phase 0 与 Phase 1 已完成。根 `Cargo.toml` 是 workspace；`src/src-core/`
+是核心库（默认不依赖 `minifb`），`src/src-tauri/` 是 Tauri 外壳，`src/ui/` 是 Vue。
+下一步 Phase 2 才拆 `scene/`；不要提前删除旧 `ui::pages` 或重做算法。
 
 ## Architecture & Data Flow
 
 ### Current (minifb)
 
 ```text
-main.rs (window / --shot)
-  → ui::app::App::update(&Window)       # 键位 → 状态
-  → ui::app::App::render()              # F7 光追缓存 + 页面绘制
-  → ui::pages::draw(&mut App)           # 七个页面、面板、文字
+src-core/src/bin/legacy.rs (window)   src-core/src/bin/shot.rs (--shot)
+  → ui::app::App::update(&Window)      → App::set_mode / render / save_ppm
+  → ui::app::App::render_and_save()
+  → ui::app::App::render()             # F7 光追缓存 + 页面绘制
+  → ui::pages::draw(&mut App)          # 七个页面、面板、文字
   → render::{canvas,pipeline,shade,texture,raytrace}
   → geometry::{geom2d,geom3d} / model::mesh
   → Canvas.pixels (Vec<u32>, 0x00RRGGBB)
-  → Window::update_with_buffer(...)     # 或 Canvas::save_ppm(...)
+  → Window::update_with_buffer(...)    # 或 Canvas::save_ppm(...)
 ```
 
-- `src/main.rs`：入口、窗口循环、`--shot`、保存时序、Win32 DPI/图标 FFI。
-- `src/ui/app.rs`：`App` 持有画布、光栅化器、模型/球体、页面、投影、二维/三维变换、开关和光追缓存；是唯一运行时状态源。
-- `src/ui/pages.rs`：按 `App::mode` 画七页画面、右侧面板、页眉页脚、网格与文字。
-- `src/ui/font.rs` + `font_data.rs`：Noto Sans SC 离线位图字体；正文 16px、标题 24px，缺字退化为空白。
-- `src/render/canvas.rs`：逻辑坐标缩放、像素缓冲、基本图元、alpha 混合、PPM。
-- `src/render/pipeline.rs`：齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充。
-- `src/render/shade.rs`：Blinn–Phong / PBR、法线贴图、AO、粗糙度、金属度、自发光。
-- `src/render/texture.rs`：PNG 解码、UV 环绕、双线性采样。
-- `src/render/raytrace.rs`：球体/平面求交、硬阴影、递归反射、超采样。
-- `src/geometry/geom2d.rs`：矩形、Cohen–Sutherland、Liang–Barsky、3×3 仿射。
-- `src/geometry/geom3d.rs`：4×4 变换、法线逆转置、LookAt、正交/透视投影。
-- `src/model/mesh.rs`：OBJ（`v/vt/vn`、负索引）、属性补全、程序化球体。
+- `src/src-core/src/bin/legacy.rs`：旧窗口循环、Win32 DPI/图标 FFI；只在 `legacy-minifb` feature 下编译。
+- `src/src-core/src/bin/shot.rs`：`--shot` 七页 PPM；不依赖 `minifb`。
+- `src/src-core/src/ui/app.rs`：`App` 持有画布、光栅化器、模型/球体、页面、投影、二维/三维变换、开关和光追缓存；是唯一运行时状态源。
+- `src/src-core/src/ui/pages.rs`：按 `App::mode` 画七页画面、右侧面板、页眉页脚、网格与文字。
+- `src/src-core/src/ui/font.rs` + `font_data.rs`：Noto Sans SC 离线位图字体；正文 16px、标题 24px，缺字退化为空白。
+- `src/src-core/src/render/canvas.rs`：逻辑坐标缩放、像素缓冲、基本图元、alpha 混合、PPM。
+- `src/src-core/src/render/pipeline.rs`：齐次裁剪 → NDC → 背面剔除 → Z 缓冲 → 着色/纹理填充。
+- `src/src-core/src/render/shade.rs`：Blinn–Phong / PBR、法线贴图、AO、粗糙度、金属度、自发光。
+- `src/src-core/src/render/texture.rs`：PNG 解码、UV 环绕、双线性采样。
+- `src/src-core/src/render/raytrace.rs`：球体/平面求交、硬阴影、递归反射、超采样。
+- `src/src-core/src/geometry/geom2d.rs`：矩形、Cohen–Sutherland、Liang–Barsky、3×3 仿射。
+- `src/src-core/src/geometry/geom3d.rs`：4×4 变换、法线逆转置、LookAt、正交/透视投影。
+- `src/src-core/src/model/mesh.rs`：OBJ（`v/vt/vn`、负索引）、属性补全、程序化球体。
 
 依赖方向：`ui → render → geometry/model`；`geometry` 与 `model` 不反向依赖。`ui::app` 与 `ui::pages` 是界面层内的双向引用。
 
@@ -69,21 +72,25 @@ Vue Viewport → canvas.putImageData only
 - 所有图形像素由 Rust 生成；Vue 不得用 Canvas 2D 图元、WebGL、Three.js 画必做内容。
 - 帧传输计划使用 Tauri 2 `Channel<ArrayBuffer>` 与 `tauri::ipc::Response::new(bytes)`；Phase 0 先做带宽基准。
 - 计划移位键：`1`–`7` 切页，`P` 循环投影，`Shift+1/2` 光追开关，`Shift+5/6/7` 三轴镜像；输入框聚焦时禁用全局快捷键。
-- 计划目录：`src/src-core/`（Rust 核心，尚未建立）、`src/src-tauri/`（Phase 0 已建立）、`src/ui/`（Phase 0 Vue 与旧 Rust UI 暂时共存）。
+- 当前目录：`src/src-core/`（核心库与两个 bin）、`src/src-tauri/`（Tauri 外壳）、`src/ui/`（Vue 前端）。
 
 ## Key Directories
 
 | Path | Purpose |
 |---|---|
-| `src/` | 当前 Rust crate；`main.rs` 入口，`ui/` 界面，`render/` 管线，`geometry/`/`model/` 数学与网格 |
-| `src/ui/` | 旧 Rust UI（`app.rs`、`pages.rs`、字体）与 Phase 0 Vue 前端暂时共存；Phase 1 只移动 Rust 文件 |
-| `src/render/` | 画布、光栅化、着色、纹理、光追；不依赖 `ui` |
-| `src/geometry/` | 二维/三维数学；不依赖 `render`/`ui` |
-| `src/model/` | OBJ 解析、法线补全、程序化球体 |
+| `src/src-core/` | Rust 核心 crate：`src/bin/` 入口、`src/ui/` 旧界面、`src/render/` 管线、`src/geometry/`/`src/model/` 数学与网格 |
+| `src/src-core/src/ui/` | 旧 Rust 七页界面与字体；Phase 5 删除 |
+| `src/src-core/src/render/` | 画布、光栅化、着色、纹理、光追；不依赖 `ui` |
+| `src/src-core/src/geometry/` | 二维/三维数学；不依赖 `render`/`ui` |
+| `src/src-core/src/model/` | OBJ 解析、法线补全、程序化球体 |
+| `src/ui/` | Vue 3 + Vite 前端；Phase 0 spike，尚未接管七页 |
+| `src/src-tauri/` | Tauri 2 外壳与命令；Phase 0 spike |
+| `Cargo.toml` | 根 workspace；默认成员为 `src/src-core` |
 | `assets/` | 嵌入的 OBJ/PNG、字体图集、Windows 图标、Blender/图标/字体生成脚本 |
 | `docs/` | 任务书、报告生成脚本、报告资产、迁移计划、历史审查记录 |
 | `docs/report/` | 报告构建拆分：`builder.py`、`content.py`、`code_blocks.py`、`omml.py`、`export.py` |
 | `docs/assets/report/` | 报告插图与 `.drawio`/`.drawio.svg` 流程图 |
+| `docs/qa/` | 七页视口 golden 与 `--shot` 比较脚本 |
 | `target/` | Cargo 生成物；`*.ppm` 也是生成物，均被 `.gitignore` 忽略 |
 
 ## Development Commands
@@ -91,12 +98,20 @@ Vue Viewport → canvas.putImageData only
 ### Current Rust app
 
 ```bash
-cargo run --release                 # 1440×960 交互窗口，F1–F7 切页
-cargo run --release -- --shot       # 输出七页 PPM 到当前目录
-cargo test                          # 67 项内联单测
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
+# 交互窗口（仅 legacy-minifb feature）
+cargo run -p graphics-lab-core --features legacy-minifb \
+  --bin graphics-lab-legacy --release
+
+# 七页 PPM
+cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
+
+# 核心测试与静态检查
+cargo test -p graphics-lab-core
+cargo clippy -p graphics-lab-core --all-targets -- -D warnings
+cargo fmt --all --check
 ```
+
+Windows GNU 下建议设置 ASCII `CARGO_TARGET_DIR`（见 `docs/tauri-spike.md`）。
 
 ### Asset/report scripts
 
@@ -151,8 +166,10 @@ pnpm tauri dev
 
 ### UI/font/report
 
-- 修改 `src/ui/pages.rs` 或 `src/main.rs` 的界面字符串后，必须运行 `assets/make_font.py`，再 `cargo fmt`；字体只覆盖扫描到的字符，缺字会显示空白。
-- 不要手改 `src/ui/font_data.rs`、`assets/ui_font_*.bin`；它们是生成物。
+- 修改 `src/src-core/src/ui/pages.rs`、`src/src-core/src/bin/shot.rs` 或
+  `src/src-core/src/bin/legacy.rs` 的界面字符串后，必须运行 `assets/make_font.py`，
+  再 `cargo fmt --all`；字体只覆盖扫描到的字符，缺字会显示空白。
+- 不要手改 `src/src-core/src/ui/font_data.rs`、`assets/ui_font_*.bin`；它们是生成物。
 - 报告公式必须使用 OMML，不要用纯文本上下标。
 - 报告正文由 `docs/report/content.py` 生成；附录代码以 `docs/代码插入部分.docx` 为输入，由 `code_blocks.py` 校验顺序/行数并套 Rust 配色。
 - 报告封面、模板 DOCX、课程任务书 DOCX 保持原样；按迁移计划，只改 Python 生成的正文/表格/图注/PDF。
@@ -170,26 +187,29 @@ pnpm tauri dev
 
 | File | Why it matters |
 |---|---|
-| `src/main.rs` | 入口、`--shot`、窗口循环、保存时序、Win32 DPI/图标 |
-| `src/ui/app.rs` | `App` 状态、七页分派、键位、二维/三维矩阵、光追缓存 |
-| `src/ui/pages.rs` | 七页画面与当前像素 UI；改文案需重生成字体 |
-| `src/ui/font.rs` / `font_data.rs` | 位图文字；后者生成，勿手改 |
-| `src/render/pipeline.rs` | 裁剪/剔除/Z 缓冲/着色入口；渲染回归核心 |
-| `src/render/shade.rs` | Blinn–Phong/PBR、法线/AO/粗糙度/金属度 |
-| `src/render/raytrace.rs` | F7 光追、阴影、反射 |
-| `src/model/mesh.rs` | OBJ 解析与法线补全；F4 资产入口 |
-| `src/geometry/geom3d.rs` | 投影/相机/法线矩阵 |
-| `Cargo.toml` / `build.rs` | 依赖、Windows 图标资源；当前只有 `minifb`/`png` |
-| `assets/make_font.py` | 字体图集生成；扫描 `pages.rs` 与 `main.rs` |
+| `src/src-core/src/bin/legacy.rs` | 旧窗口入口、保存时序、Win32 DPI/图标；`legacy-minifb` |
+| `src/src-core/src/bin/shot.rs` | `--shot` 七页 PPM |
+| `src/src-core/src/ui/app.rs` | `App` 状态、七页分派、键位、二维/三维矩阵、光追缓存 |
+| `src/src-core/src/ui/pages.rs` | 七页画面与当前像素 UI；改文案需重生成字体 |
+| `src/src-core/src/ui/font.rs` / `font_data.rs` | 位图文字；后者生成，勿手改 |
+| `src/src-core/src/render/pipeline.rs` | 裁剪/剔除/Z 缓冲/着色入口；渲染回归核心 |
+| `src/src-core/src/render/shade.rs` | Blinn–Phong/PBR、法线/AO/粗糙度/金属度 |
+| `src/src-core/src/render/raytrace.rs` | F7 光追、阴影、反射 |
+| `src/src-core/src/model/mesh.rs` | OBJ 解析与法线补全；F4 资产入口 |
+| `src/src-core/src/geometry/geom3d.rs` | 投影/相机/法线矩阵 |
+| `Cargo.toml` / `src/src-core/Cargo.toml` | workspace、依赖与两个 bin；`minifb` 为可选 feature |
+| `src/src-core/build.rs` | Windows 图标资源；相对资产路径 `../../assets` |
+| `assets/make_font.py` | 字体图集生成；扫描 core 的 `pages.rs` 与两个 bin |
 | `assets/blender/make_model.py` | F4 模型/贴图/Blend 源 |
+| `docs/qa/compare_shot.py` | `--shot` 与 golden 逐字节比较 |
 | `docs/build_report.py` | 报告入口；Word COM、PDF、目录页数检查 |
-| `docs/Tauri-Vue迁移计划.md` | 迁移唯一权威计划；当前未开工 |
+| `docs/Tauri-Vue迁移计划.md` | 迁移唯一权威计划；当前 Phase 2 前 |
 | `README.md` | 当前运行/构建说明；迁移后需同步更新 |
 
 ## Runtime/Tooling Preferences
 
-- **Rust:** edition 2021；本机 `rustc 1.99.1`。Windows 构建/测试需要 `windres` 在 PATH（`build.rs` 链接图标；测试也会触发 build script）。
-- **Window/UI:** 旧主程序仍是 `minifb 0.29` 原生窗口；Phase 0 Tauri/Vue 外壳是独立 spike，尚未接管七页。
+- **Rust:** edition 2021；本机 `rustc 1.99.1`。核心包 `graphics-lab-core`；默认 feature 不依赖 `minifb`，窗口输入只在 `legacy-minifb` 下编译。Windows 构建/测试需要 `windres` 在 PATH。
+- **Window/UI:** 当前交互窗口是 `graphics-lab-legacy`（`minifb 0.29`）；Phase 0 Tauri/Vue 外壳是独立 spike，尚未接管七页。
 - **Tauri/Vue (Phase 0 available):** Tauri 2.13 / CLI 2.13 + Vue 3.5 + TypeScript + Vite 8 + pnpm；Windows 优先，使用系统 WebView2；CLI 已作为 `src/package.json` devDependency 安装，当前机器没有全局 `cargo tauri`。
 - **Windows GNU 目标目录:** 含中文路径下 `dlltool` 失败；构建/运行 Tauri 时使用 ASCII `CARGO_TARGET_DIR`（见 `docs/tauri-spike.md`）。
 - **Node/pnpm:** 本机 Node 24.24、pnpm 12.29；未来前端统一 pnpm，不混用 npm/yarn。
@@ -200,12 +220,13 @@ pnpm tauri dev
 
 ## Testing & QA
 
-- **Framework:** Rust 内置测试；主 crate 67 个 `#[test]` 全部内联；Phase 0 Tauri 外壳另有 1 个头/长度测试；没有 `tests/`、bench、CI 或覆盖率工具。
-- **Run:** 仓库根 `cargo test`；Tauri 外壳用 `cargo test --manifest-path src/src-tauri/Cargo.toml`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check`。
+- **Framework:** Rust 内置测试；核心包 67 个 `#[test]` 全部内联；Phase 0 Tauri 外壳另有 1 个头/长度测试；没有 `tests/`、bench、CI 或覆盖率工具。
+- **Run:** `cargo test -p graphics-lab-core`；Tauri 外壳用 `cargo test -p graphics-lab-tauri`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy -p graphics-lab-core --all-targets -- -D warnings` 与 `cargo fmt --all --check`。
 - **No coverage gate:** 不要编造覆盖率数字；新增逻辑补针对性的单元测试，尤其是退化输入、边界、错误路径。
-- **Render changes:** `cargo test` + `--shot` 七页；同参数/同尺寸下应与改动前逐字节一致（有意改文案/布局时改为目视检查）；新页面必须目视检查。
-- **Input/window changes:** 实际启动窗口并操作对应按键，不能只看编译通过；当前键位是 F1–F7，迁移计划改为 1–7。
-- **Font changes:** 运行 `assets/make_font.py` 后检查缺字；字体缺字表现为空白，不是崩溃。
+- **Render changes:** `cargo test -p graphics-lab-core` + `graphics-lab-shot --shot` 七页；同参数/同尺寸下应与 `docs/qa/golden/` 逐字节一致（有意改文案/布局时改为目视检查并更新 golden）。用 `docs/qa/compare_shot.py --current <dir>` 比较。
+- **Input/window changes:** 实际启动 `graphics-lab-legacy` 并操作对应按键，不能只看编译通过；当前键位是 F1–F7，迁移计划改为 1–7。
+- **Font changes:** 运行 `assets/make_font.py` 后检查缺字；字体缺字表现为空白，不是崩溃。脚本现在扫描 core 的 `pages.rs` 与两个 bin。
 - **Report changes:** 运行 `docs/build_report.py`，由 Word COM 更新目录并导出 PDF；脚本要求目录 1 页；逐页检查页眉页脚、图表编号、公式；封面/模板不改。
 - **Phase 0 QA 已完成:** `Channel<ArrayBuffer>` 原始字节、1005×726 流式 60 帧 40.2 FPS、`PrintWindow` flags 2/3 捕获成功；详见 `docs/tauri-spike.md`。每帧新建 Channel 只有 14.6 FPS，Phase 3 应使用持久 Channel/流式命令。
+- **Phase 1 QA 已完成:** 67 项测试、`--shot` 与 golden 逐字节一致、legacy 窗口启动通过；`src/src-core` 默认 lib 无 `minifb`。
 - **尚无 `pnpm test:unit`/Tauri build 验收**；不要声称已通过七页迁移或安装包构建。

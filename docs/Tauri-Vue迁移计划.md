@@ -1,6 +1,6 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**Phase 0 完成，待进入 Phase 1**
+> 状态：**Phase 1 完成，待进入 Phase 2**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
 > 目标分支：`feature/tauri-vue-ui`
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
@@ -43,18 +43,19 @@
 
 | 项 | 现状 |
 |---|---|
-| 窗口 | `minifb 0.29`，1440×960 物理像素 |
-| 入口 | `src/main.rs`：`Window::new` + `update_with_buffer` |
-| UI | `src/ui/pages.rs` 直接在像素画布上画七个页面、面板、文字、网格 |
-| 字体 | `ui/font.rs` + `font_data.rs`，Noto Sans SC 离线位图 |
-| 状态/输入 | `ui/app.rs` 的 `App::update(&Window)` 直接轮询 minifb 按键 |
-| 算法 | `geometry/`、`model/`、`render/` 全部 CPU 实现 |
-| 依赖 | `minifb`、`png` |
+| 窗口 | `graphics-lab-legacy`（`minifb 0.29`，仅 `legacy-minifb` feature），1440×960 物理像素 |
+| 入口 | `src/src-core/src/bin/legacy.rs` 与 `src/src-core/src/bin/shot.rs` |
+| UI | `src/src-core/src/ui/pages.rs` 直接在像素画布上画七个页面、面板、文字、网格 |
+| 字体 | `src/src-core/src/ui/font.rs` + `font_data.rs`，Noto Sans SC 离线位图 |
+| 状态/输入 | `src/src-core/src/ui/app.rs` 的 `App::update(&Window)` 由 legacy feature 提供 |
+| 算法 | `src/src-core/src/geometry/`、`model/`、`render/` 全部 CPU 实现 |
+| 依赖 | 核心默认 `png`；`minifb` 为可选 `legacy-minifb` 依赖 |
 | 测试 | 67 项 Rust 单测 |
-| 无窗口模式 | `--shot` 输出七张 PPM |
-| 分支状态 | `feature/blender-model-pipeline` 干净，HEAD `dcde75f` |
+| 无窗口模式 | `graphics-lab-shot --shot` 输出七张 PPM |
+| 回归基线 | `docs/qa/golden/` + `docs/qa/compare_shot.py` |
+| 分支状态 | `feature/tauri-vue-ui`，Phase 1 已完成 |
 
-迁移时必须保留 `feature/blender-model-pipeline` 上已经修复的：
+Phase 1 已保留 `feature/blender-model-pipeline` 上已经修复的：
 
 - 保存时序；
 - OBJ 缺失法线的 UV 接缝；
@@ -210,7 +211,7 @@ graphics-lab-tauri/
 
 ### 6.2 状态与输入解耦
 
-原 `src/ui/app.rs` 移入 `src/src-core/ui/app.rs`，再拆成：
+原 `src/ui/app.rs` 移入 `src/src-core/src/ui/app.rs`，再拆成：
 
 - `src/src-core/core/state.rs`：页面、投影、二维/三维变换、开关、光追参数；
 - `src/src-core/core/command.rs`：前端命令与快照；
@@ -525,12 +526,22 @@ Vue 侧实现：
 - `--shot` 七页与迁移前逐像素一致；
 - `cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 通过。
 
+**Phase 1 结果（已完成）：**
+
+- 根 `Cargo.toml` 改为 workspace，核心包 `src/src-core` 保留 `graphics-lab-shot` 与
+  feature 门控的 `graphics-lab-legacy`；
+- 核心 lib 默认不依赖 `minifb`；`App::update` 与旧窗口 bin 在 `legacy-minifb` 下编译；
+- OBJ/PNG/字体资产改用 `CARGO_MANIFEST_DIR + "/../../assets"`；
+- 迁移前七页视口基线存于 `docs/qa/golden/`，比较脚本为 `docs/qa/compare_shot.py`；
+- 67 项测试通过，`--shot` 七页逐字节 PASS，legacy 窗口启动验证通过；
+- 旧 Rust UI 已移到 `src/src-core/src/ui/`，`src/ui/` 只保留 Vue 工程。
+
 ### Phase 2：视口场景拆分
 
-- `src/src-core/ui/pages.rs` 拆为 `src/src-core/scene/`；
+- `src/src-core/src/ui/pages.rs` 拆为 `src/src-core/scene/`；
 - 移除 Rust 绘制面板/文字的部分，只保留视口场景；
 - 保留网格、坐标轴、模型、球体、光追画面；
-- 旧 `src/src-core/ui/pages.rs` 暂留作对照，不立即删除。
+- 旧 `src/src-core/src/ui/pages.rs` 暂留作对照，不立即删除。
 
 **通过条件：**
 
@@ -677,7 +688,7 @@ Vue 侧实现：
 
 4. **`--shot` 的定位（已确认）**：只输出视口 PPM，作为算法回归工具；完整 UI 截图另走 Windows 捕获/手工截图。
 
-5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `src/src-core/ui/pages.rs` 做逐像素对照，Phase 5 删除。
+5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `src/src-core/src/ui/pages.rs` 做逐像素对照，Phase 5 删除。
 
 6. **模型资产（已确认）**：本次只迁移 `feature/blender-model-pipeline`，不涉及 `explore/blender-model-upgrade`，不并入 SciFiHelmet。
 
@@ -715,7 +726,8 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**Phase 0 已完成，结果见 [tauri-spike.md](./tauri-spike.md)。尚未修改任何 Rust 图形算法代码。**
+**Phase 1 已完成；核心算法未改，七页输出与迁移前 golden 逐字节一致。Phase 0 结果见
+[tauri-spike.md](./tauri-spike.md)。**
 
 ---
 
@@ -731,7 +743,7 @@ Phase 6  硬编码 + 文档/报告收尾
 
 不治理：
 
-- 即将随旧 UI 删除的 `src/src-core/ui/pages.rs` 面板坐标（670×484、726、各页文字位置）；
+- 即将随旧 UI 删除的 `src/src-core/src/ui/pages.rs` 面板坐标（670×484、726、各页文字位置）；
 - 只在一个公式内部出现、已有命名的数学常数；
 - 测试中的临时数据（但资产路径改用 `CARGO_MANIFEST_DIR`）。
 

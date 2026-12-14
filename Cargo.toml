@@ -1,10 +1,4 @@
-[package]
-name = "graphics-lab"
-version = "0.1.0"
-edition = "2021"
-build = "build.rs"
-description = "自编 CPU 光栅化图形绘制实验台"
-
-[dependencies]
-minifb = "0.29"
-png = "0.17"
+[workspace]
+members = ["src/src-core", "src/src-tauri"]
+default-members = ["src/src-core"]
+resolver = "2"

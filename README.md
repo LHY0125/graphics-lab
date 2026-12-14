@@ -11,7 +11,7 @@
 ## 运行截图
 
 以下截图与 Word 报告中的图1-1 至图1-7 使用同一组源 PNG，均由
-`cargo run --release -- --shot` 生成：
+`graphics-lab-shot --shot` 生成：
 
 | F1 图元 | F2 二维变换 | F3 直线裁剪 |
 |:---:|:---:|:---:|
@@ -31,13 +31,13 @@ Word 文档中的图片是嵌入副本，不能直接作为 Markdown 图片引�
 ## 运行
 
 ```powershell
-cargo run --release
+cargo run -p graphics-lab-core --features legacy-minifb --bin graphics-lab-legacy --release
 ```
 
 离线输出七页 PPM（报告插图）：
 
 ```powershell
-cargo run --release -- --shot
+cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
 ```
 
 窗口 1440×960（逻辑布局 960×640，按 1.5 倍物理像素绘制；启动时声明 DPI 感知，
@@ -97,37 +97,38 @@ OBJ 和 PNG 都通过 `include_str!`/`include_bytes!` 编译进可执行文件�
 ## 程序图标
 
 `assets/make_icon.py` 生成 `assets/graphics_lab.ico`（16–256 px 多尺寸，线框立方体 +
-橙色光球）。`assets/graphics_lab.rc` 声明图标资源，`build.rs` 用 MinGW 的 `windres`
-把它链接进 `target/release/graphics-lab.exe`，不增加运行时依赖。窗口创建后
-`src/main.rs` 通过 `LoadIconW` 和 `WM_SETICON` 使用同一资源，标题栏与任务栏也显示
-该图标；可执行文件使用 Windows GUI 子系统，双击启动不会额外弹出控制台窗口。
+橙色光球）。`assets/graphics_lab.rc` 声明图标资源，`src/src-core/build.rs` 用 MinGW 的 `windres`
+把它链接进可执行文件，不增加运行时依赖。窗口创建后
+`src/src-core/src/bin/legacy.rs` 通过 `LoadIconW` 和 `WM_SETICON` 使用同一资源，
+标题栏与任务栏也显示该图标；可执行文件使用 Windows GUI 子系统，双击启动不会额外弹出控制台窗口。
 
 ```powershell
 python assets/make_icon.py
-cargo build --release
+cargo build -p graphics-lab-core --features legacy-minifb --bin graphics-lab-legacy --release
 ```
 
 ## 代码结构
 
-模块按职责分为四组：`ui/` 负责应用状态、页面与字体，`render/` 负责画布、光栅化、着色与光追，`geometry/` 负责二维/三维数学，`model/` 负责网格模型；`main.rs` 只保留入口。
+Rust 核心在 `src/src-core/`，模块按职责分为四组：`ui/` 负责应用状态、页面与字体，`render/` 负责画布、光栅化、着色与光追，`geometry/` 负责二维/三维数学，`model/` 负责网格模型。根 `Cargo.toml` 是 workspace；`src/src-tauri/` 与 `src/ui/` 是 Phase 0 Tauri/Vue 外壳。
 
 
 | 文件                     | 职责                                             |
 | -------------------------- | -------------------------------------------------- |
-| `build.rs`               | 用 `windres` 把程序图标链接进 Windows 可执行文件 |
-| `src/main.rs`            | 平台入口：窗口事件循环与 `--shot` 出图           |
-| `src/ui/app.rs`          | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
-| `src/ui/pages.rs`        | 七页绘制，以及页眉、页脚、网格与面板文字         |
-| `src/ui/font.rs`         | 中文位图字体绘制（正文 16px、标题 24px）         |
-| `src/ui/font_data.rs`    | 由脚本生成的字形索引、步进与二进制图集引用       |
-| `src/render/canvas.rs`   | 帧缓冲、逻辑坐标缩放、基本图元、混合与 PPM       |
-| `src/geometry/geom2d.rs` | 矩形、两种直线裁剪、3×3 仿射矩阵                |
-| `src/geometry/geom3d.rs` | 4×4 变换、法线矩阵、LookAt、正交与透视投影      |
-| `src/model/mesh.rs`      | OBJ 读取（v/vt/vn）、属性补全、程序化球体        |
-| `src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色   |
-| `src/render/shade.rs`    | Blinn–Phong/PBR、法线/AO/粗糙度/金属度/自发光 |
-| `src/render/texture.rs`  | PNG 解码、UV 环绕与双线性采样                    |
-| `src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码        |
+| `src/src-core/build.rs`  | 用 `windres` 把程序图标链接进 Windows 可执行文件 |
+| `src/src-core/src/bin/legacy.rs` | 交互窗口与旧 `minifb` 键位入口 |
+| `src/src-core/src/bin/shot.rs` | `--shot` 七页 PPM |
+| `src/src-core/src/ui/app.rs` | 应用状态、七页分派、键盘映射、二维变换与光追缓存 |
+| `src/src-core/src/ui/pages.rs` | 七页绘制，以及页眉、页脚、网格与面板文字 |
+| `src/src-core/src/ui/font.rs` | 中文位图字体绘制（正文 16px、标题 24px） |
+| `src/src-core/src/ui/font_data.rs` | 由脚本生成的字形索引、步进与二进制图集引用 |
+| `src/src-core/src/render/canvas.rs` | 帧缓冲、逻辑坐标缩放、基本图元、混合与 PPM |
+| `src/src-core/src/geometry/geom2d.rs` | 矩形、两种直线裁剪、3×3 仿射矩阵 |
+| `src/src-core/src/geometry/geom3d.rs` | 4×4 变换、法线矩阵、LookAt、正交与透视投影 |
+| `src/src-core/src/model/mesh.rs` | OBJ 读取（v/vt/vn）、属性补全、程序化球体 |
+| `src/src-core/src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲与三种着色 |
+| `src/src-core/src/render/shade.rs` | Blinn–Phong/PBR、法线/AO/粗糙度/金属度/自发光 |
+| `src/src-core/src/render/texture.rs` | PNG 解码、UV 环绕与双线性采样 |
+| `src/src-core/src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射与色调编码 |
 
 ## 实现要点
 
@@ -147,19 +148,19 @@ cargo build --release
 - **界面与字体**：界面文案全部为中文；正文 16px、标题 24px，字形由
   Noto Sans SC（SIL OFL 1.1）离屏栅格化后以 alpha 图集嵌入，运行时不需要
   系统字体。`assets/make_font.py` 扫描界面字符串重新生成
-  `src/ui/font_data.rs` 与 `assets/ui_font_*.bin`。
+  `src/src-core/src/ui/font_data.rs` 与 `assets/ui_font_*.bin`。
 - **高清布局**：画布保持 960×640 逻辑坐标，所有图元、文字和面板按 1.5 倍
   换算到 1440×960 物理像素；光栅化器与光追图也按物理分辨率工作。
 
 ## 构建与测试
 
 ```powershell
-cargo test                       # 61 项单元测试
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
+cargo test -p graphics-lab-core  # 67 项单元测试
+cargo clippy -p graphics-lab-core --all-targets -- -D warnings
+cargo fmt --all --check
 ```
 
-`--shot` 生成 `graphics-lab-primitives.ppm` 等七个 1440×960 文件；PPM 已在
+`graphics-lab-shot --shot` 生成 `graphics-lab-primitives.ppm` 等七个 1440×960 文件；PPM 已在
 `.gitignore` 中忽略。
 
 ## 文档与报告
