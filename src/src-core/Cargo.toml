@@ -11,18 +11,8 @@ path = "src/lib.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-minifb = { version = "0.29", optional = true }
 png = "0.17"
-
-[features]
-default = []
-legacy-minifb = ["dep:minifb"]
 
 [[bin]]
 name = "graphics-lab-shot"
 path = "src/bin/shot.rs"
-
-[[bin]]
-name = "graphics-lab-legacy"
-path = "src/bin/legacy.rs"
-required-features = ["legacy-minifb"]

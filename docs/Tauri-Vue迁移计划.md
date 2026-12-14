@@ -616,10 +616,10 @@ Vue 侧实现：
 - `stores/scene.ts` 负责命令、`frame_id` 旧帧丢弃、错误和忙碌状态；
   `lib/keyboard.ts` 覆盖数字键、P 投影、Shift+1/2 光追、Shift+5/6/7 镜像、
   2D/3D 平移缩放错切与 C/Z/R/T 开关；输入框聚焦时不触发全局快捷键；
-- `vitest.config.ts` 使用 jsdom；`pnpm --dir ui run test:unit` 的 6 项测试通过；
+- `vitest.config.ts` 使用 jsdom；`pnpm --dir ui run test:unit` 的 7 项测试通过；
   `pnpm --dir ui build` 通过；CDP 截图确认 1440×960 布局与面板完整。
 
-### Phase 5：保存、截图、打包
+### Phase 5：保存、截图、打包（已完成）
 
 - 保存 PNG；
 - `pnpm tauri build` 生成 Windows 包；
@@ -634,6 +634,20 @@ Vue 侧实现：
 - 七页截图已取得（窗口捕获或手工）；
 - 截图文件可用于 Phase 6 报告重建；
 - 代码中不再有 minifb 窗口依赖。
+
+**Phase 5 结果（已完成）：**
+
+- `Canvas::save_png` + Tauri `save_png`；Vue 通过 `dialog.save` 选路径，
+  Rust 重新渲染当前页并写 PNG。F7 实测 1005×717、349 KiB。
+- `pnpm tauri build` 生成 NSIS x64 安装包 4.81 MiB；安装载荷解包到隔离目录后
+  启动，Vue、Rust 核心与 1005×726 画布正常。
+- 七页真实界面截图在 `docs/assets/tauri/`，由 `docs/qa/capture_ui.mjs`
+  通过 WebView2 CDP 捕获；原生 `PrintWindow` 在 125% DPI 下裁掉右侧面板。
+- 删除 `minifb`、`legacy-minifb`、`graphics-lab-legacy`、旧
+  `src/src-core/src/ui/`、字体图集与 `assets/make_font.py`；旧 UI 测试随代码删除。
+- 68 项旧测试缩减为 66 项 Rust 测试（删除旧 UI 保存测试，新增 PNG 写盘），Vitest 7 项；
+  `--shot` 七页与重新生成的 golden 逐字节 PASS。
+- release 光追：9,374,130 条光线、429.6 ms。
 
 ### Phase 6：硬编码治理、文档与报告收尾
 
@@ -827,8 +841,8 @@ src/src-core/src/scene/style.rs  # 网格/坐标轴/背景等场景颜色
 
 **脚本清理（属于硬编码治理，Phase 6）：**
 
-- `assets/make_font.py`：移除本机 Python 绝对路径和 `C:/Windows` 字体硬编码，改为 `--font`/`WINDIR`；
-- `docs/build_report.py`：移除本机 Python 绝对路径。
+- `docs/build_report.py`：移除本机 Python 绝对路径；
+- `docs/qa/capture_ui.mjs`：CDP 端口/输出目录改为参数或环境变量。
 
 **README/AGENTS：**
 
@@ -839,13 +853,13 @@ src/src-core/src/scene/style.rs  # 网格/坐标轴/背景等场景颜色
 
 ```bash
 # 脚本/文档中的本机绝对路径
-rg -n 'D:/|C:/' assets/make_font.py docs/build_report.py README.md AGENTS.md
+rg -n 'D:/|C:/' docs/build_report.py README.md AGENTS.md
 
 # Rust 中重复的视口/窗口魔法数（应只剩配置处）
 rg -n '670|484|1005|726|202|1440|960' src
 
 # 过期说明
-rg -n '61 项|61项|minifb' README.md AGENTS.md docs/report
+rg -n '61 项|61项|minifb|legacy-minifb|--full|make_font' README.md AGENTS.md docs/report
 
 # 前端散落颜色（应使用 CSS 变量）
 rg -n '#[0-9a-fA-F]{6}' src/ui/src

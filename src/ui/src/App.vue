@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from "vue";
+import { save } from "@tauri-apps/plugin-dialog";
 import AppShell from "./components/AppShell.vue";
 import ControlPanel from "./components/ControlPanel.vue";
 import PageTabs from "./components/PageTabs.vue";
@@ -22,6 +23,7 @@ const {
   connect,
   run,
   setPage,
+  savePng,
 } = createSceneStore(tauriBackend);
 
 function onCommand(command: Command): void {
@@ -34,10 +36,24 @@ function onSelect(next: Page): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (isEditableTarget(event.target) || busy.value) return;
+  if (event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    void saveCurrent();
+    return;
+  }
   const command = commandForKey(event.key, page.value, snapshot.value ?? undefined, event.shiftKey);
   if (!command) return;
   event.preventDefault();
   void run(command);
+}
+
+async function saveCurrent(): Promise<void> {
+  if (busy.value) return;
+  const path = await save({
+    defaultPath: `graphics-lab-page-${page.value + 1}.png`,
+    filters: [{ name: "PNG 图片", extensions: ["png"] }],
+  });
+  if (path) await savePng(path);
 }
 
 onMounted(() => {
@@ -57,7 +73,12 @@ onBeforeUnmount(() => {
         <p class="eyebrow">COMPUTER GRAPHICS / RUST CPU</p>
         <h1>图形学绘制实验台</h1>
       </div>
-      <div class="status">{{ status }}</div>
+      <div class="topbar-actions">
+        <span class="status">{{ status }}</span>
+        <button type="button" class="save-button" :disabled="busy" @click="saveCurrent">
+          保存 PNG
+        </button>
+      </div>
     </header>
 
     <PageTabs :page="page" :disabled="busy" @select="onSelect" />

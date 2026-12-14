@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::ui::app::Projection;
+use crate::app::Projection;
 
 /// 前端命令；Rust 校验并修改唯一状态源。
 #[derive(Clone, Debug, Deserialize)]

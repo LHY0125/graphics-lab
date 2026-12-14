@@ -1,4 +1,4 @@
-//! CPU 软件光栅化画布：像素、直线、圆、三角形、矩形与二进制 PPM 输出。
+//! CPU 软件光栅化画布：像素、直线、圆、三角形、矩形与 PPM/PNG 输出。
 //!
 //! 画布持有物理像素缓冲；绘制接口接收逻辑坐标，内部乘 `scale` 再取整。
 //! 颜色统一为 `0x00RRGGBB`，坐标原点在左上角，y 轴向下。
@@ -385,6 +385,19 @@ mod tests {
 
     fn count(canvas: &Canvas, color: u32) -> usize {
         canvas.pixels.iter().filter(|&&c| c == color).count()
+    }
+
+    #[test]
+    fn save_png_writes_rgb_dimensions() {
+        let mut c = Canvas::new(3, 2);
+        c.clear(0x00112233);
+        let path = std::env::temp_dir().join("graphics-lab-canvas-test.png");
+        c.save_png(&path).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().unwrap()), 3);
+        assert_eq!(u32::from_be_bytes(bytes[20..24].try_into().unwrap()), 2);
     }
 
     #[test]

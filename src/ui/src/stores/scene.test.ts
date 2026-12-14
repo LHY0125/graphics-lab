@@ -1,11 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { commandForPage, isStaleFrame } from "./scene";
+import { commandForPage, createSceneStore, isStaleFrame } from "./scene";
 import { commandForKey, isEditableTarget } from "../lib/keyboard";
 
 describe("scene command mapping", () => {
   it("maps page numbers to setPage commands", () => {
     expect(commandForPage(2)).toEqual({ kind: "setPage", page: 2 });
     expect(commandForPage(6)).toEqual({ kind: "setPage", page: 6 });
+  });
+
+  it("saves a PNG through the backend", async () => {
+    const saved: string[] = [];
+    const store = createSceneStore({
+      snapshot: async () => {
+        throw new Error("not used");
+      },
+      savePng: async (path) => {
+        saved.push(path);
+        return path;
+      },
+      dispatchAndRender: async () => {
+        throw new Error("not used");
+      },
+    });
+    await store.savePng("/tmp/viewport.png");
+    expect(saved).toEqual(["/tmp/viewport.png"]);
+    expect(store.status.value).toContain("已保存");
   });
 
   it("drops frames older than the latest request", () => {

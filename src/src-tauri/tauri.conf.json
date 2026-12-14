@@ -25,6 +25,8 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["../../assets/graphics_lab.ico"]
   }
 }

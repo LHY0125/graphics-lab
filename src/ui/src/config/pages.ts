@@ -13,4 +13,4 @@ export const PAGE_META: Record<Page, { title: string; subtitle: string }> = {
 };
 
 export const KEY_HINTS =
-  "1–7 切页 · P 投影 · Shift+1/2 光追 · Shift+5/6/7 镜像 · 输入框聚焦时快捷键暂停";
+  "1–7 切页 · P 投影 · Shift+1/2 光追 · Shift+5/6/7 镜像 · S 保存 · 输入框聚焦时快捷键暂停";

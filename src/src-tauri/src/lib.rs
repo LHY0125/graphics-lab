@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use graphics_lab_core::core::{Command, CoreSession, RenderResult, Snapshot};
@@ -12,6 +13,15 @@ fn snapshot(session: State<'_, SharedSession>) -> Result<Snapshot, String> {
         .lock()
         .map_err(|_| "CoreSession 锁已损坏".to_string())?;
     Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn save_png(session: State<'_, SharedSession>, path: String) -> Result<String, String> {
+    let mut guard = session
+        .lock()
+        .map_err(|_| "CoreSession 锁已损坏".to_string())?;
+    guard.save_png(Path::new(&path))?;
+    Ok(path)
 }
 
 #[tauri::command]
@@ -49,9 +59,11 @@ async fn dispatch_and_render(
 pub fn run() {
     tauri::Builder::default()
         .manage(Arc::new(Mutex::new(CoreSession::new())))
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             snapshot,
             dispatch,
+            save_png,
             dispatch_and_render
         ])
         .run(tauri::generate_context!())

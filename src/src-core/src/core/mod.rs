@@ -8,8 +8,10 @@ pub use command::{Command, Field2d, Field3d, Flag};
 pub use frame::{Frame, RenderResult};
 pub use state::{Flags, Snapshot, Stats, Transform2d, Transform3d};
 
+use std::path::Path;
+
 use crate::scene;
-use crate::ui::app::App;
+use crate::app::App;
 
 /// Rust 侧唯一状态源；所有页面、变换和渲染缓存都在这里。
 pub struct CoreSession {
@@ -19,6 +21,15 @@ pub struct CoreSession {
 impl CoreSession {
     pub fn new() -> Self {
         Self { app: App::new() }
+    }
+
+    /// 按当前页面渲染并保存视口 PNG；路径由 Tauri 保存对话框提供。
+    pub fn save_png(&mut self, path: &Path) -> Result<(), String> {
+        let page = self.app.mode;
+        let canvas = scene::render_viewport(&mut self.app, page);
+        canvas
+            .save_png(path)
+            .map_err(|error| format!("写入 PNG 失败: {error}"))
     }
 
     pub fn snapshot(&self) -> Snapshot {

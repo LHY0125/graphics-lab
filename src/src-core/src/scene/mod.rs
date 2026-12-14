@@ -6,7 +6,6 @@
 
 use crate::geometry::geom3d::Mat4;
 use crate::render::canvas::Canvas;
-use crate::ui::app::{App, HEIGHT, UI_SCALE, WIDTH};
 
 mod clipping;
 mod lighting;

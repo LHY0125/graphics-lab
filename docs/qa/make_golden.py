@@ -28,6 +28,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, default=Path("target/phase1-before"))
     parser.add_argument("--out", type=Path, default=Path("docs/qa/golden"))
+    parser.add_argument("--viewport", action="store_true", help="输入已是视口 PPM，不再裁剪")
     args = parser.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -37,10 +38,15 @@ def main() -> None:
         if not source.exists():
             raise SystemExit(f"缺少基线图: {source}")
         image = Image.open(source).convert("RGB")
-        expected = (left + width, top + height)
-        if image.width < expected[0] or image.height < expected[1]:
-            raise SystemExit(f"{source} 尺寸 {image.size} 小于裁剪矩形 {expected}")
-        cropped = image.crop((left, top, left + width, top + height))
+        if args.viewport:
+            if image.size != (width, height):
+                raise SystemExit(f"{source} 尺寸 {image.size} 不是 {width}x{height}")
+            cropped = image
+        else:
+            expected = (left + width, top + height)
+            if image.width < expected[0] or image.height < expected[1]:
+                raise SystemExit(f"{source} 尺寸 {image.size} 小于裁剪矩形 {expected}")
+            cropped = image.crop((left, top, left + width, top + height))
         target = args.out / f"{name}.png"
         cropped.save(target, format="PNG")
         digest = hashlib.sha256(target.read_bytes()).hexdigest()

@@ -137,3 +137,43 @@ cargo test
 - [x] 记录中文路径与 `crate-type` 两个工具链坑。
 
 下一步：Phase 1 核心库抽取，先建立像素 golden 基线，再按 `legacy-minifb` 边界拆旧入口。
+
+## Phase 5 补充（2026-12-14）
+
+### 保存 PNG
+
+- Tauri 命令 `save_png(path)` 由 Rust 重新渲染当前页并调用 `Canvas::save_png`；
+  Vue 只负责 `dialog.save` 选路径。
+- 实测 F7 保存为 `1005×717` RGB PNG，文件 349 KiB；`Canvas` 单测检查 PNG
+  签名与 IHDR 尺寸。
+
+### release 性能
+
+- `pnpm tauri build --no-bundle` 生成 release 可执行文件。
+- F7 光追页：`9,374,130` 条光线，`429.6 ms`（当前机器，release）。
+- 七页 CDP 截图总耗时约 5 秒，包含页面切换与光追缓存。
+
+### 七页截图
+
+- 原生 `PrintWindow` 在 125% DPI 下返回 `1440×960`，只包含 WebView2 布局的
+  左侧部分，右侧面板被裁掉；不能作为完整 UI 截图。
+- 改用真实 WebView2 的 CDP `Page.captureScreenshot`，输出 `1800×1200`
+  （1440×960 逻辑窗口 × 1.25 DPI），七页完整。
+- 脚本：`docs/qa/capture_ui.mjs`；输出：`docs/assets/tauri/1-*.png`…`7-*.png`。
+- 不是 Playwright mock：连接的是运行中各应用的 WebView2 页面。
+
+### NSIS 安装包
+
+- `pnpm tauri build` 生成
+  `target/graphics-lab-tauri/release/bundle/nsis/Graphics Lab_0.1.0_x64-setup.exe`
+  （4.81 MiB，x64）。
+- 用 7-Zip 将安装载荷解包到隔离目录，直接启动 `graphics-lab-tauri.exe`；
+  Vue 页面加载、Rust 核心连接、1005×726 画布均正常。未执行系统级安装，
+  避免改写本机注册表/开始菜单。
+- 安装包内含 `WebView2Loader.dll`；目标 Windows 仍需 WebView2 运行时。
+
+### 清理
+
+- 已删除 `minifb`、`legacy-minifb` feature、`graphics-lab-legacy`、旧
+  `src/src-core/src/ui/`、字体图集与 `assets/make_font.py`。
+- 七页视口 golden 已按“移除视口内旧字体标签”重新生成；其余像素不变。

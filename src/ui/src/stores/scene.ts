@@ -116,6 +116,24 @@ export function createSceneStore(backend: RenderBackend) {
     return run({ kind: "resetView" });
   }
 
+  async function savePng(path: string): Promise<boolean> {
+    if (busy.value) return false;
+    busy.value = true;
+    errorText.value = "";
+    status.value = "正在保存视口 PNG…";
+    try {
+      await backend.savePng(path);
+      status.value = `已保存 ${path}`;
+      return true;
+    } catch (error) {
+      errorText.value = error instanceof Error ? error.message : String(error);
+      status.value = "保存失败";
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   const page = computed<Page>(() => snapshot.value?.page ?? 0);
 
   return {
@@ -137,5 +155,6 @@ export function createSceneStore(backend: RenderBackend) {
     setMirror3d,
     setRay,
     resetView,
+    savePng,
   };
 }

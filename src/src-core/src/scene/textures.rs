@@ -1,16 +1,14 @@
 use super::*;
 use crate::render::pipeline;
 use crate::render::shade::{Light, Material, Shading, Texture};
-use crate::ui::font;
 
-/// 页 6：颜色、几何与环境三种纹理，保留视口内标签。
+/// 页 6：颜色、几何与环境三种纹理。
 pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
     let (left, top) = (32, 84);
     let (view_projection, eye) = sphere_stage(app, canvas);
     let (raster_left, raster_top) = canvas.physical_point(left, top);
     let modes = [Texture::Color, Texture::Bump, Texture::Environment];
-    let names = ["颜色", "凹凸", "环境"];
-    for (i, (&texture, name)) in modes.iter().zip(names).enumerate() {
+    for (i, &texture) in modes.iter().enumerate() {
         let model = Mat4::translation([-2.25 + 2.25 * i as f64, 0., 0.]);
         let material = match texture {
             Texture::Color => Material {
@@ -46,14 +44,6 @@ pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
             &app.sphere,
             view_projection * model,
             options,
-        );
-        font::draw(
-            canvas,
-            left + 44 + i as i32 * 212,
-            top + 438,
-            name,
-            2,
-            COLOR_TEXT,
         );
     }
 }

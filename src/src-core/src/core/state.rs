@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::ui::app::Projection;
+use crate::app::Projection;
 
 /// 供 Vue 控件显示的只读状态；Rust 是唯一事实源。
 #[derive(Clone, Debug, Serialize)]

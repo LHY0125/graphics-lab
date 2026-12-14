@@ -2,7 +2,6 @@ use super::*;
 use crate::geometry::geom3d::Mat4;
 use crate::render::pipeline;
 use crate::render::shade::{Material, Shading, Texture};
-use crate::ui::app::Projection;
 
 /// 页 4：Blender 导出的 OBJ 与 PNG 贴图走完整三维管线。
 pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
