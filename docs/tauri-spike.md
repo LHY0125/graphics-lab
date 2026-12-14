@@ -167,9 +167,9 @@ cargo test
 - `pnpm tauri build` 生成
   `target/graphics-lab-tauri/release/bundle/nsis/Graphics Lab_0.1.0_x64-setup.exe`
   （4.81 MiB，x64）。
-- 用 7-Zip 将安装载荷解包到隔离目录，直接启动 `graphics-lab-tauri.exe`；
-  Vue 页面加载、Rust 核心连接、1005×726 画布均正常。未执行系统级安装，
-  避免改写本机注册表/开始菜单。
+- 静默安装到 `D:/graphics-lab-phase5`（NSIS `/S /D=...`）返回 0；
+  从安装目录启动后 Vue 页面、Rust 核心和 1005×726 画布均正常。
+- 静默卸载返回 0，安装目录已移除；未保留系统级安装。
 - 安装包内含 `WebView2Loader.dll`；目标 Windows 仍需 WebView2 运行时。
 
 ### 清理

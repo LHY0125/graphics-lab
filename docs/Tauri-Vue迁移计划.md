@@ -639,8 +639,8 @@ Vue 侧实现：
 
 - `Canvas::save_png` + Tauri `save_png`；Vue 通过 `dialog.save` 选路径，
   Rust 重新渲染当前页并写 PNG。F7 实测 1005×717、349 KiB。
-- `pnpm tauri build` 生成 NSIS x64 安装包 4.81 MiB；安装载荷解包到隔离目录后
-  启动，Vue、Rust 核心与 1005×726 画布正常。
+- `pnpm tauri build` 生成 NSIS x64 安装包 4.81 MiB；静默安装返回 0，
+  启动后 Vue、Rust 核心与 1005×726 画布正常；静默卸载返回 0 且目录移除。
 - 七页真实界面截图在 `docs/assets/tauri/`，由 `docs/qa/capture_ui.mjs`
   通过 WebView2 CDP 捕获；原生 `PrintWindow` 在 125% DPI 下裁掉右侧面板。
 - 删除 `minifb`、`legacy-minifb`、`graphics-lab-legacy`、旧
