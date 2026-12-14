@@ -1,10 +1,11 @@
 # Repository Guidelines
 
 > **Scope:** `graphics-lab-tauri` worktree, branch `feature/tauri-vue-ui`.
-> **Current state:** Phase 3 complete — `CoreSession`/`Command`/`Snapshot`/`Frame`
+> **Current state:** Phase 4 complete — `CoreSession`/`Command`/`Snapshot`/`Frame`
 > at `src/src-core/src/core/`, Tauri commands and real Rust frames in `src/ui/`;
-> **67 tests**, scene viewport, and legacy `minifb` behind `legacy-minifb`.
-> **Next:** Phase 4 full Vue UI in `docs/Tauri-Vue迁移计划.md`.
+> **67 Rust tests + 5 Vue Vitest tests**, seven Vue panels, scene viewport,
+> and legacy `minifb` behind `legacy-minifb`.
+> **Next:** Phase 5 save/screenshot/package in `docs/Tauri-Vue迁移计划.md`.
 > Old full-page UI remains `src/src-core/src/ui/pages.rs` for `--full` comparison.
 
 ## Project Overview
@@ -87,7 +88,7 @@ Vue Viewport → canvas.putImageData only
 | `src/src-core/src/render/` | 画布、光栅化、着色、纹理、光追；不依赖 `ui` |
 | `src/src-core/src/geometry/` | 二维/三维数学；不依赖 `render`/`ui` |
 | `src/src-core/src/model/` | OBJ 解析、法线补全、程序化球体 |
-| `src/ui/` | Vue 3 + Vite 前端；Phase 3 真实视口与基础控制 |
+| `src/ui/` | Vue 3 + Vite 前端；Phase 4 七个面板、store、Vitest 与真实视口 |
 | `src/src-tauri/` | Tauri 2 外壳与 CoreSession 命令 |
 | `Cargo.toml` | 根 workspace；默认成员为 `src/src-core` |
 | `assets/` | 嵌入的 OBJ/PNG、字体图集、Windows 图标、Blender/图标/字体生成脚本 |
@@ -135,21 +136,22 @@ $PY = "D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe"
 blender -b -P assets/blender/make_model.py   # 重新生成 F4 OBJ/PNG/BLEND
 ```
 
-### Phase 0 / Phase 3 Tauri/Vue (available)
+### Phase 0 / Phase 3 / Phase 4 Tauri/Vue (available)
 
 ```powershell
 cd src
 pnpm install
 $env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
 pnpm --dir ui build
+pnpm --dir ui run test:unit
 pnpm tauri dev
 ```
 
 - 从 `src/` 运行 `pnpm tauri dev`；CLI 已能定位 `src/src-tauri`。
 - 含中文的仓库路径会让 MinGW `dlltool` 失败，必须使用 ASCII `CARGO_TARGET_DIR`。
-- Phase 3 的 Vue 已显示真实 Rust 视口；页签、数字键和基础变换通过
-  `snapshot`/`dispatch_and_render` 接入 CoreSession。
-- `pnpm tauri build` 尚未作为 Phase 3 验收项。
+- Phase 4 的 Vue 已显示真实 Rust 视口；七个面板通过 `snapshot`/
+  `dispatch_and_render` 接入 CoreSession；Vitest 覆盖命令映射、旧帧丢弃和键盘。
+- `pnpm tauri build` 尚未作为 Phase 4 验收项。
 
 ## Code Conventions & Common Patterns
 
@@ -203,6 +205,11 @@ pnpm tauri dev
 | `src/src-core/src/core/{command,state,frame}.rs` | 命令协议、快照与二进制帧 |
 | `src/src-tauri/src/lib.rs` | snapshot / dispatch / dispatch_and_render |
 | `src/ui/src/App.vue` | Vue 真实视口、页签、数字键与基础控制 |
+| `src/ui/src/components/` | AppShell、PageTabs、Viewport、ControlPanel、Toggle/Slider、StatusBar |
+| `src/ui/src/pages/` | 七个页面面板（图元/二维/裁剪/模型/光照/纹理/光追） |
+| `src/ui/src/stores/scene.ts` | 前端命令、快照、旧帧丢弃与忙碌状态 |
+| `src/ui/src/lib/keyboard.ts` | 数字键/方向键到 Command 的映射 |
+| `src/ui/src/stores/scene.test.ts` | Vitest：页面映射、旧帧、快捷键与输入框保护 |
 | `src/src-core/src/ui/app.rs` | `App` 状态、七页分派、键位、二维/三维矩阵、光追缓存 |
 | `src/src-core/src/ui/pages.rs` | 七页画面与当前像素 UI；改文案需重生成字体 |
 | `src/src-core/src/ui/font.rs` / `font_data.rs` | 位图文字；后者生成，勿手改 |
@@ -234,15 +241,16 @@ pnpm tauri dev
 
 ## Testing & QA
 
-- **Framework:** Rust 内置测试；核心包 67 个 `#[test]` 全部内联；Phase 0 Tauri 外壳另有 1 个头/长度测试；没有 `tests/`、bench、CI 或覆盖率工具。
-- **Run:** `cargo test -p graphics-lab-core`；Tauri 外壳用 `cargo test -p graphics-lab-tauri`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy -p graphics-lab-core --all-targets -- -D warnings` 与 `cargo fmt --all --check`。
+- **Framework:** Rust 内置测试（核心包 67 项）；Vue 使用 Vitest 5 + jsdom（5 项）；没有统一覆盖率门禁。
+- **Run:** `cargo test -p graphics-lab-core`；`pnpm --dir ui run test:unit`；Tauri 外壳用 `cargo test -p graphics-lab-tauri`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy -p graphics-lab-core --all-targets -- -D warnings` 与 `cargo fmt --all --check`。
 - **No coverage gate:** 不要编造覆盖率数字；新增逻辑补针对性的单元测试，尤其是退化输入、边界、错误路径。
 - **Render changes:** `cargo test -p graphics-lab-core` + `graphics-lab-shot --shot` 视口七页；同参数/同尺寸下应与 `docs/qa/golden/` 逐字节一致（有意改文案/布局时改为目视检查并更新 golden）。用 `docs/qa/compare_shot.py --current <dir> --viewport` 比较。
 - **Input/window changes:** 实际启动 `graphics-lab-legacy` 并操作对应按键，不能只看编译通过；当前键位是 F1–F7，迁移计划改为 1–7。
 - **Font changes:** 运行 `assets/make_font.py` 后检查缺字；字体缺字表现为空白，不是崩溃。脚本现在扫描 core 的 `pages.rs` 与两个 bin。
 - **Report changes:** 运行 `docs/build_report.py`，由 Word COM 更新目录并导出 PDF；脚本要求目录 1 页；逐页检查页眉页脚、图表编号、公式；封面/模板不改。
-- **Phase 0 QA 已完成:** `Channel<ArrayBuffer>` 原始字节、1005×726 流式 60 帧 40.2 FPS、`PrintWindow` flags 2/3 捕获成功；详见 `docs/tauri-spike.md`。每帧新建 Channel 只有 14.6 FPS，Phase 3 应使用持久 Channel/流式命令。
+- **Phase 0 QA 已完成:** `Channel<ArrayBuffer>` 原始字节、1005×726 流式 60 帧 40.2 FPS、`PrintWindow` flags 2/3 捕获成功；详见 `docs/tauri-spike.md`。Phase 3/4 采用按需单帧命令；连续流仍作为后续优化。
  - **Phase 1 QA 已完成:** 67 项测试、`--shot` 与 golden 逐字节一致、legacy 窗口启动通过；`src/src-core` 默认 lib 无 `minifb`。
  - **Phase 2 QA 已完成:** `--shot` 默认视口 PPM；与 Phase 1 golden `--viewport` 七页逐字节 PASS；`--shot --full` 旧完整页七页也 PASS。
 - **Phase 3 QA 已完成:** 真实 Rust 视口在 Tauri 中显示；图元画布哈希 `3426596810` 与 golden 一致；页签/数字键、二维旋转、三维旋转和投影切换通过；F7 debug 约 25 s，release 仍需 Phase 5 复测。
-- **尚无 `pnpm test:unit`/Tauri build 验收**；不要声称已通过七页迁移或安装包构建。
+- **Phase 4 QA 已完成:** 七个 Vue 面板、13 个模型页滑杆、命令/store/键盘与 Vitest 5 项通过；CDP 截图确认 1440×960 布局完整。
+- **尚无 Tauri build/安装包验收**；不要声称已通过打包或在干净环境启动。

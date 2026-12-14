@@ -60,6 +60,7 @@ impl CoreSession {
                 mirror: app.mirror3,
                 shear: app.shear3,
             },
+            ray_samples: app.rt_samples,
             stats,
         }
     }
@@ -136,9 +137,53 @@ impl CoreSession {
                     Field3d::Shear => self.app.shear3 = (self.app.shear3 + delta).clamp(-0.8, 0.8),
                 }
             }
+            Command::Set2d { field, value } => {
+                if !value.is_finite() {
+                    return Err("二维参数必须是有限数".to_string());
+                }
+                match field {
+                    Field2d::Angle => self.app.angle = value,
+                    Field2d::PivotX => self.app.pivot[0] = value,
+                    Field2d::PivotY => self.app.pivot[1] = value,
+                    Field2d::ShiftX => self.app.shift[0] = value,
+                    Field2d::ShiftY => self.app.shift[1] = value,
+                    Field2d::ScaleX => self.app.scale[0] = value.clamp(0.2, 3.0),
+                    Field2d::ScaleY => self.app.scale[1] = value.clamp(0.2, 3.0),
+                    Field2d::Shear => self.app.shear = value.clamp(-1.0, 1.0),
+                }
+            }
+            Command::Set3d { field, value } => {
+                if !value.is_finite() {
+                    return Err("三维参数必须是有限数".to_string());
+                }
+                match field {
+                    Field3d::RotationX => self.app.rotation3[0] = value,
+                    Field3d::RotationY => self.app.rotation3[1] = value,
+                    Field3d::RotationZ => self.app.rotation3[2] = value,
+                    Field3d::TranslationX => self.app.translation3[0] = value,
+                    Field3d::TranslationY => self.app.translation3[1] = value,
+                    Field3d::TranslationZ => self.app.translation3[2] = value,
+                    Field3d::PivotX => self.app.pivot3[0] = value,
+                    Field3d::PivotY => self.app.pivot3[1] = value,
+                    Field3d::PivotZ => self.app.pivot3[2] = value,
+                    Field3d::ScaleX => self.app.scale3[0] = value.clamp(0.25, 2.5),
+                    Field3d::ScaleY => self.app.scale3[1] = value.clamp(0.25, 2.5),
+                    Field3d::ScaleZ => self.app.scale3[2] = value.clamp(0.25, 2.5),
+                    Field3d::Shear => self.app.shear3 = value.clamp(-0.8, 0.8),
+                }
+            }
+            Command::SetMirror2d { value } => self.app.reflect2 = value,
+            Command::SetMirror3d { axis, value } => {
+                let axis = axis as usize;
+                if axis > 2 {
+                    return Err(format!("镜像轴无效: {axis}"));
+                }
+                self.app.mirror3[axis] = value;
+            }
             Command::SetRay {
                 shadows,
                 reflections,
+                samples,
             } => {
                 if let Some(value) = shadows {
                     self.app.rt_shadows = value;
@@ -146,6 +191,10 @@ impl CoreSession {
                 }
                 if let Some(value) = reflections {
                     self.app.rt_reflections = value;
+                    self.app.rt_image = None;
+                }
+                if let Some(value) = samples {
+                    self.app.rt_samples = value.clamp(1, 4);
                     self.app.rt_image = None;
                 }
             }

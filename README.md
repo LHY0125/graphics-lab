@@ -59,7 +59,7 @@ cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --ful
 - 裁剪页：`T` 切换 Cohen–Sutherland 与 Liang–Barsky。
 - 光追页：`1` 开关阴影，`2` 开关反射，`R` 重新渲染。
 
-## Tauri + Vue Phase 3
+## Tauri + Vue Phase 4
 
 `src/src-core` 提供 `CoreSession`、命令、快照和原始 RGBA 帧；`src/src-tauri`
 通过 Channel 发送真实视口帧，`src/ui` 的 Vue 页面用 `putImageData` 显示：
@@ -71,9 +71,10 @@ pnpm install
 pnpm tauri dev
 ```
 
-页签或数字键 `1`–`7` 切页；二维/三维变换、裁剪算法、投影、光追开关通过
-`dispatch_and_render` 交给 Rust。Tauri 在中文路径下也需要 ASCII
-`CARGO_TARGET_DIR`。
+页签或数字键 `1`–`7` 切页；右侧七个面板分别提供二维/三维全部变换、
+裁剪算法、投影、消隐开关、光追阴影/反射/采样。所有控件只发送 `Command`，
+由 Rust 的 `CoreSession` 修改唯一状态并返回快照。Tauri 在中文路径下也需要
+ASCII `CARGO_TARGET_DIR`。
 
 ## 页面与要求对应
 
@@ -180,6 +181,14 @@ Rust 核心在 `src/src-core/`，模块按职责分为四组：`ui/` 负责应�
 cargo test -p graphics-lab-core  # 67 项单元测试
 cargo clippy -p graphics-lab-core --all-targets -- -D warnings
 cargo fmt --all --check
+```
+
+前端测试与构建：
+
+```powershell
+cd src
+pnpm --dir ui run test:unit
+pnpm --dir ui build
 ```
 
 `graphics-lab-shot --shot` 生成七个视口 PPM（普通页 1005×726，光追 1005×717）；

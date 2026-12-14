@@ -1,6 +1,6 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**Phase 3 完成，待进入 Phase 4**
+> 状态：**Phase 4 完成，待进入 Phase 5**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
 > 目标分支：`feature/tauri-vue-ui`
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
@@ -606,6 +606,18 @@ Vue 侧实现：
 - 视觉走查通过；
 - Vue 单测覆盖 store/命令映射（Vitest + jsdom）。
 
+**Phase 4 结果（已完成）：**
+
+- 新增 `AppShell`、`PageTabs`、`Viewport`、`ControlPanel`、`ToggleRow`、
+  `SliderRow`、`StatusBar` 和七个 `*Panel.vue`；
+- 二维旋转/中心/平移/缩放/错切/镜像、三维旋转/平移/中心/非均匀缩放/
+  镜像/错切、投影、消隐开关、裁剪算法、光追阴影/反射/采样全部有控件；
+- 光照/纹理页没有可调状态，因此只展示三种固定对照卡片，不添加假控件；
+- `stores/scene.ts` 负责命令、`frame_id` 旧帧丢弃、错误和忙碌状态；
+  `lib/keyboard.ts` 负责数字键与方向键映射；输入框聚焦时不触发全局快捷键；
+- `vitest.config.ts` 使用 jsdom；`pnpm --dir ui run test:unit` 的 5 项测试通过；
+  `pnpm --dir ui build` 通过；CDP 截图确认 1440×960 布局与面板完整。
+
 ### Phase 5：保存、截图、打包
 
 - 保存 PNG；
@@ -752,7 +764,7 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**Phase 3 已完成；Vue 显示真实 Rust 视口，页签、键盘和基础变换已接入 CoreSession。
+**Phase 4 已完成；Vue 七个面板、状态快照、键盘映射与 Vitest 已接入。
 Phase 0 结果见 [tauri-spike.md](./tauri-spike.md)。**
 
 ---

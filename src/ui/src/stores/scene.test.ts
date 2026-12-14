@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { commandForPage, isStaleFrame } from "./scene";
+import { commandForKey, isEditableTarget } from "../lib/keyboard";
+
+describe("scene command mapping", () => {
+  it("maps page numbers to setPage commands", () => {
+    expect(commandForPage(2)).toEqual({ kind: "setPage", page: 2 });
+    expect(commandForPage(6)).toEqual({ kind: "setPage", page: 6 });
+  });
+
+  it("drops frames older than the latest request", () => {
+    expect(isStaleFrame(1, 2)).toBe(true);
+    expect(isStaleFrame(2, 2)).toBe(false);
+    expect(isStaleFrame(3, 2)).toBe(false);
+  });
+
+  it("maps numeric keys to pages", () => {
+    expect(commandForKey("3", 0)).toEqual({ kind: "setPage", page: 2 });
+    expect(commandForKey("7", 3)).toEqual({ kind: "setPage", page: 6 });
+  });
+
+  it("maps page-specific arrow keys to transforms", () => {
+    expect(commandForKey("ArrowRight", 1)).toEqual({
+      kind: "nudge2d",
+      field: "angle",
+      delta: 0.08,
+    });
+    expect(commandForKey("ArrowUp", 3)).toEqual({
+      kind: "nudge3d",
+      field: "rotationX",
+      delta: -0.08,
+    });
+    expect(commandForKey("Escape", 1)).toBeNull();
+  });
+
+  it("ignores shortcuts while an input is focused", () => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    expect(isEditableTarget(input)).toBe(true);
+    expect(isEditableTarget(document.body)).toBe(false);
+    input.remove();
+  });
+});

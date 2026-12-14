@@ -11,6 +11,7 @@ pub struct Snapshot {
     pub flags: Flags,
     pub transform2d: Transform2d,
     pub transform3d: Transform3d,
+    pub ray_samples: usize,
     pub stats: Stats,
 }
 

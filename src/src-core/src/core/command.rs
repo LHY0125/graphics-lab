@@ -21,13 +21,29 @@ pub enum Command {
         field: Field2d,
         delta: f64,
     },
+    Set2d {
+        field: Field2d,
+        value: f64,
+    },
     Nudge3d {
         field: Field3d,
         delta: f64,
     },
+    Set3d {
+        field: Field3d,
+        value: f64,
+    },
+    SetMirror2d {
+        value: bool,
+    },
+    SetMirror3d {
+        axis: u8,
+        value: bool,
+    },
     SetRay {
         shadows: Option<bool>,
         reflections: Option<bool>,
+        samples: Option<usize>,
     },
     ResetView,
 }
