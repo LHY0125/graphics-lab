@@ -66,14 +66,14 @@ def build_content(report: ReportBuilder) -> None:
         "算法，只计算一个八分圆后对称写出其余部分；三角形使用边函数逐像素判断内外，"
         "并同时接受顺时针与逆时针两种顶点顺序。页面右上角的面板标出了当前使用的算法。"
     )
-    figure("fig1_1_primitives.png", "图1-1 图元光栅化页")
+    figure("tauri/1-primitives.png", "图1-1 图元光栅化页")
     body(
         "图 1-2 是二维变换页。灰色轮廓是变换前的四边形，青色轮廓是变换后的结果，"
         "两个金色十字分别是原始中心与可移动的变换中心。程序按“缩放 → 镜像 → 错切 → 旋转 → "
         "绕任意中心 → 平移”的顺序复合 3×3 齐次矩阵；右侧面板提供旋转、中心、平移、两轴缩放、"
         "错切与镜像控件，也可用方向键等快捷键调整。"
     )
-    figure("fig1_2_transforms.png", "图1-2 二维变换页")
+    figure("tauri/2-transforms.png", "图1-2 二维变换页")
     body(
         "图元页的每个像素都以整数格点为单位。画布在进入 Bresenham 或中点圆之前先按逻辑倍率"
         "换算到物理像素；直线先裁剪到画布范围，避免超大坐标产生巨量无效循环。第1页的三角形"
@@ -98,14 +98,14 @@ def build_content(report: ReportBuilder) -> None:
         "裁剪结果。程序同时实现了 Cohen–Sutherland 编码裁剪与 Liang–Barsky 参数裁剪，"
         "可在右侧面板切换；两种算法共享同一组测试用例，并对反向矩形与边界重合等退化情况保持一致。"
     )
-    figure("fig1_3_clipping.png", "图1-3 直线裁剪页")
+    figure("tauri/3-clipping.png", "图1-3 直线裁剪页")
     body(
         "图 1-4 是三维模型页。程序读取内嵌的 Blender OBJ 模型、512×512 基色/法线/AO/粗糙度/金属度/自发光 PNG，经过模型变换、LookAt 观察变换和"
         "投影进入裁剪空间；右侧面板切换一点、两点、三点透视与正交投影。面板还可开关背面剔除、"
         "Z 缓冲、反向绘制，并独立调整三轴旋转、平移、中心、非均匀缩放、错切与镜像；"
         "画面状态和三角形统计随命令返回的快照更新。"
     )
-    figure("fig1_4_model.png", "图1-4 Blender三维模型页")
+    figure("tauri/4-model.png", "图1-4 Blender三维模型页")
     body(
         "模型资产由 Blender 5.3 制作：assets/blender/make_model.py 在无界面模式下组合倒角箱体、"
         "护角、面板、徽标与提手，执行 Smart UV Project 后导出 OBJ、六张 PNG 与 .blend；"
@@ -142,13 +142,13 @@ def build_content(report: ReportBuilder) -> None:
         "高光被拉成较大的块；Phong 着色逐像素插值并归一化法线，高光最集中、明暗过渡最平滑。"
         "三种模式使用同一方向光、同一材质参数，差异完全来自着色频率与法线处理。"
     )
-    figure("fig1_5_lighting.png", "图1-5 光照页")
+    figure("tauri/5-lighting.png", "图1-5 光照页")
     body(
         "图 1-6 用三个球体展示颜色纹理、几何纹理与环境纹理。颜色纹理按球面 UV 采样 8×8 红白"
         "棋盘；几何纹理用正弦高度场求切线空间梯度，扰动法线后再做 Phong 着色，球面出现凹凸"
         "高光；环境纹理把视线按法线反射后采样程序化天空、地平线与太阳亮斑，形成镜面金属感。"
     )
-    figure("fig1_6_textures.png", "图1-6 纹理页")
+    figure("tauri/6-textures.png", "图1-6 纹理页")
     body(
         "光照页三个球体共用同一方向光、环境项、材质和相机，只改变着色频率。Flat 每个三角形"
         "只计算一次面法线，球面能看到明显的多边形棱面；Gouraud 在三个顶点分别计算颜色后"
@@ -169,7 +169,7 @@ def build_content(report: ReportBuilder) -> None:
         "硬阴影。中间球体反射率 0.9，递归追踪三次，能反射出两侧球体、地面与天空；左右球体"
         "保留少量反射，表面能看到棋盘的暗纹。"
     )
-    figure("fig1_7_raytrace.png", "图1-7 光线跟踪页")
+    figure("tauri/7-raytrace.png", "图1-7 光线跟踪页")
     body(
         "本机实测该页在 1005×717 分辨率、2×2 超采样、阴影与三次反射全部开启时约发射 "
         "937 万条光线，release 实测约 429.6 ms。渲染结果按帧缓存，只有首次进入页面或"
