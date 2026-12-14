@@ -1,9 +1,12 @@
 # Repository Guidelines
 
 > **Scope:** `graphics-lab-tauri` worktree, branch `feature/tauri-vue-ui`.
-> **Current state:** Rust 2021 + `minifb` CPU renderer, **67 inline Rust tests**.
-> **Planned, not implemented:** Tauri 2 + Vue 3 migration in `docs/Tauri-Vue迁移计划.md`.
-> Do not assume `src/src-core/`, `src/src-tauri/`, `src/ui/`, `package.json`, or any Tauri dependency exists yet. Current `src/` is the source of truth.
+> **Current state:** Rust 2021 + `minifb` CPU renderer, **67 inline Rust tests**;
+> Phase 0 Tauri/Vue spike exists under `src/src-tauri/` and `src/ui/` (Vue).
+> **Still planned:** the seven-page Tauri/Vue migration in `docs/Tauri-Vue迁移计划.md`.
+> Do not assume `src/src-core/` or migrated Tauri pages exist. Current Rust algorithms
+> under `src/` remain the source of truth; Phase 0 Vue temporarily shares `src/ui/`
+> with the old Rust UI, so never move that directory wholesale in Phase 1.
 
 ## Project Overview
 
@@ -66,14 +69,14 @@ Vue Viewport → canvas.putImageData only
 - 所有图形像素由 Rust 生成；Vue 不得用 Canvas 2D 图元、WebGL、Three.js 画必做内容。
 - 帧传输计划使用 Tauri 2 `Channel<ArrayBuffer>` 与 `tauri::ipc::Response::new(bytes)`；Phase 0 先做带宽基准。
 - 计划移位键：`1`–`7` 切页，`P` 循环投影，`Shift+1/2` 光追开关，`Shift+5/6/7` 三轴镜像；输入框聚焦时禁用全局快捷键。
-- 计划目录：`src/src-core/`（Rust 核心）、`src/src-tauri/`（Tauri）、`src/ui/`（Vue）。当前均不存在。
+- 计划目录：`src/src-core/`（Rust 核心，尚未建立）、`src/src-tauri/`（Phase 0 已建立）、`src/ui/`（Phase 0 Vue 与旧 Rust UI 暂时共存）。
 
 ## Key Directories
 
 | Path | Purpose |
 |---|---|
 | `src/` | 当前 Rust crate；`main.rs` 入口，`ui/` 界面，`render/` 管线，`geometry/`/`model/` 数学与网格 |
-| `src/ui/` | `App` 状态与键位、七页像素 UI、字体图集 |
+| `src/ui/` | 旧 Rust UI（`app.rs`、`pages.rs`、字体）与 Phase 0 Vue 前端暂时共存；Phase 1 只移动 Rust 文件 |
 | `src/render/` | 画布、光栅化、着色、纹理、光追；不依赖 `ui` |
 | `src/geometry/` | 二维/三维数学；不依赖 `render`/`ui` |
 | `src/model/` | OBJ 解析、法线补全、程序化球体 |
@@ -110,14 +113,20 @@ $PY = "D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe"
 blender -b -P assets/blender/make_model.py   # 重新生成 F4 OBJ/PNG/BLEND
 ```
 
-### Planned (not yet available)
+### Phase 0 Tauri/Vue spike (available)
 
-```bash
-cd src && pnpm tauri dev            # 计划中的 Tauri + Vue 开发命令
-cd src && pnpm tauri build          # 计划中的 Windows 打包
+```powershell
+cd src
+pnpm install
+$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+pnpm --dir ui build
+pnpm tauri dev
 ```
 
-当前没有 `package.json`、`pnpm-lock.yaml`、`src-tauri/` 或 Vue 源码；不要把这些命令当成现有工作流。
+- 从 `src/` 运行 `pnpm tauri dev`；CLI 已能定位 `src/src-tauri`。
+- 含中文的仓库路径会让 MinGW `dlltool` 失败，必须使用 ASCII `CARGO_TARGET_DIR`。
+- Phase 0 只验证原始字节 Channel、性能和窗口捕获；七页尚未迁移。
+- `pnpm tauri build` 尚未作为 Phase 0 验收项。
 
 ## Code Conventions & Common Patterns
 
@@ -180,8 +189,9 @@ cd src && pnpm tauri build          # 计划中的 Windows 打包
 ## Runtime/Tooling Preferences
 
 - **Rust:** edition 2021；本机 `rustc 1.99.1`。Windows 构建/测试需要 `windres` 在 PATH（`build.rs` 链接图标；测试也会触发 build script）。
-- **Window/UI (current):** `minifb 0.29`；Windows 原生窗口；不是 Web/Electron/Tauri。
-- **Tauri/Vue (planned):** Tauri 2 + Vue 3 + TypeScript + Vite + pnpm；Windows 优先，使用系统 WebView2；CLI 计划作为 `src/package.json` 的 devDependency，当前机器没有全局 `cargo tauri`。
+- **Window/UI:** 旧主程序仍是 `minifb 0.29` 原生窗口；Phase 0 Tauri/Vue 外壳是独立 spike，尚未接管七页。
+- **Tauri/Vue (Phase 0 available):** Tauri 2.13 / CLI 2.13 + Vue 3.5 + TypeScript + Vite 8 + pnpm；Windows 优先，使用系统 WebView2；CLI 已作为 `src/package.json` devDependency 安装，当前机器没有全局 `cargo tauri`。
+- **Windows GNU 目标目录:** 含中文路径下 `dlltool` 失败；构建/运行 Tauri 时使用 ASCII `CARGO_TARGET_DIR`（见 `docs/tauri-spike.md`）。
 - **Node/pnpm:** 本机 Node 24.24、pnpm 12.29；未来前端统一 pnpm，不混用 npm/yarn。
 - **Python:** 项目 `uv_env`（Python 3.14.10）已装 Pillow 13、python-docx、PyMuPDF、pywin32；裸 `python` 可能缺包。报告需要 Word COM（本机 Word 16）。
 - **Blender:** 本机 5.3.1；`assets/blender/make_model.py` 与资产转换脚本需要 `blender` 在 PATH。
@@ -190,11 +200,12 @@ cd src && pnpm tauri build          # 计划中的 Windows 打包
 
 ## Testing & QA
 
-- **Framework:** Rust 内置测试；67 个 `#[test]` 全部内联在 `#[cfg(test)] mod tests`；没有 `tests/`、bench、CI 或覆盖率工具。
-- **Run:** `cargo test`；提交前同时跑 `cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check`。
+- **Framework:** Rust 内置测试；主 crate 67 个 `#[test]` 全部内联；Phase 0 Tauri 外壳另有 1 个头/长度测试；没有 `tests/`、bench、CI 或覆盖率工具。
+- **Run:** 仓库根 `cargo test`；Tauri 外壳用 `cargo test --manifest-path src/src-tauri/Cargo.toml`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check`。
 - **No coverage gate:** 不要编造覆盖率数字；新增逻辑补针对性的单元测试，尤其是退化输入、边界、错误路径。
 - **Render changes:** `cargo test` + `--shot` 七页；同参数/同尺寸下应与改动前逐字节一致（有意改文案/布局时改为目视检查）；新页面必须目视检查。
 - **Input/window changes:** 实际启动窗口并操作对应按键，不能只看编译通过；当前键位是 F1–F7，迁移计划改为 1–7。
 - **Font changes:** 运行 `assets/make_font.py` 后检查缺字；字体缺字表现为空白，不是崩溃。
 - **Report changes:** 运行 `docs/build_report.py`，由 Word COM 更新目录并导出 PDF；脚本要求目录 1 页；逐页检查页眉页脚、图表编号、公式；封面/模板不改。
-- **Planned Tauri QA:** Phase 0 必须验证 `Channel<ArrayBuffer>` 原始字节、1005×726 帧率（30/60 FPS 基准）、Windows 窗口捕获是否黑屏；失败则记录手工截图方案。当前尚无 `pnpm test:unit`/Tauri build，不要声称已通过。
+- **Phase 0 QA 已完成:** `Channel<ArrayBuffer>` 原始字节、1005×726 流式 60 帧 40.2 FPS、`PrintWindow` flags 2/3 捕获成功；详见 `docs/tauri-spike.md`。每帧新建 Channel 只有 14.6 FPS，Phase 3 应使用持久 Channel/流式命令。
+- **尚无 `pnpm test:unit`/Tauri build 验收**；不要声称已通过七页迁移或安装包构建。

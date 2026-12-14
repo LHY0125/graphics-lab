@@ -1,6 +1,6 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**待审核，未开工**
+> 状态：**Phase 0 完成，待进入 Phase 1**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
 > 目标分支：`feature/tauri-vue-ui`
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
@@ -152,8 +152,9 @@ graphics-lab-tauri/
    │     ├─ main.rs
    │     └─ lib.rs            # commands + Channel
    └─ ui/
-      ├─ package.json         # Vue/Vite/@tauri-apps/api
+      ├─ package.json         # Vue/Vite/@tauri-apps/api/Vitest
       ├─ vite.config.ts
+      ├─ vitest.config.ts
       ├─ index.html
       └─ src/
          ├─ main.ts
@@ -259,16 +260,32 @@ pub struct Frame {
     pub page: u8,
     pub frame_id: u32,
     pub rgba: Vec<u8>, // RGBA8，行优先
-    pub stats: RenderStats,
 }
 ```
+
+`RenderStats` 不放进 `Frame` 的原始字节；它随 `RenderResult` 返回，见 §7.2。
 
 ### 6.4 尺寸与 DPI
 
 - 当前逻辑画布 960×640，`UI_SCALE = 1.5`，物理 1440×960；
 - 新 UI 的视口尺寸由 Vue 布局决定，通过 `ResizeObserver` 传给 Rust；
-- 初次实现沿用当前视口比例 **670:484**，渲染分辨率沿用 **1005×726**，保证与旧画面可对比；
+- 初次实现沿用当前视口比例 **670:484**，普通页渲染分辨率沿用 **1005×726**；
+- F7 光追源图保持 **1005×717**（`RT_PIXEL_HEIGHT`），容器仍为 670:484，底部 9 px 用页面背景填充；
 - 后续可提高到 1440×960，但必须先做性能测量；不在第一阶段改变算法输出尺寸。
+
+### 6.5 像素回归基线
+
+- 在 Phase 1 动手前，从 `feature/blender-model-pipeline@dcde75f` 的 `--shot` 生成七页 1440×960 PPM；
+- 按页面裁出旧视口并保存为 PNG，提交到 `docs/qa/golden/`：
+  - P1–P3、P5–P6：物理矩形 `(48,126,1005,726)`；
+  - P4 模型页：物理矩形 `(48,120,1005,726)`；
+  - P7 光追页：物理矩形 `(48,126,1005,717)`；
+- 同时生成 `docs/qa/golden.sha256`，每张基线图一个 SHA-256；
+- `--shot` 过渡契约：
+  - Phase 1 仍输出七页完整 PPM，保证旧基线可重建；
+  - Phase 2 起默认只输出视口 PPM，新增 `--full` 保留完整页用于诊断；
+  - 最终交付只保证视口 PPM；报告截图不再依赖 `--shot`。
+- 比较脚本固定为 `docs/qa/compare_shot.py`：读取当前视口 PPM，与对应 golden PNG 解码后的 RGBA 逐字节比较；不一致时报告第一处差异坐标、差异像素数和相对路径，不设容差。
 
 ---
 
@@ -318,6 +335,10 @@ await invoke("dispatch_and_render", { command, onFrame });
 | 12 | `u32` | frame_id |
 | 16 | `[u8]` | RGBA 像素 |
 
+`stats` 不进入 Channel：`dispatch_and_render` 返回
+`RenderResult { frame_id, width, height, stats }`，前端用返回值更新状态栏；
+Channel 只传 `16 字节头 + RGBA`。头部用于尺寸/frame_id 校验和调试，不重复承载统计字段。
+
 前端解析后用：
 
 ```ts
@@ -336,7 +357,10 @@ ctx.putImageData(image, 0, 0);
 - 测量 `invoke` 往返、`onmessage`、`putImageData`、总帧时间；
 - 渲染按需触发，不无条件 60 FPS 空转；
 - 同一时刻只允许一个渲染请求，旧请求结果用 `frame_id` 丢弃；
-- 若 Channel 达不到 30 FPS：
+- Phase 0 实测：每帧一次 `invoke` 约 14.6 FPS；同一 Channel 流式 60 帧约 40.2 FPS。
+  因此 Phase 3 必须用持久 Channel/单次流式命令发送连续帧，不允许每帧新建 Channel；
+  静态交互仍可只请求一帧。
+- 只有流式 Channel 也达不到 30 FPS 时，才按以下顺序降级：
   1. 先降渲染分辨率并按 CSS 放大；
   2. 再考虑本地 WebSocket 二进制帧；
   3. 最后才考虑仅用于“显示”的 WebGL 纹理上传（需在报告中说明不参与算法）。
@@ -482,9 +506,18 @@ Vue 侧实现：
 ### Phase 1：核心库抽取
 
 - 新增 `src/src-core/src/lib.rs`；
+- Phase 0 的 Vue 工程暂与旧 Rust `src/ui/` 同目录；Phase 1 只移动 Rust 的
+  `app.rs`/`pages.rs`/`font*.rs` 与相关子模块，**禁止整目录 `mv src/ui`**，
+  否则会把 `src/ui/package.json`、`src/ui/src/` 等前端文件一起搬走；
 - `App` 状态与输入从 minifb 解耦；
 - `--shot` 仍输出七页 PPM；
 - `minifb` 只留在旧入口，不再被核心引用。
+- **Phase 1 的 minifb 边界必须这样落地：**`src-core` 的 lib target 永远不依赖
+  `minifb`；旧 `App::update(&Window)`、旧 `ui::pages`、字体运行时绘制放在
+  `legacy-minifb` 可选 feature（`minifb` 为 optional dependency）下，
+  由 legacy bin 使用。67 项测试默认 feature 运行；需要比较旧 UI 时再开 feature。
+  若同一包无法隔离，则把旧窗口入口临时放到 `src-legacy/`，绝不把 `minifb`
+  重新引入 core lib。Phase 5 删除 feature、legacy bin 和旧 UI。
 
 **通过条件：**
 
@@ -524,14 +557,17 @@ Vue 侧实现：
 - 七个 `*Panel.vue`；
 - 所有现有参数有对应控件；
 - 状态快照与 Rust 对齐；
-- 现代样式、响应式布局、快捷键提示、错误提示。
+- 现代样式、响应式布局、快捷键提示、错误提示；
+- `src/ui/package.json` 增加 `vitest` 与 `test:unit` 脚本，
+  `vitest.config.ts` 使用 jsdom；至少覆盖 `stores/scene.ts` 的命令映射、
+  `frame_id` 旧帧丢弃和快捷键到 `Command` 的转换。
 
 **通过条件：**
 
 - 功能与旧 UI 对等；
 - 无控件绕过 Rust 直接改渲染结果；
 - 视觉走查通过；
-- Vue 单测覆盖 store/命令映射。
+- Vue 单测覆盖 store/命令映射（Vitest + jsdom）。
 
 ### Phase 5：保存、截图、打包
 
@@ -679,7 +715,7 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**当前只创建了分支和本计划，没有安装 Tauri/Vue 依赖，也没有修改任何 Rust 代码。**
+**Phase 0 已完成，结果见 [tauri-spike.md](./tauri-spike.md)。尚未修改任何 Rust 图形算法代码。**
 
 ---
 

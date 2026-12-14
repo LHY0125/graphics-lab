@@ -1,0 +1,139 @@
+# Tauri + Vue Phase 0 Spike
+
+状态：**通过**（2026-12-14）
+范围：只验证 Tauri 2 外壳、Vue 显示、原始字节 Channel、性能与 Windows 捕获；没有迁移七页，也没有改动 Rust 图形算法。
+
+## 环境
+
+| 项 | 值 |
+|---|---|
+| 系统 | Windows，WebView2 |
+| Rust | `rustc 1.99.1` |
+| Tauri | `tauri 2.13.1` / `tauri-build 2.8.1` |
+| Tauri CLI | `@tauri-apps/cli 2.13.1` |
+| Vue / Vite | `vue 3.5.47` / `vite 8.4.3` |
+| Node / pnpm | `v24.24.0` / `12.29.0` |
+
+目录：
+
+```text
+src/
+├─ package.json              # pnpm + @tauri-apps/cli
+├─ pnpm-workspace.yaml
+├─ src-tauri/                # 最小 Tauri 2 工程
+│  ├─ capabilities/default.json
+│  ├─ icons/icon.ico
+│  ├─ src/lib.rs             # send_test_frame / stream_test_frames
+│  └─ tauri.conf.json
+└─ ui/                       # Vue 3 + Vite
+   └─ src/App.vue
+```
+
+## 验证结果
+
+### 1. 原始字节 Channel
+
+Rust 生成 16 字节头 + RGBA8，每帧：
+
+- 宽度 `1005`
+- 高度 `726`
+- 总字节 `2,918,536`
+- magic `GLF2`
+
+前端用 `Channel<ArrayBuffer>` 接收，只调用：
+
+```ts
+ctx.putImageData(new ImageData(rgba, width, height), 0, 0);
+```
+
+实测首帧像素为 `[0, 0, 7, 255]`，与 Rust 测试帧公式一致；页面显示帧号、分辨率、字节数，没有走 JSON 数字数组。
+
+Rust 命令：
+
+- `send_test_frame`：每帧一次 `invoke`，每次新建 Channel；
+- `stream_test_frames`：单次 `invoke`，同一 Channel 连续发送 60 帧。
+
+### 2. 性能
+
+测试分辨率固定 `1005×726`、RGBA8、60 帧：
+
+| 模式 | 收到 | 总耗时 | FPS | 结论 |
+|---|---:|---:|---:|---|
+| 每帧一次 `invoke` | 60/60 | ≈4.1 s | **14.6** | IPC/Channel 建立开销明显，不满足 30 FPS |
+| 单 Channel 流式 60 帧 | 60/60 | ≈1.49 s | **40.2** | 达到 30 FPS 门槛 |
+
+流式模式 Rust 构造 60 帧约 `1432 ms`，`invoke` 返回约 `1468 ms`；前端 `putImageData` 包含在总耗时内。
+
+**决定：** Phase 3 不采用“每帧一次 invoke”。使用持久 Channel/单次流式命令发送连续帧；静态交互仍可按需渲染一帧。当前数据表明瓶颈是每帧 IPC 建立，不是 2.9 MB 原始字节带宽，因此暂不降分辨率、不启用 WebSocket 备选。
+
+### 3. Windows 窗口捕获
+
+对运行中的 Tauri 窗口调用 `PrintWindow`：
+
+| flags | 结果 |
+|---:|---|
+| `1`（`PW_CLIENTONLY`） | 返回成功，但客户区为空白白色，不能作为截图 |
+| `2`（`PW_RENDERFULLCONTENT`） | 捕获到标题栏、Vue 界面和 Rust 帧 |
+| `3`（`PW_CLIENTONLY \| PW_RENDERFULLCONTENT`） | 捕获到客户区内容 |
+
+捕获尺寸 `1440×960`。证据：[tauri-spike-window.png](tauri-spike-window.png)。
+
+结论：WebView2 不是必然黑屏；使用 `PrintWindow` flags `2`/`3` 可获得完整界面。Phase 5 仍保留“捕获失败则手工截图”的兜底。
+
+### 4. 工具链问题
+
+1. **中文仓库路径导致 `dlltool` 失败。** Tauri 依赖（`windows-sys`、`getrandom` 等）在含中文的 `target` 路径下调用 MinGW `dlltool`，def 文件路径被错误编码。
+   解决：构建/运行时设置 ASCII 目标目录，例如：
+
+   ```powershell
+   $env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+   cd src
+   pnpm tauri dev
+   ```
+
+   这是环境约束，不是最终交付路径；Phase 6 再决定是否提供脚本或检测。
+
+2. **`crate-type` 不能同时保留 `staticlib`/`cdylib`/`rlib`。** Windows GNU 链接时出现
+   `too many exported symbols`。桌面 Phase 0 只使用：
+
+   ```toml
+   [lib]
+   crate-type = ["rlib"]
+   ```
+
+   移动端需要时再拆 target。
+
+3. **Tauri CLI 目录布局可用。** 从 `src/` 执行 `pnpm tauri dev`，CLI 正确找到
+   `src/src-tauri`；`beforeDevCommand` 为 `pnpm --dir ui dev`，Vite 监听
+   `127.0.0.1:1420`。不需要根目录 `src-tauri` 副本或符号链接。
+
+4. **前端构建通过。** `pnpm --dir ui build` 执行 `vue-tsc --noEmit && vite build` 成功。
+
+## 复现命令
+
+```powershell
+cd src
+pnpm install
+$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+pnpm --dir ui build
+pnpm tauri dev
+```
+
+Tauri 外壳单测：
+
+```powershell
+cd src/src-tauri
+$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+cargo test
+```
+
+## Phase 0 结论
+
+- [x] 最小 Tauri 2 + Vue 3 工程可启动；
+- [x] `Channel<ArrayBuffer>` 收到 Rust 原始 RGBA 字节；
+- [x] 前端只 `putImageData`，没有 Canvas 2D 图元绘制；
+- [x] 1005×726 流式帧达到 **40.2 FPS**，通过 30 FPS 门槛；
+- [x] Windows `PrintWindow` 可捕获 WebView2 内容；
+- [x] 记录中文路径与 `crate-type` 两个工具链坑。
+
+下一步：Phase 1 核心库抽取，先建立像素 golden 基线，再按 `legacy-minifb` 边界拆旧入口。
