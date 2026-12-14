@@ -111,67 +111,85 @@ flowchart LR
 
 ```text
 graphics-lab-tauri/
-├─ Cargo.toml                 # workspace + core 包（lib + shot bin）
-├─ src/
-│  ├─ lib.rs                  # 导出 core / scene / render 公共 API
-│  ├─ main.rs                 # 仅保留无窗口 --shot CLI
-│  ├─ geometry/               # 原样保留
-│  ├─ model/                  # 原样保留
-│  ├─ render/                 # 原样保留
-│  ├─ core/
-│  │  ├─ mod.rs               # CoreSession
-│  │  ├─ state.rs             # 页面、投影、变换、开关
-│  │  ├─ command.rs           # Command / Snapshot / RenderStats
-│  │  └─ frame.rs             # Frame + 二进制头
-│  └─ scene/
-│     ├─ mod.rs               # render_viewport(page, state, w, h)
-│     ├─ primitives.rs
-│     ├─ transforms.rs
-│     ├─ clipping.rs
-│     ├─ model_page.rs
-│     ├─ lighting.rs
-│     ├─ textures.rs
-│     └─ raytrace_page.rs
-├─ src-tauri/
-│  ├─ Cargo.toml
-│  ├─ build.rs
-│  ├─ tauri.conf.json
-│  ├─ capabilities/default.json
-│  ├─ icons/
-│  └─ src/
-│     ├─ main.rs
-│     └─ lib.rs               # commands + Channel
-├─ ui/
-│  ├─ package.json
-│  ├─ pnpm-lock.yaml
-│  ├─ vite.config.ts
-│  ├─ index.html
-│  └─ src/
-│     ├─ main.ts
-│     ├─ App.vue
-│     ├─ styles/
-│     ├─ stores/scene.ts
-│     ├─ lib/backend.ts       # Tauri / mock 两套实现
-│     ├─ components/
-│     │  ├─ AppShell.vue
-│     │  ├─ PageTabs.vue
-│     │  ├─ Viewport.vue
-│     │  ├─ ControlPanel.vue
-│     │  ├─ ToggleRow.vue
-│     │  ├─ SliderRow.vue
-│     │  └─ StatusBar.vue
-│     └─ pages/
-│        ├─ PrimitivesPanel.vue
-│        ├─ TransformPanel.vue
-│        ├─ ClipPanel.vue
-│        ├─ ModelPanel.vue
-│        ├─ LightingPanel.vue
-│        ├─ TexturePanel.vue
-│        └─ RaytracePanel.vue
-└─ docs/
-   ├─ Tauri-Vue迁移计划.md    # 本文件
-   └─ ...                     # 现有报告与说明
+├─ Cargo.toml                 # workspace：members = src/src-core, src/src-tauri
+├─ Cargo.lock
+├─ assets/                    # 原资产，保持在仓库根
+├─ docs/                      # 现有报告与说明
+└─ src/
+   ├─ package.json            # Tauri CLI 命令入口（cwd=src）
+   ├─ pnpm-workspace.yaml     # packages: ["ui"]
+   ├─ pnpm-lock.yaml
+   ├─ src-core/               # 原 src/ 内容迁移到这里
+   │  ├─ Cargo.toml           # 包名 graphics-lab-core + shot bin
+   │  ├─ build.rs             # Windows 图标资源
+   │  └─ src/
+   │     ├─ lib.rs            # 导出 geometry/model/render/core/scene
+   │     ├─ main.rs           # 仅保留无窗口 --shot CLI
+   │     ├─ geometry/         # 原样保留
+   │     ├─ model/            # 原样保留
+   │     ├─ render/           # 原样保留
+   │     ├─ core/
+   │     │  ├─ mod.rs         # CoreSession
+   │     │  ├─ state.rs       # 页面、投影、变换、开关
+   │     │  ├─ command.rs     # Command / Snapshot / RenderStats
+   │     │  └─ frame.rs       # Frame + 二进制头
+   │     └─ scene/
+   │        ├─ mod.rs         # render_viewport(page, state, w, h)
+   │        ├─ primitives.rs
+   │        ├─ transforms.rs
+   │        ├─ clipping.rs
+   │        ├─ model_page.rs
+   │        ├─ lighting.rs
+   │        ├─ textures.rs
+   │        └─ raytrace_page.rs
+   ├─ src-tauri/
+   │  ├─ Cargo.toml           # 依赖 ../src-core
+   │  ├─ build.rs
+   │  ├─ tauri.conf.json      # frontendDist = ../ui/dist
+   │  ├─ capabilities/default.json
+   │  ├─ icons/
+   │  └─ src/
+   │     ├─ main.rs
+   │     └─ lib.rs            # commands + Channel
+   └─ ui/
+      ├─ package.json         # Vue/Vite/@tauri-apps/api
+      ├─ vite.config.ts
+      ├─ index.html
+      └─ src/
+         ├─ main.ts
+         ├─ App.vue
+         ├─ styles/
+         ├─ stores/scene.ts
+         ├─ lib/backend.ts    # Tauri / mock 两套实现
+         ├─ components/
+         │  ├─ AppShell.vue
+         │  ├─ PageTabs.vue
+         │  ├─ Viewport.vue
+         │  ├─ ControlPanel.vue
+         │  ├─ ToggleRow.vue
+         │  ├─ SliderRow.vue
+         │  └─ StatusBar.vue
+         └─ pages/
+            ├─ PrimitivesPanel.vue
+            ├─ TransformPanel.vue
+            ├─ ClipPanel.vue
+            ├─ ModelPanel.vue
+            ├─ LightingPanel.vue
+            ├─ TexturePanel.vue
+            └─ RaytracePanel.vue
 ```
+
+**Tauri 命令入口约定：**
+
+- 所有 `pnpm` 命令从 `src/` 执行；`cargo` 命令从仓库根执行；
+- 从 `src/` 运行 `pnpm tauri dev`，让 CLI 在当前目录找到 `src-tauri` 和 `ui`；
+- `src/package.json` 持有 `@tauri-apps/cli`，`ui/package.json` 持有 Vue/Vite；
+- `tauri.conf.json` 的 `frontendDist` 为 `../ui/dist`；
+- `beforeDevCommand`/`beforeBuildCommand` 的工作目录在 Phase 0 用最小工程验证；
+  若 Tauri 从 `src-tauri` 执行 hook，则改为 `pnpm --dir ../ui dev` / `build`。
+- 该布局不完全符合 Tauri 默认“项目根下 src-tauri”约定，Phase 0 必须验证
+  `pnpm tauri dev` 能正确定位 `src/src-tauri` 与 `src/src-core`；失败时优先调整
+  `src/package.json` 脚本，不使用根目录 `src-tauri` 副本或符号链接。
 
 ---
 
@@ -181,21 +199,21 @@ graphics-lab-tauri/
 
 当前根包只有二进制。改为：
 
-- `src/lib.rs` 导出 `geometry`、`model`、`render`、`core`、`scene`；
-- 根包保留 `graphics-lab-shot` 二进制，只用于 `--shot`；
-- `src-tauri` 通过路径依赖引用根包：
+- `src/src-core/src/lib.rs` 导出 `geometry`、`model`、`render`、`core`、`scene`；
+- `src/src-core` 保留 `graphics-lab-shot` 二进制，只用于 `--shot`；
+- `src/src-tauri` 通过路径依赖引用核心包：
   ```toml
-  graphics-lab-core = { path = ".." }
+  graphics-lab-core = { path = "../src-core" }
   ```
 - `minifb` 从核心依赖中移除，只存在于迁移前的旧实现；Tauri 阶段最终删除。
 
 ### 6.2 状态与输入解耦
 
-`ui/app.rs` 拆成：
+原 `src/ui/app.rs` 移入 `src/src-core/ui/app.rs`，再拆成：
 
-- `core/state.rs`：页面、投影、二维/三维变换、开关、光追参数；
-- `core/command.rs`：前端命令与快照；
-- `core/mod.rs`：`CoreSession` 持有模型、球体、光栅化器和状态。
+- `src/src-core/core/state.rs`：页面、投影、二维/三维变换、开关、光追参数；
+- `src/src-core/core/command.rs`：前端命令与快照；
+- `src/src-core/core/mod.rs`：`CoreSession` 持有模型、球体、光栅化器和状态。
 
 输入不再依赖 `minifb::Window`：
 
@@ -220,10 +238,10 @@ pub fn render_viewport(&mut self, page: Page, width: usize, height: usize) -> Fr
 
 ### 6.3 页面拆分
 
-`ui/pages.rs` 目前同时负责“场景 + 面板 + 文字”。拆为：
+原 `src/ui/pages.rs` 目前同时负责“场景 + 面板 + 文字”。拆为：
 
-- **Rust `scene/`**：只画视口内的场景、网格、坐标轴、模型、球体、光追结果；
-- **Vue**：画页签、标题、说明、参数、状态、快捷键提示；
+- **Rust `src/src-core/scene/`**：只画视口内的场景、网格、坐标轴、模型、球体、光追结果；
+- **Vue `src/ui/`**：画页签、标题、说明、参数、状态、快捷键提示；
 - **删除** `font.rs`/`font_data.rs` 的运行时文字绘制（等 Vue 文字全部接管后再删，避免中途破坏 `--shot` 对照）。
 
 七个页面的场景函数统一签名：
@@ -416,7 +434,7 @@ Vue 侧实现：
 
 页面切换改为 `1`–`7`。这组键会占用原来的投影、光追和镜像快捷键，因此需要同步重映射：
 
-| 功能 | 旧键 | 新键（建议） |
+| 功能 | 旧键 | 新键 |
 |---|---|---|
 | 切页 | `F1`–`F7` | `1`–`7` |
 | 模型页投影 | `1`–`4` | `P` 循环切换，或仅用 Vue 按钮 |
@@ -425,7 +443,7 @@ Vue 侧实现：
 | 方向键、`Shift`、`H/J/K/L`、`Q/E/U/O`、`PgUp/PgDn` | 不变 | 不变 |
 | 保存 / 退出 | `S` / `Esc` | 不变 |
 
-该重映射需要你确认；确认后 Vue 只负责把按键映射成 `Command`，不实现变换数学。
+按此映射实现；Vue 只负责把按键映射成 `Command`，不实现变换数学。若后续觉得 `P` 循环不直观，可只保留 Vue 按钮，不改变算法层。
 
 数字键切页还必须处理输入框冲突：当焦点位于 `input`、`textarea`、`select` 或
 `contenteditable` 时，不触发全局切页/保存快捷键，否则输入参数里的数字会误切页面。
@@ -444,11 +462,13 @@ Vue 侧实现：
 
 ### Phase 0：技术验证（Spike）
 
-- 在 `src-tauri` 建最小 Tauri 2 + Vue 工程；
-- Tauri CLI 作为 `ui/package.json` 的 devDependency（`@tauri-apps/cli`）安装；
+- 在 `src/src-tauri` 建最小 Tauri 2 + Vue 工程；
+- Tauri CLI 作为 `src/package.json` 的 devDependency（`@tauri-apps/cli`）安装；
   当前机器没有全局 `cargo tauri`，不依赖全局命令；
 - 用固定测试图验证 `Channel<ArrayBuffer>` 能收到 Rust 原始字节；
 - 用 1005×726 RGBA 做 30/60 FPS 基准；
+- 用 Windows 窗口捕获（`PrintWindow`/Graphics Capture）给最小 Tauri 窗口抓一张图，
+  确认 WebView2 是否黑屏；失败则记录“最终手工截图”的结论；
 - 不迁移七页，不改算法。
 
 **通过条件：**
@@ -456,11 +476,12 @@ Vue 侧实现：
 - 前端能显示 Rust 帧；
 - 无 Canvas 2D 图元绘制；
 - 性能数据记录到 `docs/tauri-spike.md`；
+- 窗口捕获结论记录到 `docs/tauri-spike.md`（可截图或明确失败原因）；
 - 若 30 FPS 不达标，先确定降分辨率/WebSocket 备选，不继续盲目开发。
 
 ### Phase 1：核心库抽取
 
-- 新增 `src/lib.rs`；
+- 新增 `src/src-core/src/lib.rs`；
 - `App` 状态与输入从 minifb 解耦；
 - `--shot` 仍输出七页 PPM；
 - `minifb` 只留在旧入口，不再被核心引用。
@@ -473,10 +494,10 @@ Vue 侧实现：
 
 ### Phase 2：视口场景拆分
 
-- `ui/pages.rs` 拆为 `scene/`；
+- `src/src-core/ui/pages.rs` 拆为 `src/src-core/scene/`；
 - 移除 Rust 绘制面板/文字的部分，只保留视口场景；
 - 保留网格、坐标轴、模型、球体、光追画面；
-- 旧 `ui/pages.rs` 暂留作对照，不立即删除。
+- 旧 `src/src-core/ui/pages.rs` 暂留作对照，不立即删除。
 
 **通过条件：**
 
@@ -540,7 +561,7 @@ Vue 侧实现：
 - 文档范围：
   - 只修改 Python 脚本生成的报告正文、表格、图注和 PDF；
   - **报告封面与模板 docx 不动**；
-  - README/AGENTS 不属于“Python 生成报告”范围；是否同步更新另行确认；
+  - README/AGENTS 同步更新架构、命令、依赖与目录结构；
   - 不修改课程任务书。
 - 性能与内存复查；
 - 错误处理、窗口关闭、渲染取消；
@@ -620,7 +641,7 @@ Vue 侧实现：
 
 4. **`--shot` 的定位（已确认）**：只输出视口 PPM，作为算法回归工具；完整 UI 截图另走 Windows 捕获/手工截图。
 
-5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `ui/pages.rs` 做逐像素对照，Phase 5 删除。
+5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `src/src-core/ui/pages.rs` 做逐像素对照，Phase 5 删除。
 
 6. **模型资产（已确认）**：本次只迁移 `feature/blender-model-pipeline`，不涉及 `explore/blender-model-upgrade`，不并入 SciFiHelmet。
 
@@ -628,11 +649,13 @@ Vue 侧实现：
 
 8. **完整 UI 截图方式（已确认）**：先尝试 Windows 窗口捕获；WebView2 捕获失败时由你手工截图，不采用 Playwright mock 方案。
 
-9. **数字键切页（待确认）**：`1`–`7` 切页会占用原投影/光追/镜像快捷键。建议投影改 `P` 循环，光追改 `Shift+1/2`，镜像改 `Shift+5/6/7`；需要你确认。
+9. **数字键切页（已定）**：`1`–`7` 切页；投影改 `P` 循环，光追改 `Shift+1/2`，镜像改 `Shift+5/6/7`，输入框聚焦时不触发全局快捷键。
 
 10. **报告范围（已确认）**：封面与类别不处理；只改 `docs/report/content.py` 生成的正文/表格/图注，并用 `docs/build_report.py` 重建 PDF。
 
 11. **硬编码时机（已确认）**：先完成 Tauri/Vue 迁移，最后在 Phase 6 统一消除硬编码；不提前重构即将删除的旧 UI 常量。
+
+12. **README/AGENTS（已确认）**：迁移后同步更新命令、架构、依赖与目录结构。
 
 ---
 
@@ -672,7 +695,7 @@ Phase 6  硬编码 + 文档/报告收尾
 
 不治理：
 
-- 即将随旧 UI 删除的 `ui/pages.rs` 面板坐标（670×484、726、各页文字位置）；
+- 即将随旧 UI 删除的 `src/src-core/ui/pages.rs` 面板坐标（670×484、726、各页文字位置）；
 - 只在一个公式内部出现、已有命名的数学常数；
 - 测试中的临时数据（但资产路径改用 `CARGO_MANIFEST_DIR`）。
 
@@ -681,15 +704,16 @@ Phase 6  硬编码 + 文档/报告收尾
 新增/收敛到：
 
 ```text
-src/core/config.rs      # 视口比例、默认渲染尺寸、窗口约束
-src/core/defaults.rs    # 变换/材质/光追默认值
-src/core/paths.rs       # 资产清单、--shot 输出模式
-src/scene/style.rs      # 网格/坐标轴/背景等场景颜色
+src/src-core/core/config.rs      # 视口比例、默认渲染尺寸、窗口约束
+src/src-core/core/defaults.rs    # 变换/材质/光追默认值
+src/src-core/core/paths.rs       # 资产清单、--shot 输出模式
+src/src-core/scene/style.rs      # 网格/坐标轴/背景等场景颜色
 ```
 
 要求：
 
 - `assets` 的 `include_str!` / `include_bytes!` 统一通过 `CARGO_MANIFEST_DIR` 定位；
+  核心包位于 `src/src-core`，资产在仓库根 `assets/`，因此相对路径为 `../../assets`；
 - `--shot` 支持 `--out-dir`、`--size`，默认值只定义一次；
 - `Path::new(".")`、`graphics-lab-page{}.ppm` 等输出约定移入配置/CLI；
 - 页面场景函数只接收 `width/height/state`，不再读取全局布局常量；
@@ -698,10 +722,10 @@ src/scene/style.rs      # 网格/坐标轴/背景等场景颜色
 
 ### 15.3 Vue 侧
 
-- 颜色、间距、圆角、阴影、面板宽度使用 `src/styles/tokens.css` 的 CSS 变量；
-- 页面标题、说明、快捷键提示集中在 `src/config/pages.ts`；
+- 颜色、间距、圆角、阴影、面板宽度使用 `src/ui/src/styles/tokens.css` 的 CSS 变量；
+- 页面标题、说明、快捷键提示集中在 `src/ui/src/config/pages.ts`；
 - 不在组件模板里散落十六进制颜色和魔法间距；
-- 视口比例、最小/最大渲染尺寸集中在 `src/config/viewport.ts`；
+- 视口比例、最小/最大渲染尺寸集中在 `src/ui/src/config/viewport.ts`；
 - Rust 的页面 ID/状态是唯一事实源，Vue 只维护展示文案，不复制算法参数。
 
 ### 15.4 文档修正（Phase 6）
@@ -721,7 +745,8 @@ src/scene/style.rs      # 网格/坐标轴/背景等场景颜色
 
 **README/AGENTS：**
 
-- 不属于“Python 生成报告”范围；是否随迁移更新，需你另行确认。
+- 同步更新架构、命令、依赖与目录结构；
+- 与报告正文分开提交，避免文档改动混在一起。
 
 ### 15.5 检查方式
 
@@ -736,7 +761,7 @@ rg -n '670|484|1005|726|202|1440|960' src
 rg -n '61 项|61项|minifb' README.md AGENTS.md docs/report
 
 # 前端散落颜色（应使用 CSS 变量）
-rg -n '#[0-9a-fA-F]{6}' ui/src
+rg -n '#[0-9a-fA-F]{6}' src/ui/src
 ```
 
 检查结果需在 Phase 6 的提交说明中记录。
