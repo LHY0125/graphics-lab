@@ -1,0 +1,18 @@
+[package]
+name = "graphics-lab-core"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+description = "自编 CPU 光栅化图形绘制实验台核心库"
+
+[lib]
+name = "graphics_lab_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+png = "0.17"
+
+[[bin]]
+name = "graphics-lab-shot"
+path = "src/bin/shot.rs"

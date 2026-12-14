@@ -155,6 +155,8 @@ def caption(text: str):
 
 def figure(filename: str, text: str, width_cm: float = 12.5):
     path = ASSETS / filename
+    if not path.exists() and filename.startswith("tauri/"):
+        path = DOCS / "assets" / filename
     if not path.exists():
         raise FileNotFoundError(path)
     paragraph = doc.add_paragraph()
