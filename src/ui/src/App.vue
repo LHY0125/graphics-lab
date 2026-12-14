@@ -1,44 +1,78 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-const WIDTH = 1005;
-const HEIGHT = 726;
 const HEADER_BYTES = 16;
-const BENCH_FRAMES = 60;
+const PAGES = ["图元", "二维变换", "直线裁剪", "模型", "光照", "纹理", "光追"];
+const PROJECTIONS = ["onePoint", "twoPoint", "threePoint", "orthographic"] as const;
 
-type SpikeResult = {
+type Projection = (typeof PROJECTIONS)[number];
+type Page = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type FlagName = "cull" | "depth" | "reverse" | "clipTest" | "shadows" | "reflections";
+
+type Flags = {
+  cull: boolean;
+  depth: boolean;
+  reverse: boolean;
+  clipTest: boolean;
+  shadows: boolean;
+  reflections: boolean;
+};
+
+type Snapshot = {
+  page: Page;
+  projection: Projection;
+  flags: Flags;
+  transform2d: {
+    angle: number;
+    pivot: [number, number];
+    shift: [number, number];
+    scale: [number, number];
+    shear: number;
+    mirror: boolean;
+  };
+  transform3d: {
+    rotation: [number, number, number];
+    translation: [number, number, number];
+    pivot: [number, number, number];
+    scale: [number, number, number];
+    mirror: [boolean, boolean, boolean];
+    shear: number;
+  };
+  stats: { rays: number; milliseconds: number };
+};
+
+type Command =
+  | { kind: "noop" }
+  | { kind: "setPage"; page: Page }
+  | { kind: "setProjection"; projection: Projection }
+  | { kind: "setFlag"; flag: FlagName; value: boolean }
+  | { kind: "nudge2d"; field: "angle" | "shiftX" | "shiftY" | "scaleX" | "scaleY" | "shear"; delta: number }
+  | { kind: "nudge3d"; field: "rotationX" | "rotationY" | "rotationZ" | "scaleX" | "scaleY" | "scaleZ"; delta: number }
+  | { kind: "setRay"; shadows?: boolean; reflections?: boolean }
+  | { kind: "resetView" };
+
+type RenderResult = {
   frameId: number;
   width: number;
   height: number;
-  bytes: number;
-  renderMs: number;
-};
-
-type Benchmark = {
-  frames: number;
-  received: number;
-  elapsedMs: number;
-  fps: number;
-  drawMs: number;
-};
-
-type StreamResult = {
-  frames: number;
-  bytesPerFrame: number;
-  totalBytes: number;
-  renderMs: number;
+  page: Page;
+  stats: Snapshot["stats"];
+  snapshot: Snapshot;
 };
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const status = ref("等待 Rust 帧");
+const snapshot = ref<Snapshot | null>(null);
+const stats = ref<Snapshot["stats"] | null>(null);
+const status = ref("正在连接 Rust 核心…");
 const errorText = ref("");
-const metrics = ref<SpikeResult | null>(null);
-const benchmark = ref<Benchmark | null>(null);
-const stream = ref<StreamResult | null>(null);
 const busy = ref(false);
-
+const frameNumber = ref(0);
 let context: CanvasRenderingContext2D | null = null;
+let nextFrameId = 0;
+
+const page = computed(() => snapshot.value?.page ?? 0);
+const pageTitle = computed(() => PAGES[page.value] ?? "未知页");
 
 function drawFrame(buffer: ArrayBuffer): void {
   if (buffer.byteLength < HEADER_BYTES) {
@@ -56,181 +90,154 @@ function drawFrame(buffer: ArrayBuffer): void {
   }
   const width = view.getUint16(4, true);
   const height = view.getUint16(6, true);
-  const expected = HEADER_BYTES + width * height * 4;
-  if (buffer.byteLength !== expected) {
-    throw new Error(`帧长度错误: ${buffer.byteLength} != ${expected}`);
+  if (buffer.byteLength !== HEADER_BYTES + width * height * 4) {
+    throw new Error(`帧长度错误: ${buffer.byteLength}`);
   }
-  if (!context) {
+  const canvas = canvasRef.value;
+  if (!canvas || !context) {
     throw new Error("Canvas 尚未初始化");
+  }
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+    context.imageSmoothingEnabled = false;
   }
   const rgba = new Uint8ClampedArray(buffer, HEADER_BYTES);
   context.putImageData(new ImageData(rgba, width, height), 0, 0);
+  frameNumber.value = view.getUint32(12, true);
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-async function sendOne(): Promise<void> {
+async function applyCommand(command: Command, label: string): Promise<void> {
   if (busy.value) return;
   busy.value = true;
   errorText.value = "";
-  status.value = "请求 Rust 测试帧…";
+  const frameId = ++nextFrameId;
   let received = false;
+  const channel = new Channel<ArrayBuffer>();
   let resolveFrame: (() => void) | undefined;
   const frameArrived = new Promise<void>((resolve) => {
     resolveFrame = resolve;
   });
-
-  const channel = new Channel<ArrayBuffer>();
   channel.onmessage = (buffer) => {
-    drawFrame(buffer);
-    received = true;
-    resolveFrame?.();
+    try {
+      drawFrame(buffer);
+      received = true;
+      resolveFrame?.();
+    } catch (error) {
+      errorText.value = error instanceof Error ? error.message : String(error);
+    }
   };
 
   try {
-    const result = await invoke<SpikeResult>("send_test_frame", {
-      frameId: 1,
+    const result = await invoke<RenderResult>("dispatch_and_render", {
+      command,
+      frameId,
       onFrame: channel,
     });
-    await Promise.race([frameArrived, delay(1500)]);
-    metrics.value = result;
+    await Promise.race([
+      frameArrived,
+      new Promise((resolve) => window.setTimeout(resolve, 1500)),
+    ]);
+    if (frameId < nextFrameId) return;
+    snapshot.value = result.snapshot;
+    stats.value = result.stats;
     if (!received) {
-      throw new Error("命令返回成功，但没有收到 Channel 帧");
+      throw new Error("命令返回成功，但没有收到渲染帧");
     }
-    status.value = "原始字节帧已显示";
+    status.value = label;
   } catch (error) {
     errorText.value = error instanceof Error ? error.message : String(error);
-    status.value = "Phase 0 验证失败";
+    status.value = "渲染失败";
   } finally {
     busy.value = false;
   }
 }
 
-async function runStreamBenchmark(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  errorText.value = "";
-  stream.value = null;
-  status.value = `流式接收 ${BENCH_FRAMES} 帧…`;
-  let received = 0;
-  let drawMs = 0;
-  let resolveAll: (() => void) | undefined;
-  const allArrived = new Promise<void>((resolve) => {
-    resolveAll = resolve;
-  });
+ function selectPage(next: Page): void {
+   if (next === page.value) return;
+   void applyCommand({ kind: "setPage", page: next }, `已切换到 ${PAGES[next]}`);
+ }
 
-  const channel = new Channel<ArrayBuffer>();
-  channel.onmessage = (buffer) => {
-    const drawStarted = performance.now();
-    drawFrame(buffer);
-    drawMs += performance.now() - drawStarted;
-    received += 1;
-    if (received === BENCH_FRAMES) {
-      resolveAll?.();
-    }
-  };
+ function selectPageAt(index: number): void {
+   selectPage(index as Page);
+ }
 
-  const started = performance.now();
-  try {
-    const result = await invoke<StreamResult>("stream_test_frames", {
-      frames: BENCH_FRAMES,
-      onFrame: channel,
-    });
-    const invokeMs = performance.now() - started;
-    await Promise.race([allArrived, delay(5000)]);
-    const elapsedMs = performance.now() - started;
-    stream.value = result;
-    benchmark.value = {
-      frames: BENCH_FRAMES,
-      received,
-      elapsedMs,
-      fps: received > 0 ? (received * 1000) / elapsedMs : 0,
-      drawMs,
-    };
-    status.value =
-      received === BENCH_FRAMES
-        ? `流式完成 · invoke ${invokeMs.toFixed(0)} ms`
-        : `只收到 ${received}/${BENCH_FRAMES} 帧`;
-  } catch (error) {
-    errorText.value = error instanceof Error ? error.message : String(error);
-    status.value = "流式基准失败";
-  } finally {
-    busy.value = false;
+function setFlag(flag: FlagName, value: boolean): void {
+  void applyCommand({ kind: "setFlag", flag, value }, `${flag} = ${value ? "开" : "关"}`);
+}
+
+function nudge2d(
+  field: "angle" | "shiftX" | "shiftY" | "scaleX" | "scaleY" | "shear",
+  delta: number,
+): void {
+  void applyCommand({ kind: "nudge2d", field, delta }, `${field} ${delta > 0 ? "+" : ""}${delta}`);
+}
+
+function nudge3d(
+  field: "rotationX" | "rotationY" | "rotationZ" | "scaleX" | "scaleY" | "scaleZ",
+  delta: number,
+): void {
+  void applyCommand({ kind: "nudge3d", field, delta }, `${field} ${delta > 0 ? "+" : ""}${delta}`);
+}
+
+function cycleProjection(): void {
+  if (!snapshot.value) return;
+  const index = PROJECTIONS.indexOf(snapshot.value.projection);
+  const projection = PROJECTIONS[(index + 1) % PROJECTIONS.length];
+  void applyCommand({ kind: "setProjection", projection }, `投影：${projection}`);
+}
+
+function resetView(): void {
+  void applyCommand({ kind: "resetView" }, "已重置视图");
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+  if (/^[1-7]$/.test(event.key)) {
+    selectPage((Number(event.key) - 1) as Page);
+    event.preventDefault();
+    return;
+  }
+  if (!snapshot.value || busy.value) return;
+  if (snapshot.value.page === 1) {
+    if (event.key === "ArrowLeft") nudge2d("angle", -0.08);
+    if (event.key === "ArrowRight") nudge2d("angle", 0.08);
+    if (event.key === "ArrowUp") nudge2d("shiftY", 4);
+    if (event.key === "ArrowDown") nudge2d("shiftY", -4);
+  }
+  if (snapshot.value.page === 3) {
+    if (event.key === "ArrowLeft") nudge3d("rotationY", -0.08);
+    if (event.key === "ArrowRight") nudge3d("rotationY", 0.08);
+    if (event.key === "ArrowUp") nudge3d("rotationX", -0.08);
+    if (event.key === "ArrowDown") nudge3d("rotationX", 0.08);
   }
 }
 
-async function runBenchmark(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  errorText.value = "";
-  benchmark.value = null;
-  status.value = `接收 ${BENCH_FRAMES} 帧…`;
-  let received = 0;
-  let drawMs = 0;
-  const started = performance.now();
-
-  try {
-    for (let index = 0; index < BENCH_FRAMES; index += 1) {
-      let resolveFrame: (() => void) | undefined;
-      const frameArrived = new Promise<void>((resolve) => {
-        resolveFrame = resolve;
-      });
-      const channel = new Channel<ArrayBuffer>();
-      channel.onmessage = (buffer) => {
-        const drawStarted = performance.now();
-        drawFrame(buffer);
-        drawMs += performance.now() - drawStarted;
-        received += 1;
-        resolveFrame?.();
-      };
-
-      const result = await invoke<SpikeResult>("send_test_frame", {
-        frameId: index + 1,
-        onFrame: channel,
-      });
-      if (index === 0) {
-        metrics.value = result;
-      }
-      await Promise.race([frameArrived, delay(1500)]);
-    }
-
-    const elapsedMs = performance.now() - started;
-    benchmark.value = {
-      frames: BENCH_FRAMES,
-      received,
-      elapsedMs,
-      fps: received > 0 ? (received * 1000) / elapsedMs : 0,
-      drawMs,
-    };
-    status.value =
-      received === BENCH_FRAMES
-        ? "60 帧基准完成"
-        : `只收到 ${received}/${BENCH_FRAMES} 帧`;
-  } catch (error) {
-    errorText.value = error instanceof Error ? error.message : String(error);
-    status.value = "基准运行失败";
-  } finally {
-    busy.value = false;
-  }
-}
-
-onMounted(() => {
+onMounted(async () => {
   const canvas = canvasRef.value;
   if (!canvas) {
     errorText.value = "找不到 canvas";
     return;
   }
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
   context = canvas.getContext("2d", { alpha: false });
   if (!context) {
     errorText.value = "无法创建 2D 上下文";
     return;
   }
   context.imageSmoothingEnabled = false;
-  void sendOne();
+  window.addEventListener("keydown", onKeydown);
+  try {
+    snapshot.value = await invoke<Snapshot>("snapshot");
+    await applyCommand({ kind: "noop" }, "已连接到 Rust 核心");
+  } catch (error) {
+    errorText.value = error instanceof Error ? error.message : String(error);
+    status.value = "连接失败";
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
 });
 </script>
 
@@ -238,64 +245,98 @@ onMounted(() => {
   <main class="shell">
     <header class="topbar">
       <div>
-        <p class="eyebrow">Phase 0 / Tauri + Vue spike</p>
+        <p class="eyebrow">Phase 3 / Rust CoreSession</p>
         <h1>图形学绘制实验台</h1>
       </div>
       <span class="status">{{ status }}</span>
     </header>
 
-    <section class="actions" aria-label="Phase 0 操作">
-      <button type="button" :disabled="busy" @click="sendOne">发送单帧</button>
-      <button type="button" :disabled="busy" @click="runBenchmark">
-        单帧往返 × 60
+    <nav class="tabs" aria-label="页面">
+      <button
+        v-for="(name, index) in PAGES"
+        :key="name"
+        type="button"
+        :class="{ active: page === index }"
+        :disabled="busy"
+         @click="selectPageAt(index)"
+      >
+        {{ index + 1 }} {{ name }}
       </button>
-      <button type="button" :disabled="busy" @click="runStreamBenchmark">
-        流式 60 帧
-      </button>
-      <span class="note">Rust 生成 RGBA；Vue 只调用 putImageData。</span>
+    </nav>
+
+    <section class="workspace">
+      <div class="stage" aria-label="Rust 渲染视口">
+        <canvas ref="canvasRef" width="1005" height="726"></canvas>
+      </div>
+
+      <aside class="panel">
+        <h2>{{ pageTitle }}</h2>
+        <p v-if="!snapshot" class="note">等待快照…</p>
+        <template v-else>
+          <p class="note">帧 {{ frameNumber }} · {{ stats?.milliseconds.toFixed(1) ?? "0.0" }} ms</p>
+          <p class="note">光追光线 {{ stats?.rays ?? 0 }}</p>
+
+          <template v-if="page === 1">
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="nudge2d('angle', -0.08)">左旋</button>
+              <button type="button" :disabled="busy" @click="nudge2d('angle', 0.08)">右旋</button>
+            </div>
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="nudge2d('shiftX', -8)">左移</button>
+              <button type="button" :disabled="busy" @click="nudge2d('shiftX', 8)">右移</button>
+            </div>
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="nudge2d('scaleX', 0.1)">放大</button>
+              <button type="button" :disabled="busy" @click="nudge2d('scaleX', -0.1)">缩小</button>
+            </div>
+          </template>
+
+          <template v-if="page === 2">
+            <button type="button" :disabled="busy" @click="setFlag('clipTest', !snapshot.flags.clipTest)">
+              裁剪算法：{{ snapshot.flags.clipTest ? "Liang-Barsky" : "Cohen-Sutherland" }}
+            </button>
+          </template>
+
+          <template v-if="page === 3">
+            <button type="button" :disabled="busy" @click="cycleProjection">
+              投影：{{ snapshot.projection }}
+            </button>
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="setFlag('cull', !snapshot.flags.cull)">
+                剔除 {{ snapshot.flags.cull ? "开" : "关" }}
+              </button>
+              <button type="button" :disabled="busy" @click="setFlag('depth', !snapshot.flags.depth)">
+                深度 {{ snapshot.flags.depth ? "开" : "关" }}
+              </button>
+            </div>
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="nudge3d('rotationY', -0.08)">左转</button>
+              <button type="button" :disabled="busy" @click="nudge3d('rotationY', 0.08)">右转</button>
+            </div>
+            <div class="control-row">
+              <button type="button" :disabled="busy" @click="nudge3d('scaleX', 0.1)">放大</button>
+              <button type="button" :disabled="busy" @click="nudge3d('scaleX', -0.1)">缩小</button>
+            </div>
+          </template>
+
+          <template v-if="page === 6">
+            <button type="button" :disabled="busy" @click="setFlag('shadows', !snapshot.flags.shadows)">
+              阴影 {{ snapshot.flags.shadows ? "开" : "关" }}
+            </button>
+            <button type="button" :disabled="busy" @click="setFlag('reflections', !snapshot.flags.reflections)">
+              反射 {{ snapshot.flags.reflections ? "开" : "关" }}
+            </button>
+            <button type="button" :disabled="busy" @click="applyCommand({ kind: 'noop' }, '已重新渲染')">
+              重新渲染
+            </button>
+          </template>
+
+          <button type="button" class="secondary" :disabled="busy" @click="resetView">重置视图</button>
+        </template>
+      </aside>
     </section>
 
-    <section class="stage" aria-label="Rust 帧预览">
-      <canvas ref="canvasRef" :width="WIDTH" :height="HEIGHT"></canvas>
-    </section>
-
-    <dl class="metrics">
-      <div class="metric">
-        <dt>帧号</dt>
-        <dd>{{ metrics?.frameId ?? "—" }}</dd>
-      </div>
-      <div class="metric">
-        <dt>分辨率</dt>
-        <dd>{{ metrics ? `${metrics.width} × ${metrics.height}` : "—" }}</dd>
-      </div>
-      <div class="metric">
-        <dt>字节数</dt>
-        <dd>{{ metrics ? metrics.bytes.toLocaleString() : "—" }}</dd>
-      </div>
-      <div class="metric">
-        <dt>Rust 构造耗时</dt>
-        <dd>{{ metrics ? `${metrics.renderMs.toFixed(1)} ms` : "—" }}</dd>
-      </div>
-      <div class="metric">
-        <dt>接收 / FPS</dt>
-        <dd>
-          {{
-            benchmark
-              ? `${benchmark.received}/${benchmark.frames} · ${benchmark.fps.toFixed(1)}`
-              : "—"
-          }}
-        </dd>
-      </div>
-      <div class="metric">
-        <dt>流式 Rust 构造</dt>
-        <dd>{{ stream ? `${stream.renderMs.toFixed(0)} ms` : "—" }}</dd>
-      </div>
-    </dl>
-
-    <p v-if="errorText" class="note" style="color: #ff8b8b">{{ errorText }}</p>
-    <p v-else class="note">
-      固定 16 字节头 + RGBA8；Windows 窗口捕获结果记录在
-      docs/tauri-spike.md。
-    </p>
+    <p v-if="errorText" class="note error">{{ errorText }}</p>
+    <p v-else class="note">Rust 生成 RGBA；Vue 只调用 putImageData。数字键 1–7 切页。</p>
   </main>
 </template>

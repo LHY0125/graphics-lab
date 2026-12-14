@@ -17,7 +17,28 @@ body {
 }
 
 button {
+  cursor: pointer;
+  border: 1px solid #2f6e8e;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #123044;
+  color: #d9f4ff;
   font: inherit;
+}
+
+button:hover:not(:disabled) {
+  background: #19445d;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button.secondary {
+  border-color: #3a4c63;
+  background: #131d2b;
+  color: #aebfd2;
 }
 
 .shell {
@@ -57,31 +78,35 @@ h1 {
   font-size: 12px;
 }
 
-.actions {
+.tabs {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.actions button {
-  cursor: pointer;
-  border: 1px solid #2f6e8e;
-  border-radius: 8px;
-  padding: 8px 14px;
-  background: #123044;
-  color: #d9f4ff;
+.tabs button {
+  padding: 7px 10px;
+  border-color: #26384f;
+  background: #101a28;
+  color: #90a5bb;
+  font-size: 12px;
 }
 
-.actions button:hover:not(:disabled) {
-  background: #19445d;
+.tabs button.active {
+  border-color: #57d3ff;
+  background: #13364a;
+  color: #e7f9ff;
 }
 
-.actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+.workspace {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 12px;
 }
 
 .stage {
+  min-width: 0;
   overflow: auto;
   border: 1px solid #24344a;
   border-radius: 12px;
@@ -94,38 +119,44 @@ canvas {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: calc(100vh - 220px);
+  max-height: calc(100vh - 190px);
   margin: 0 auto;
   image-rendering: pixelated;
 }
 
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.panel {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  margin: 0;
-}
-
-.metric {
-  padding: 10px 12px;
+  padding: 12px;
   border: 1px solid #223249;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #0e1724;
 }
 
-.metric dt {
-  color: #7f93aa;
-  font-size: 11px;
+.panel h2 {
+  margin: 0 0 2px;
+  color: #e7f4ff;
+  font-size: 18px;
 }
 
-.metric dd {
-  margin: 4px 0 0;
-  color: #e7f4ff;
-  font-variant-numeric: tabular-nums;
+.control-row {
+  display: flex;
+  gap: 6px;
+}
+
+.control-row button {
+  flex: 1;
+  padding: 7px 8px;
+  font-size: 12px;
 }
 
 .note {
   margin: 0;
   color: #8296ad;
   font-size: 12px;
+}
+
+.note.error {
+  color: #ff8b8b;
 }

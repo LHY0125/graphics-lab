@@ -4,6 +4,7 @@
 //! `scene` 并让 Vue 接管面板。库本身不依赖 `minifb`；窗口入口由
 //! `legacy-minifb` feature 下的独立 bin 提供。
 
+pub mod core;
 pub mod geometry;
 pub mod model;
 pub mod render;

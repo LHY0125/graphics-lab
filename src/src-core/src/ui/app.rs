@@ -23,7 +23,8 @@ pub(crate) const RT_PIXEL_WIDTH: usize = 1005;
 pub(crate) const RT_PIXEL_HEIGHT: usize = 717;
 
 /// 一点、两点、三点透视与正交投影。
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Projection {
     OnePoint,
     TwoPoint,
@@ -144,6 +145,33 @@ impl App {
     /// 保存当前画布为 PPM。
     pub fn save_ppm(&self, path: &Path) -> io::Result<()> {
         self.canvas.save_ppm(path)
+    }
+
+    /// 恢复七页演示的默认视图参数；Vue 的“重置”命令使用。
+    pub(crate) fn reset_view(&mut self) {
+        self.projection = Projection::OnePoint;
+        self.cull = false;
+        self.depth = true;
+        self.reverse = false;
+        self.rt_shadows = true;
+        self.rt_reflections = true;
+        self.rt_image = None;
+        self.rt_stats = None;
+        self.rt_samples = 2;
+        self.angle = 0.48;
+        self.pivot = [210., 240.];
+        self.shift = [0., 0.];
+        self.scale = [1., 1.];
+        self.shear = 0.24;
+        self.reflect2 = false;
+        self.clip_test = false;
+        self.rotation3 = [0.18, -0.52, 0.0];
+        self.translation3 = [0.; 3];
+        self.pivot3 = [0.; 3];
+        self.scale3 = [1.; 3];
+        self.mirror3 = [false; 3];
+        self.shear3 = 0.;
+        self.mode = 0;
     }
 
     /// 先绘制当前帧，再按需保存，保证页面编号与像素一致。

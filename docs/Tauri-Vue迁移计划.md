@@ -1,6 +1,6 @@
 # Tauri + Vue 迁移计划
 
-> 状态：**Phase 2 完成，待进入 Phase 3**
+> 状态：**Phase 3 完成，待进入 Phase 4**
 > 基线分支：`feature/blender-model-pipeline@dcde75f`
 > 目标分支：`feature/tauri-vue-ui`
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
@@ -574,6 +574,21 @@ Vue 侧实现：
 - 连续操作无旧帧覆盖新帧；
 - 30 FPS 基准达标（或已启用备选传输）。
 
+**Phase 3 结果（已完成）：**
+
+- 新增 `src/src-core/src/core/`：`CoreSession`、`Command`、`Snapshot`、
+  `Stats`、`Frame` 和 `RenderResult`；
+- Tauri 命令 `snapshot`、`dispatch`、`dispatch_and_render`；帧仍为
+  16 字节头 + RGBA8，通过 `Channel<ArrayBuffer>` 接收；
+- Vue 页面 1–7 页签、数字键切页、二维旋转/平移/缩放、裁剪切换、
+  投影切换、三维旋转/缩放、光追开关和重置视图已接入；
+- 初始图元画布像素哈希 `3426596810` 与 `primitives.png` golden 完全一致；
+  页面切换后普通页 `1005×726`、光追页 `1005×717`；
+- 二维旋转、三维旋转会改变画布像素；裁剪算法切换只改变状态和面板，
+  两种算法的可见线段本就重合；
+- F7 首次渲染在 debug 下约 25 s（on-demand；release 打包仍需 Phase 5 复测），
+  页面 1–4 的离散交互正常；Phase 0 的流式 Channel 基准仍为 40.2 FPS。
+
 ### Phase 4：Vue 完整界面
 
 - 七个 `*Panel.vue`；
@@ -737,7 +752,7 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**Phase 2 已完成；scene 视口与旧画面裁剪区逐字节一致，`--full` 保留旧完整页作对照。
+**Phase 3 已完成；Vue 显示真实 Rust 视口，页签、键盘和基础变换已接入 CoreSession。
 Phase 0 结果见 [tauri-spike.md](./tauri-spike.md)。**
 
 ---

@@ -1,10 +1,10 @@
 # Repository Guidelines
 
 > **Scope:** `graphics-lab-tauri` worktree, branch `feature/tauri-vue-ui`.
-> **Current state:** Phase 2 complete — core library at `src/src-core/` (**67 tests**),
-> viewport-only `scene/` renderer, legacy `minifb` window behind `legacy-minifb`,
-> and Phase 0 Tauri/Vue shell at `src/src-tauri/` + `src/ui/`.
-> **Next:** Phase 3 Tauri commands/Channel in `docs/Tauri-Vue迁移计划.md`.
+> **Current state:** Phase 3 complete — `CoreSession`/`Command`/`Snapshot`/`Frame`
+> at `src/src-core/src/core/`, Tauri commands and real Rust frames in `src/ui/`;
+> **67 tests**, scene viewport, and legacy `minifb` behind `legacy-minifb`.
+> **Next:** Phase 4 full Vue UI in `docs/Tauri-Vue迁移计划.md`.
 > Old full-page UI remains `src/src-core/src/ui/pages.rs` for `--full` comparison.
 
 ## Project Overview
@@ -83,11 +83,12 @@ Vue Viewport → canvas.putImageData only
 | `src/src-core/` | Rust 核心 crate：`src/bin/` 入口、`src/ui/` 旧界面、`src/render/` 管线、`src/geometry/`/`src/model/` 数学与网格 |
  | `src/src-core/src/ui/` | 旧 Rust 七页界面与字体；Phase 5 删除 |
  | `src/src-core/src/scene/` | Phase 2 视口场景：图元、变换、裁剪、模型、光照、纹理、光追 |
+| `src/src-core/src/core/` | CoreSession、Command、Snapshot、Frame、RenderResult |
 | `src/src-core/src/render/` | 画布、光栅化、着色、纹理、光追；不依赖 `ui` |
 | `src/src-core/src/geometry/` | 二维/三维数学；不依赖 `render`/`ui` |
 | `src/src-core/src/model/` | OBJ 解析、法线补全、程序化球体 |
-| `src/ui/` | Vue 3 + Vite 前端；Phase 0 spike，尚未接管七页 |
-| `src/src-tauri/` | Tauri 2 外壳与命令；Phase 0 spike |
+| `src/ui/` | Vue 3 + Vite 前端；Phase 3 真实视口与基础控制 |
+| `src/src-tauri/` | Tauri 2 外壳与 CoreSession 命令 |
 | `Cargo.toml` | 根 workspace；默认成员为 `src/src-core` |
 | `assets/` | 嵌入的 OBJ/PNG、字体图集、Windows 图标、Blender/图标/字体生成脚本 |
 | `docs/` | 任务书、报告生成脚本、报告资产、迁移计划、历史审查记录 |
@@ -134,7 +135,7 @@ $PY = "D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe"
 blender -b -P assets/blender/make_model.py   # 重新生成 F4 OBJ/PNG/BLEND
 ```
 
-### Phase 0 Tauri/Vue spike (available)
+### Phase 0 / Phase 3 Tauri/Vue (available)
 
 ```powershell
 cd src
@@ -146,8 +147,9 @@ pnpm tauri dev
 
 - 从 `src/` 运行 `pnpm tauri dev`；CLI 已能定位 `src/src-tauri`。
 - 含中文的仓库路径会让 MinGW `dlltool` 失败，必须使用 ASCII `CARGO_TARGET_DIR`。
-- Phase 0 只验证原始字节 Channel、性能和窗口捕获；七页尚未迁移。
-- `pnpm tauri build` 尚未作为 Phase 0 验收项。
+- Phase 3 的 Vue 已显示真实 Rust 视口；页签、数字键和基础变换通过
+  `snapshot`/`dispatch_and_render` 接入 CoreSession。
+- `pnpm tauri build` 尚未作为 Phase 3 验收项。
 
 ## Code Conventions & Common Patterns
 
@@ -196,7 +198,11 @@ pnpm tauri dev
 | `src/src-core/src/bin/legacy.rs` | 旧窗口入口、保存时序、Win32 DPI/图标；`legacy-minifb` |
  | `src/src-core/src/bin/shot.rs` | `--shot` 视口 PPM；`--shot --full` 旧完整页 |
  | `src/src-core/src/scene/mod.rs` | 视口场景入口、裁切矩形与公共绘制辅助 |
- | `src/src-core/src/scene/*.rs` | 七页视口场景拆分 |
+| `src/src-core/src/scene/*.rs` | 七页视口场景拆分 |
+| `src/src-core/src/core/mod.rs` | CoreSession、命令分派与帧生成 |
+| `src/src-core/src/core/{command,state,frame}.rs` | 命令协议、快照与二进制帧 |
+| `src/src-tauri/src/lib.rs` | snapshot / dispatch / dispatch_and_render |
+| `src/ui/src/App.vue` | Vue 真实视口、页签、数字键与基础控制 |
 | `src/src-core/src/ui/app.rs` | `App` 状态、七页分派、键位、二维/三维矩阵、光追缓存 |
 | `src/src-core/src/ui/pages.rs` | 七页画面与当前像素 UI；改文案需重生成字体 |
 | `src/src-core/src/ui/font.rs` / `font_data.rs` | 位图文字；后者生成，勿手改 |
@@ -238,4 +244,5 @@ pnpm tauri dev
 - **Phase 0 QA 已完成:** `Channel<ArrayBuffer>` 原始字节、1005×726 流式 60 帧 40.2 FPS、`PrintWindow` flags 2/3 捕获成功；详见 `docs/tauri-spike.md`。每帧新建 Channel 只有 14.6 FPS，Phase 3 应使用持久 Channel/流式命令。
  - **Phase 1 QA 已完成:** 67 项测试、`--shot` 与 golden 逐字节一致、legacy 窗口启动通过；`src/src-core` 默认 lib 无 `minifb`。
  - **Phase 2 QA 已完成:** `--shot` 默认视口 PPM；与 Phase 1 golden `--viewport` 七页逐字节 PASS；`--shot --full` 旧完整页七页也 PASS。
+- **Phase 3 QA 已完成:** 真实 Rust 视口在 Tauri 中显示；图元画布哈希 `3426596810` 与 golden 一致；页签/数字键、二维旋转、三维旋转和投影切换通过；F7 debug 约 25 s，release 仍需 Phase 5 复测。
 - **尚无 `pnpm test:unit`/Tauri build 验收**；不要声称已通过七页迁移或安装包构建。

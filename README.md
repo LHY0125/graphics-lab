@@ -48,7 +48,7 @@ cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --ful
 
 窗口 1440×960（逻辑布局 960×640，按 1.5 倍物理像素绘制；启动时声明 DPI 感知，
 避免系统二次放大）。页面：`F1` 图元、`F2` 二维变换、`F3` 直线裁剪、`F4` 三维模型、
-`F5` 光照、`F6` 纹理、`F7` 光线跟踪；`S` 保存当前页 PPM，`Esc` 退出。
+ `F5` 光照、`F6` 纹理、`F7` 光线跟踪；`S` 保存当前页 PPM，`Esc` 退出。
 
 - 3D 页：`1/2/3/4` 切换一点／两点／三点透视与正交；`C` 背面剔除，`Z` Z 缓冲，
   `R` 颠倒绘制顺序；方向键与 `J/L` 旋转，`Shift+方向键/JL` 移动任意变换中心，
@@ -58,6 +58,22 @@ cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --ful
   `M` 镜像，`PageUp/PageDown` 错切。
 - 裁剪页：`T` 切换 Cohen–Sutherland 与 Liang–Barsky。
 - 光追页：`1` 开关阴影，`2` 开关反射，`R` 重新渲染。
+
+## Tauri + Vue Phase 3
+
+`src/src-core` 提供 `CoreSession`、命令、快照和原始 RGBA 帧；`src/src-tauri`
+通过 Channel 发送真实视口帧，`src/ui` 的 Vue 页面用 `putImageData` 显示：
+
+```powershell
+cd src
+$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+pnpm install
+pnpm tauri dev
+```
+
+页签或数字键 `1`–`7` 切页；二维/三维变换、裁剪算法、投影、光追开关通过
+`dispatch_and_render` 交给 Rust。Tauri 在中文路径下也需要 ASCII
+`CARGO_TARGET_DIR`。
 
 ## 页面与要求对应
 

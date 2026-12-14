@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "图形学绘制实验台 — Phase 0",
+        "title": "图形学绘制实验台 — Tauri",
         "width": 1440,
         "height": 960,
         "resizable": true,
