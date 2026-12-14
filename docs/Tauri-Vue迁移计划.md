@@ -451,6 +451,30 @@ Vue 只负责把按键映射成 `Command`，不实现变换数学。
 - 性能数据记录到 `docs/tauri-spike.md`；
 - 若 30 FPS 不达标，先确定降分辨率/WebSocket 备选，不继续盲目开发。
 
+### Phase 0.5：配置基线与文档校正
+
+这一阶段先于核心抽取，避免把旧 UI 的硬编码带进新架构。
+
+- **只治理会继续存在的值**：
+  - Rust 核心的窗口/视口尺寸、相机、投影、默认变换、材质、光追参数；
+  - 资产 include 路径、`--shot` 输出目录/文件名；
+  - 前端颜色、间距、圆角、面板宽度、页面元数据。
+- **不治理即将删除的旧 UI 常量**：
+  - `ui/pages.rs` 里 670×484 视口、726 面板起点、各页文字坐标等，会随 Phase 5 删除；
+  - 这些值只在 Phase 2 对照期间保留，不为了“去硬编码”提前抽象。
+- **文档校正**：
+  - 修正 `assets/make_font.py`、`docs/build_report.py` 的本机绝对路径；
+  - 修正 README/AGENTS 中过期的测试数、minifb 描述和命令；
+  - 核对报告封面“作品类型 I类”与任务书分类表；
+  - 迁移完成后统一重写 README、AGENTS、报告正文与七页截图。
+
+**通过条件：**
+
+- 新增的 Rust 核心配置无散落魔法数；
+- Vue 的颜色/间距/布局使用 CSS 变量或单一配置；
+- 脚本与文档不再含用户本机绝对路径；
+- 过期测试数、minifb 说明、报告类别有明确处理结果。
+
 ### Phase 1：核心库抽取
 
 - 新增 `src/lib.rs`；
@@ -585,20 +609,26 @@ Vue 只负责把按键映射成 `Command`，不实现变换数学。
 
 ## 13. 需要你审核确认的决策
 
-1. **UI 范围**：是否同意“Vue 接管全部面板/文字，Rust 只渲染视口”？  
+1. **UI 范围（已确认）**：Vue 接管全部面板/文字，Rust 只渲染视口。
    备选是“Vue 只包一层，仍显示旧 Rust 全帧”，但这样视觉提升有限，不推荐。
 
-2. **技术栈版本**：Tauri 2 + Vue 3 + TypeScript + Vite + pnpm，Windows 优先，是否同意？
+2. **技术栈版本（已确认）**：Tauri 2 + Vue 3 + TypeScript + Vite + pnpm，Windows 优先。
 
-3. **帧传输**：先用 Tauri 2 `Channel<ArrayBuffer>` 原始字节，Phase 0 基准不过再降分辨率/换 WebSocket，是否同意？
+3. **帧传输（已确认）**：先用 Tauri 2 `Channel<ArrayBuffer>` 原始字节，Phase 0 基准不过再降分辨率/换 WebSocket。
 
-4. **`--shot` 的定位**：保留为“只输出视口 PPM”的算法回归工具；完整 UI 截图另走 Playwright/Windows 窗口截图，是否同意？
+4. **`--shot` 的定位（待确认）**：保留为“只输出视口 PPM”的算法回归工具；完整 UI 截图另走 Playwright/Windows 窗口截图。
 
-5. **旧 UI 去留**：Phase 2 暂时保留旧 `ui/pages.rs` 做逐像素对照，Phase 5 删除，是否同意？
+5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `ui/pages.rs` 做逐像素对照，Phase 5 删除。
 
-6. **模型资产**：当前基线只包含机箱模型；SciFiHelmet 位于独立探索分支，本计划**不并入**。是否同意先只迁移 UI，不换模型？
+6. **模型资产（待确认）**：当前基线只包含机箱模型；SciFiHelmet 位于独立探索分支，本计划**不并入**。
 
-7. **报告**：迁移完成后是否同步更新 `docs/` 报告截图与正文？本计划默认在 Phase 5 做，但可以拆出单独任务。
+7. **报告（已确认）**：迁移完成后同步更新 `docs/` 报告截图与正文。
+
+8. **完整 UI 截图方式（待确认）**：用 Windows 窗口捕获抓真实 Tauri 窗口，还是用 Playwright 跑 Vite + mock 后端截图？前者更真实，后者更稳定、可重复。
+
+9. **浏览器保留键（待确认）**：F5 刷新、F12 开发者工具、Ctrl+R 可能被 WebView2 先处理。优先在 Vue `keydown` 中 `preventDefault`；若无效，改用 Tauri 原生菜单 accelerator，或退化为 `Ctrl+1..7`，需要确认可接受。
+
+10. **报告类别（待确认）**：当前封面写 I类；按任务书小型图形绘制程序分类，自编实现应对应 II/IV/VI。需要你或老师确认最终标注。
 
 ---
 
@@ -608,6 +638,8 @@ Vue 只负责把按键映射成 `Command`，不实现变换数学。
 
 ```text
 Phase 0  Spike + 性能基准
+   ↓
+Phase 0.5  配置基线 + 文档校正
    ↓
 Phase 1  核心库抽取 + --shot 回归
    ↓
@@ -623,3 +655,96 @@ Phase 6  收尾
 ```
 
 **当前只创建了分支和本计划，没有安装 Tauri/Vue 依赖，也没有修改任何 Rust 代码。**
+
+---
+
+## 15. 硬编码治理与文档修正（追加要求）
+
+### 15.1 判定标准
+
+只治理以下三类硬编码：
+
+1. **会跨阶段保留的值**：窗口/视口尺寸、相机、投影、默认变换、材质、光追参数、资产路径、输出文件名；
+2. **重复出现的值**：同一颜色、宽度、页面元数据在多处重复；
+3. **用户可调或环境相关的值**：分辨率、输出目录、字体/Blender 路径、保存路径。
+
+不治理：
+
+- 即将随旧 UI 删除的 `ui/pages.rs` 面板坐标（670×484、726、各页文字位置）；
+- 只在一个公式内部出现、已有命名的数学常数；
+- 测试中的临时数据（但资产路径改用 `CARGO_MANIFEST_DIR`）。
+
+### 15.2 Rust 侧
+
+新增/收敛到：
+
+```text
+src/core/config.rs      # 视口比例、默认渲染尺寸、窗口约束
+src/core/defaults.rs    # 变换/材质/光追默认值
+src/core/paths.rs       # 资产清单、--shot 输出模式
+src/scene/style.rs      # 网格/坐标轴/背景等场景颜色
+```
+
+要求：
+
+- `assets` 的 `include_str!` / `include_bytes!` 统一通过 `CARGO_MANIFEST_DIR` 定位；
+- `--shot` 支持 `--out-dir`、`--size`，默认值只定义一次；
+- `Path::new(".")`、`graphics-lab-page{}.ppm` 等输出约定移入配置/CLI；
+- 页面场景函数只接收 `width/height/state`，不再读取全局布局常量；
+- 测试输出到临时目录，不依赖当前工作目录；
+- Tauri 窗口尺寸以 `tauri.conf.json` 为唯一来源，Rust 不再重复定义窗口尺寸。
+
+### 15.3 Vue 侧
+
+- 颜色、间距、圆角、阴影、面板宽度使用 `src/styles/tokens.css` 的 CSS 变量；
+- 页面标题、说明、快捷键提示集中在 `src/config/pages.ts`；
+- 不在组件模板里散落十六进制颜色和魔法间距；
+- 视口比例、最小/最大渲染尺寸集中在 `src/config/viewport.ts`；
+- Rust 的页面 ID/状态是唯一事实源，Vue 只维护展示文案，不复制算法参数。
+
+### 15.4 文档修正
+
+**Phase 0.5 立即修正：**
+
+- `assets/make_font.py`：移除本机 Python 绝对路径和 `C:/Windows` 字体硬编码，改为 `--font`/`WINDIR`；
+- `docs/build_report.py`：移除本机 Python 绝对路径；
+- `README.md`、`AGENTS.md`：测试数从 61 改为当前 67；标注 minifb 说明将在迁移后替换；
+- 报告封面“作品类型 I类”与任务书分类表核对；小型图形绘制程序的自编实现对应 II/IV/VI 档，I 类对应 OpenGL，提交前必须确认。
+
+**Phase 5 统一重写：**
+
+- README/AGENTS 的架构、命令、依赖、目录结构；
+- 报告正文中的 minifb、窗口尺寸、测试数、前后端职责；
+- 七页截图改为新 Tauri + Vue 界面；
+- 重新运行 `docs/build_report.py` 生成 DOCX/PDF，检查目录页数与图表编号；
+- 任务书 DOCX 保持原样，不改写。
+
+### 15.5 检查方式
+
+```bash
+# 脚本/文档中的本机绝对路径
+rg -n 'D:/|C:/' assets/make_font.py docs/build_report.py README.md AGENTS.md
+
+# Rust 中重复的视口/窗口魔法数（应只剩配置处）
+rg -n '670|484|1005|726|202|1440|960' src
+
+# 过期说明
+rg -n '61 项|61项|minifb' README.md AGENTS.md docs/report
+
+# 前端散落颜色（应使用 CSS 变量）
+rg -n '#[0-9a-fA-F]{6}' ui/src
+```
+
+检查结果需在 Phase 0.5 和 Phase 5 的提交说明中记录。
+
+### 15.6 文档类别问题
+
+任务书对“小型图形绘制程序”的分类是：
+
+| 内容 | OpenGL 实现 | 自编代码实现 |
+|---|---|---|
+| 1–6 项 | I：及格 | II：中等 |
+| 1–10 项 | III：中等 | IV：良好 |
+| 1–14 项 | V：良好 | VI：优秀 |
+
+当前报告封面写“作品类型 I类”。如果按“自编代码实现”提交，这个标注与实现方式不一致。**这是提交前必须确认的文档问题，不只是文字美化。**
