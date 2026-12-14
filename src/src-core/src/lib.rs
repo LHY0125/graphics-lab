@@ -4,6 +4,7 @@
 //! 旧 `minifb` 窗口与 Rust 位图 UI 已在 Phase 5 删除。
 
 pub mod app;
+pub mod config;
 pub mod core;
 pub mod geometry;
 pub mod model;

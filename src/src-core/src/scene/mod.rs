@@ -1,10 +1,13 @@
 //! 只绘制视口场景：不画页眉、页脚、右侧面板和键位提示。
 //!
-//! Phase 2 暂时复用旧 UI 的坐标（视口左上角约 32,84）并在完整 960×640
-//! 画布上绘制，再由 [`render_viewport`] 裁出视口。这样 `--shot` 可以和
-//! Phase 1 golden 逐字节比较；Phase 3 再把场景改成直接输出视口帧。
+//! 场景仍按统一的逻辑布局绘制到 960×640 画布，再由 [`render_viewport`]
+//! 裁出视口；布局尺寸集中在 `config`，`--shot` 与 golden 做逐字节比较。
 
-use crate::app::{App, HEIGHT, UI_SCALE, WIDTH};
+use crate::app::App;
+use crate::config::{
+    GRID_HEIGHT, MODEL_VIEWPORT_TOP, PANEL_HEIGHT, PANEL_WIDTH, UI_SCALE, VIEWPORT_LEFT,
+    VIEWPORT_TOP,
+};
 use crate::geometry::geom3d::Mat4;
 use crate::render::canvas::Canvas;
 
@@ -43,7 +46,11 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas) {
 pub fn render(app: &mut App, page: usize) -> Canvas {
     app.set_mode(page);
     app.ensure_raytrace();
-    let mut canvas = Canvas::new_scaled(WIDTH, HEIGHT, UI_SCALE);
+    let mut canvas = Canvas::new_scaled(
+        crate::config::LOGICAL_WIDTH,
+        crate::config::LOGICAL_HEIGHT,
+        UI_SCALE,
+    );
     draw(app, &mut canvas);
     canvas
 }
@@ -58,9 +65,24 @@ pub fn render_viewport(app: &mut App, page: usize) -> Canvas {
 /// 旧 UI 七页视口的物理像素矩形（x, y, width, height）。
 fn viewport_rect(page: usize) -> (usize, usize, usize, usize) {
     let (left, top, logical_w, logical_h) = match page {
-        3 => (32.0, 80.0, 670.0, 484.0),
-        6 => (32.0, 84.0, 670.0, 478.0),
-        _ => (32.0, 84.0, 670.0, 484.0),
+        3 => (
+            VIEWPORT_LEFT,
+            MODEL_VIEWPORT_TOP,
+            PANEL_WIDTH as f64,
+            PANEL_HEIGHT as f64,
+        ),
+        6 => (
+            VIEWPORT_LEFT,
+            VIEWPORT_TOP,
+            PANEL_WIDTH as f64,
+            GRID_HEIGHT as f64,
+        ),
+        _ => (
+            VIEWPORT_LEFT,
+            VIEWPORT_TOP,
+            PANEL_WIDTH as f64,
+            PANEL_HEIGHT as f64,
+        ),
     };
     (
         (left * UI_SCALE).round() as usize,
@@ -72,11 +94,15 @@ fn viewport_rect(page: usize) -> (usize, usize, usize, usize) {
 
 /// 光照/纹理页共用的暗色舞台、相机与深度清理。
 fn sphere_stage(app: &mut App, canvas: &mut Canvas) -> (Mat4, [f64; 3]) {
-    let (left, top) = (32, 84);
-    canvas.fill_rect(left, top, 670, 484, 0x000A0E16);
-    canvas.line([left, top + 400], [left + 669, top + 400], COLOR_GRID);
+    let (left, top) = (VIEWPORT_LEFT as i32, VIEWPORT_TOP as i32);
+    canvas.fill_rect(left, top, PANEL_WIDTH, PANEL_HEIGHT, 0x000A0E16);
+    canvas.line(
+        [left, top + 400],
+        [left + PANEL_WIDTH as i32 - 1, top + 400],
+        COLOR_GRID,
+    );
     let eye = [0.0, 0.0, 7.6];
-    let aspect = 670.0 / 484.0;
+    let aspect = PANEL_WIDTH as f64 / PANEL_HEIGHT as f64;
     let view = Mat4::look_at(eye, [0.0, 0.0, 0.0]);
     let projection = Mat4::perspective(40_f64.to_radians(), aspect, 0.1, 100.0);
     app.rasterizer.clear_depth();

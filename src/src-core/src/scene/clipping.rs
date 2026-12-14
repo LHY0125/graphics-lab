@@ -4,8 +4,8 @@ use crate::geometry::geom2d;
 /// 页 3：同一组线段分别用两种算法裁剪，灰线为裁剪前。
 pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
     let (left, top) = (32, 84);
-    canvas.fill_rect(left, top, 670, 478, 0x000C111A);
-    grid(canvas, left, top, 670, 478);
+    canvas.fill_rect(left, top, PANEL_WIDTH, GRID_HEIGHT, 0x000C111A);
+    grid(canvas, left, top, PANEL_WIDTH as i32, GRID_HEIGHT as i32);
     let rect = geom2d::Rect::new(175., 190., 495., 390.);
     let corners = [[175., 190.], [495., 190.], [495., 390.], [175., 390.]];
     for (i, corner) in corners.iter().copied().enumerate() {

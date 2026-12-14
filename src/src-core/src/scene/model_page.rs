@@ -7,7 +7,7 @@ use crate::render::shade::{Material, Shading, Texture};
 /// 页 4：Blender 导出的 OBJ 与 PNG 贴图走完整三维管线。
 pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
     let (left, top) = (32, 80);
-    let (view_w, view_h) = (670_usize, 484_usize);
+    let (view_w, view_h) = (PANEL_WIDTH, PANEL_HEIGHT);
     canvas.fill_rect(left, top, view_w, view_h, 0x000C111A);
     grid(canvas, left, top, view_w as i32, view_h as i32);
 

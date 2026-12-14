@@ -2,10 +2,10 @@
 """生成《计算机图形学》课程考查报告（小型图形绘制程序）。
 
 运行：
-    D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe docs/build_report.py
+    python docs/build_report.py
 
 依赖：python-docx、Pillow、PyMuPDF、pywin32（Word COM 用于更新目录与导出 PDF）。
-图片由 graphics-lab 的 --shot 输出转换而来；流程图源文件为 docs/assets/report/*.drawio，
+七页界面图来自 docs/assets/tauri 的 Tauri + Vue 截图；流程图源文件为 docs/assets/report/*.drawio，
 构建时使用对应的 *.drawio.svg 并通过 Word 嵌入矢量图。
 附录代码按顺序从 docs/代码插入部分.docx 读取，并统一套用 Rust 语法配色；
 行数或内容与 content.py 中的 code_block 不一致时直接报错，避免再次手工插入造成代码错位。

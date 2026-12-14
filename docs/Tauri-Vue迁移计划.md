@@ -649,7 +649,7 @@ Vue 侧实现：
   `--shot` 七页与重新生成的 golden 逐字节 PASS。
 - release 光追：9,374,130 条光线、429.6 ms。
 
-### Phase 6：硬编码治理、文档与报告收尾
+### Phase 6：硬编码治理、文档与报告收尾（已完成）
 
 **先完成迁移，再统一清理；不在 Phase 0–5 做旧 UI 的全量常量重构。**
 
@@ -805,7 +805,7 @@ Phase 0 结果见 [tauri-spike.md](./tauri-spike.md)。**
 新增/收敛到：
 
 ```text
-src/src-core/core/config.rs      # 视口比例、默认渲染尺寸、窗口约束
+src/src-core/src/config.rs      # 视口比例、默认渲染尺寸、窗口约束
 src/src-core/core/defaults.rs    # 变换/材质/光追默认值
 src/src-core/core/paths.rs       # 资产清单、--shot 输出模式
 src/src-core/src/scene/style.rs  # 网格/坐标轴/背景等场景颜色
@@ -866,6 +866,28 @@ rg -n '#[0-9a-fA-F]{6}' src/ui/src
 ```
 
 检查结果需在 Phase 6 的提交说明中记录。
+
+### Phase 6 结果（已完成）
+
+- Rust 尺寸、面板、视口与 shot 页面清单集中到 `src/src-core/src/config.rs`；
+  `--shot` 新增 `--out-dir`，默认值只定义一次。
+- Vue 颜色全部收进 `styles/tokens.css`，组件不再散落十六进制颜色；
+  `style.css` 只引用 CSS 变量。
+- `docs/build_report.py` 去除本机 Python 绝对路径；`docs/qa/capture_ui.mjs`
+  支持 `CDP_ENDPOINT` / `CAPTURE_OUT` 环境变量。
+- 七页报告图替换为 `docs/assets/tauri` 的真实 Tauri/Vue 截图；
+  图2-1 更新为 Vue → Tauri → CoreSession → scene → Canvas 数据流，
+  图2-2 更新为 1005×726 RGBA 帧。
+- 报告重建为 28 页，目录 1 页；封面、模板 docx、作品类别未改。
+- 最终验证：66 项 Rust 测试、7 项 Vitest、clippy、fmt、Tauri check、
+  `--shot` 七页 PASS、NSIS 4.80 MiB 安装/启动/卸载通过。
+
+**扫描结果：**
+
+- `1005/726/960/670/484` 只出现在 `config.rs`（scene 仅剩注释）。
+- 十六进制颜色只出现在 `tokens.css`。
+- `docs/build_report.py`、`capture_ui.mjs`、README、AGENTS 无本机绝对路径。
+- 未发现“61 项”、`legacy-minifb`、`--full`、`make_font` 的过期说明。
 
 ### 15.6 报告范围
 

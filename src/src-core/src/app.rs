@@ -8,15 +8,7 @@ use crate::model::mesh::Mesh;
 use crate::render::pipeline::Rasterizer;
 use crate::render::raytrace;
 
-pub(crate) const WIDTH: usize = 960;
-pub(crate) const HEIGHT: usize = 640;
-/// 逻辑布局到物理像素的统一倍率；1440×960 窗口在高 DPI 下仍按物理像素绘制。
-pub(crate) const UI_SCALE: f64 = 1.5;
-/// 光线跟踪页的渲染分辨率，与左侧视口一致。
-pub(crate) const RT_WIDTH: usize = 670;
-pub(crate) const RT_HEIGHT: usize = 478;
-pub(crate) const RT_PIXEL_WIDTH: usize = 1005;
-pub(crate) const RT_PIXEL_HEIGHT: usize = 717;
+use crate::config::{RT_VIEWPORT_HEIGHT, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 
 /// 一点、两点、三点透视与正交投影。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -67,7 +59,7 @@ impl App {
     /// 并写入七页演示的默认相机、变换和光追参数。
     pub fn new() -> Self {
         Self {
-            rasterizer: Rasterizer::new(1005, 726),
+            rasterizer: Rasterizer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
             model: Mesh::from_obj(include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../assets/blender_model.obj"
@@ -106,8 +98,8 @@ impl App {
     pub(crate) fn ensure_raytrace(&mut self) {
         if self.mode == 6 && self.rt_image.is_none() {
             let (image, stats) = raytrace::render(
-                RT_PIXEL_WIDTH,
-                RT_PIXEL_HEIGHT,
+                VIEWPORT_WIDTH,
+                RT_VIEWPORT_HEIGHT,
                 self.rt_shadows,
                 self.rt_reflections,
                 self.rt_samples,

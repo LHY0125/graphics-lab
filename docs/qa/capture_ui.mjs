@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const outDir = path.resolve("docs/assets/tauri");
+const outDir = path.resolve(process.env.CAPTURE_OUT ?? "docs/assets/tauri");
 const endpoint = process.env.CDP_ENDPOINT ?? "http://127.0.0.1:9222";
 const targets = await (await fetch(`${endpoint}/json`)).json();
 const target = targets.find((entry) => entry.type === "page" && (entry.url.includes("tauri.localhost") || entry.url.includes(":1420")));

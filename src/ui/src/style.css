@@ -14,23 +14,23 @@ body {
   min-width: 960px;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 18% 0%, #17324a 0, transparent 42%),
-    radial-gradient(circle at 92% 12%, #1b2438 0, transparent 36%),
+    radial-gradient(circle at 18% 0%, var(--glow-1) 0, transparent 42%),
+    radial-gradient(circle at 92% 12%, var(--glow-2) 0, transparent 36%),
     var(--bg);
 }
 
 button {
   cursor: pointer;
-  border: 1px solid #2f6e8e;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
   padding: 8px 12px;
-  background: #123044;
-  color: #d9f4ff;
+  background: var(--accent-soft);
+  color: var(--text-strong);
   font: inherit;
 }
 
 button:hover:not(:disabled) {
-  background: #19445d;
+  background: var(--accent-soft-2);
 }
 
 button:disabled {
@@ -39,9 +39,9 @@ button:disabled {
 }
 
 button.secondary {
-  border-color: #3a4c63;
-  background: #131d2b;
-  color: #aebfd2;
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+  color: var(--muted-2);
 }
 
 .shell {
@@ -109,7 +109,7 @@ h3 {
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  color: #9fb2c8;
+  color: var(--muted-3);
   font-size: 12px;
 }
 
@@ -124,16 +124,16 @@ h3 {
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  border-color: #26384f;
-  background: #101a28;
-  color: #90a5bb;
+  border-color: var(--border-soft);
+  background: var(--panel-3);
+  color: var(--muted-4);
   font-size: 12px;
 }
 
 .tabs button.active {
   border-color: var(--accent);
-  background: #13364a;
-  color: #e7f9ff;
+  background: var(--accent-soft-3);
+  color: var(--text-bright);
 }
 
 .tab-index {
@@ -142,7 +142,7 @@ h3 {
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  background: #0a111c;
+  background: var(--bg-deep);
   color: var(--accent);
   font-size: 11px;
 }
@@ -160,7 +160,7 @@ h3 {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #060a10;
+  background: var(--bg-black);
   box-shadow: 0 22px 60px rgb(0 0 0 / 32%);
 }
 
@@ -169,10 +169,10 @@ h3 {
   top: 10px;
   right: 12px;
   padding: 4px 8px;
-  border: 1px solid #2b4058;
+  border: 1px solid var(--border-strong-2);
   border-radius: 6px;
   background: rgb(6 10 16 / 78%);
-  color: #9fb2c8;
+  color: var(--muted-3);
   font-size: 11px;
 }
 
@@ -195,7 +195,7 @@ canvas {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: linear-gradient(180deg, #101c2c 0%, #0d1724 100%);
+  background: linear-gradient(180deg, var(--gradient-top) 0%, var(--gradient-bottom) 100%);
 }
 
 .panel-header {
@@ -277,15 +277,15 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-color: #26384f;
-  background: #0c1623;
-  color: #9fb2c8;
+  border-color: var(--border-soft);
+  background: var(--panel-4);
+  color: var(--muted-3);
   font-size: 12px;
 }
 
 .toggle-row.on {
-  border-color: #3b8da9;
-  color: #dff7ff;
+  border-color: var(--accent-line-2);
+  color: var(--text-strong-2);
 }
 
 .switch {
@@ -295,19 +295,19 @@ canvas {
   align-items: center;
   padding: 2px;
   border-radius: 999px;
-  background: #1b2a3c;
+  background: var(--toggle-off);
 }
 
 .switch i {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #6f8399;
+  background: var(--toggle-muted);
   transition: transform 120ms ease, background 120ms ease;
 }
 
 .toggle-row.on .switch {
-  background: #15516a;
+  background: var(--accent-deep);
 }
 
 .toggle-row.on .switch i {
@@ -319,9 +319,9 @@ canvas {
   display: flex;
   gap: 4px;
   padding: 3px;
-  border: 1px solid #22344a;
+  border: 1px solid var(--border-3);
   border-radius: 9px;
-  background: #0a1320;
+  background: var(--panel-5);
 }
 
 .segmented button {
@@ -334,9 +334,9 @@ canvas {
 }
 
 .segmented button.active {
-  border-color: #3b8da9;
-  background: #123348;
-  color: #e7f9ff;
+  border-color: var(--accent-line-2);
+  background: var(--accent-soft-4);
+  color: var(--text-bright);
 }
 
 .info-card {
@@ -344,9 +344,9 @@ canvas {
   flex-direction: column;
   gap: 2px;
   padding: 9px 10px;
-  border: 1px solid #1f3045;
+  border: 1px solid var(--border-4);
   border-radius: 9px;
-  background: #0b1522;
+  background: var(--button-dark);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
@@ -366,7 +366,7 @@ canvas {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #0b1420;
+  background: var(--panel-6);
   color: var(--muted);
   font-size: 12px;
 }
@@ -377,7 +377,7 @@ canvas {
 
 .hint {
   margin-left: auto;
-  color: #738aa2;
+  color: var(--muted-5);
 }
 
 .error {

@@ -32,7 +32,7 @@ Tauri + Vue 七页真实界面（1800×1200 物理像素，对应 1440×960 逻�
 
 ```powershell
 cd src
-$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+$env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA "graphics-lab-target"
 pnpm install
 pnpm tauri dev            # 开发
 pnpm tauri build          # Windows 安装包/可执行文件
@@ -76,11 +76,16 @@ PNG，不依赖前端 Canvas 导出。
 cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
 ```
 
-输出七页视口 PPM：普通页 1005×726，光追页 1005×717。与
-`docs/qa/golden/` 比较：
+输出七页视口 PPM：普通页 1005×726，光追页 1005×717。可用 `--out-dir` 指定目录：
 
 ```powershell
-python docs/qa/compare_shot.py --current target/phase5-after --viewport
+cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir target/phase6-shot
+```
+
+与 `docs/qa/golden/` 比较：
+
+```powershell
+python docs/qa/compare_shot.py --current target/phase6-shot --viewport
 ```
 
 `--shot` 只用于算法回归，不再生成带面板的完整 UI；完整界面截图由

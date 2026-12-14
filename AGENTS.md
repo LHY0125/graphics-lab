@@ -47,21 +47,22 @@ Vue 控件 / 数字键
 
 ## Key Directories
 
-| 路径 | 作用 |
-|---|---|
-| `src/src-core/src/app.rs` | `App` 渲染状态、投影、二维/三维变换、光追缓存 |
-| `src/src-core/src/core/` | `CoreSession`、`Command`、`Snapshot`、`Frame`、`RenderResult`、统计 |
-| `src/src-core/src/scene/` | 七页视口场景：图元、变换、裁剪、模型、光照、纹理、光追 |
-| `src/src-core/src/render/` | `canvas`、`pipeline`、`shade`、`texture`、`raytrace` |
-| `src/src-core/src/geometry/` | `geom2d`（裁剪/仿射）、`geom3d`（矩阵/LookAt/投影） |
-| `src/src-core/src/model/` | OBJ 解析、属性补全、程序化球体 |
-| `src/src-core/src/bin/shot.rs` | `--shot` 七页视口 PPM |
-| `src/src-tauri/` | Tauri 2 命令、Channel、保存对话框、窗口配置 |
-| `src/ui/` | Vue 3 界面、store、组件、七个页面面板、Vitest |
-| `assets/` | Blender 模型/贴图、程序图标、建模脚本 |
-| `docs/qa/` | golden 视口基线、比较脚本、生成脚本、UI 捕获脚本 |
-| `docs/assets/tauri/` | 七页真实 Tauri + Vue 截图 |
-| `docs/report/` | 报告生成模块；Phase 6 更新正文与截图 |
+
+| 路径                           | 作用                                                                |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `src/src-core/src/app.rs`      | `App` 渲染状态、投影、二维/三维变换、光追缓存                       |
+| `src/src-core/src/core/`       | `CoreSession`、`Command`、`Snapshot`、`Frame`、`RenderResult`、统计 |
+| `src/src-core/src/scene/`      | 七页视口场景：图元、变换、裁剪、模型、光照、纹理、光追              |
+| `src/src-core/src/render/`     | `canvas`、`pipeline`、`shade`、`texture`、`raytrace`                |
+| `src/src-core/src/geometry/`   | `geom2d`（裁剪/仿射）、`geom3d`（矩阵/LookAt/投影）                 |
+| `src/src-core/src/model/`      | OBJ 解析、属性补全、程序化球体                                      |
+| `src/src-core/src/bin/shot.rs` | `--shot` 七页视口 PPM                                               |
+| `src/src-tauri/`               | Tauri 2 命令、Channel、保存对话框、窗口配置                         |
+| `src/ui/`                      | Vue 3 界面、store、组件、七个页面面板、Vitest                       |
+| `assets/`                      | Blender 模型/贴图、程序图标、建模脚本                               |
+| `docs/qa/`                     | golden 视口基线、比较脚本、生成脚本、UI 捕获脚本                    |
+| `docs/assets/tauri/`           | 七页真实 Tauri + Vue 截图                                           |
+| `docs/report/`                 | 报告生成模块；Phase 6 更新正文与截图                                |
 
 ## Development Commands
 
@@ -75,20 +76,20 @@ pnpm --dir ui run test:unit
 pnpm --dir ui build
 
 # 开发运行
-$env:CARGO_TARGET_DIR = "D:/Code/doing_exercises/programs/target/graphics-lab-tauri"
+$env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA "graphics-lab-target"
 pnpm tauri dev
 
 # release 安装包 / 可执行文件
 pnpm tauri build
 
 # 七页视口 PPM 回归
-cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
-python docs/qa/compare_shot.py --current target/phase5-after --viewport
+cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir target/phase6-shot
+python docs/qa/compare_shot.py --current target/phase6-shot --viewport
 ```
 
 中文仓库路径会让 MinGW `dlltool` 失败；Tauri 构建/运行必须设置 ASCII
 `CARGO_TARGET_DIR`。默认产物在
-`D:/Code/doing_exercises/programs/target/graphics-lab-tauri/release/graphics-lab-tauri.exe`。
+`target/graphics-lab-tauri/release/graphics-lab-tauri.exe`（相对 CARGO_TARGET_DIR）。
 
 ## Code Conventions & Common Patterns
 
@@ -112,23 +113,24 @@ python docs/qa/compare_shot.py --current target/phase5-after --viewport
 
 ## Important Files
 
-| 文件 | 职责 |
-|---|---|
-| `src/src-core/src/core/mod.rs` | `CoreSession`、命令分发、快照、帧生成、PNG 保存 |
-| `src/src-core/src/core/frame.rs` | 16 字节头 + RGBA 帧协议与 `RenderResult` |
-| `src/src-core/src/app.rs` | 唯一渲染状态、变换矩阵、光追缓存 |
-| `src/src-core/src/scene/mod.rs` | `render`/`render_viewport`、视口裁切、网格/相机辅助 |
-| `src/src-core/src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲、着色 |
-| `src/src-core/src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射、超采样 |
-| `src/src-tauri/src/lib.rs` | `snapshot`、`dispatch`、`dispatch_and_render`、`save_png` |
-| `src/src-tauri/tauri.conf.json` | 窗口、`frontendDist`、标识符 |
-| `src/ui/src/App.vue` | 页签、视口、面板、键盘、保存入口 |
-| `src/ui/src/stores/scene.ts` | 命令、快照、旧帧丢弃、忙碌/错误状态 |
-| `src/ui/src/lib/backend.ts` | Tauri Channel 与 PNG 保存封装 |
-| `src/ui/src/lib/keyboard.ts` | 数字键、P、Shift 组合、2D/3D 变换键映射 |
-| `docs/qa/compare_shot.py` | 视口 golden 比较 |
-| `docs/qa/capture_ui.mjs` | 七页真实 WebView2 截图 |
-| `docs/qa/golden/` | `primitives`…`raytrace` PNG 与 `golden.sha256` |
+
+| 文件                                  | 职责                                                      |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `src/src-core/src/core/mod.rs`        | `CoreSession`、命令分发、快照、帧生成、PNG 保存           |
+| `src/src-core/src/core/frame.rs`      | 16 字节头 + RGBA 帧协议与 `RenderResult`                  |
+| `src/src-core/src/app.rs`             | 唯一渲染状态、变换矩阵、光追缓存                          |
+| `src/src-core/src/scene/mod.rs`       | `render`/`render_viewport`、视口裁切、网格/相机辅助       |
+| `src/src-core/src/render/pipeline.rs` | 齐次裁剪、透视校正、背面剔除、Z 缓冲、着色                |
+| `src/src-core/src/render/raytrace.rs` | 球体/平面求交、硬阴影、递归反射、超采样                   |
+| `src/src-tauri/src/lib.rs`            | `snapshot`、`dispatch`、`dispatch_and_render`、`save_png` |
+| `src/src-tauri/tauri.conf.json`       | 窗口、`frontendDist`、标识符                              |
+| `src/ui/src/App.vue`                  | 页签、视口、面板、键盘、保存入口                          |
+| `src/ui/src/stores/scene.ts`          | 命令、快照、旧帧丢弃、忙碌/错误状态                       |
+| `src/ui/src/lib/backend.ts`           | Tauri Channel 与 PNG 保存封装                             |
+| `src/ui/src/lib/keyboard.ts`          | 数字键、P、Shift 组合、2D/3D 变换键映射                   |
+| `docs/qa/compare_shot.py`             | 视口 golden 比较                                          |
+| `docs/qa/capture_ui.mjs`              | 七页真实 WebView2 截图                                    |
+| `docs/qa/golden/`                     | `primitives`…`raytrace` PNG 与 `golden.sha256`           |
 
 ## Runtime/Tooling Preferences
 
@@ -139,8 +141,7 @@ python docs/qa/compare_shot.py --current target/phase5-after --viewport
   `src/src-tauri` 依赖 `graphics-lab-core`。
 - **Node/前端**：Node 24 + pnpm 12；Vue 3.5、Vite 8、TypeScript 5.9、
   Vitest 5 + jsdom；锁文件为 `src/pnpm-lock.yaml`。
-- **Python**：`D:/settings/Language/Python/venvs/uv_env/Scripts/python.exe`
-  （Pillow、python-docx、PyMuPDF、pywin32）用于 golden 与报告。
+- **Python**：项目使用的 uv 虚拟环境（Pillow、python-docx、PyMuPDF、pywin32）用于 golden 与报告；用 `uv run python` 或该环境的 `python` 调用。
 - **Blender**：5.3，Scoop 提供；仅重建模型资产时需要。
 
 ## Testing & QA
@@ -156,8 +157,7 @@ python docs/qa/compare_shot.py --current target/phase5-after --viewport
   修改场景算法时先跑测试，再跑比较；有意改画面时用
   `python docs/qa/make_golden.py --source <dir> --viewport` 更新基线并提交。
 - **UI 验证**：启动真实 Tauri 窗口，检查七页、面板、保存对话框；截图用
-  `docs/qa/capture_ui.mjs`（需 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
-  --remote-debugging-port=9222`）。
+  `docs/qa/capture_ui.mjs`（需 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS= --remote-debugging-port=9222`）。
 - **性能基线**：Phase 0 流式 Channel 40.2 FPS；release 光追页约 429.6 ms /
   9,374,130 条光线（当前机器）。
 - **无覆盖率门禁**：不要编造覆盖率数字；新逻辑补针对性测试。
