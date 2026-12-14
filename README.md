@@ -49,7 +49,7 @@ pnpm tauri build          # Windows 安装包/可执行文件
 - 直线裁剪：Cohen–Sutherland / Liang–Barsky。
 - 光照：Flat / Gouraud / Phong 三种固定对照。
 - 纹理：颜色棋盘、正弦凹凸、环境反射三种固定对照。
-- 光追：硬阴影、递归反射、每像素采样、重新渲染。
+- 光追：硬阴影、递归反射、2×2 超采样（每像素 4 条样本）、重新渲染。
 
 快捷键：`1`–`7` 切页，`P` 切换投影，`Shift+1/2` 光追阴影/反射，
 `Shift+5/6/7` 三轴镜像，`C/Z/R` 剔除/深度/反向绘制，`T` 裁剪算法，
@@ -68,19 +68,15 @@ PNG，不依赖前端 Canvas 导出。
 | 4 | Blender 模型（OBJ + 基色/法线/AO/粗糙度/金属度/自发光）、四种投影、消隐 | 4、5、7、8、9、10 |
 | 5 | 同一球体的 Flat / Gouraud / Phong 三种着色 | 11 |
 | 6 | 颜色棋盘、正弦高度场凹凸、环境反射三种纹理 | 12 |
-| 7 | Whitted 光线跟踪、硬阴影、三次递归反射、4× 超采样 | 13、14 |
+| 7 | Whitted 光线跟踪、硬阴影、三次递归反射、2×2 超采样 | 13、14 |
 
 ## 无窗口回归
 
 ```powershell
-cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot
-```
-
-输出七页视口 PPM：普通页 1005×726，光追页 1005×717。可用 `--out-dir` 指定目录：
-
-```powershell
 cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir target/phase6-shot
 ```
+
+输出七页视口 PPM 到 `target/phase6-shot`：普通页 1005×726，光追页 1005×717。
 
 与 `docs/qa/golden/` 比较：
 
@@ -150,9 +146,9 @@ pnpm tauri build                         # release 安装包
 - `docs/计算机图形学考核报告-刘航宇-小型图形绘制程序.docx` / `.pdf`：课程报告。
 - `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
   依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word。
-- `docs/assets/tauri/`：七页 Tauri + Vue 真实界面截图，供 Phase 6 报告重建。
-- `docs/assets/report/`：旧报告截图与流程图源文件；报告更新后改用
-  `docs/assets/tauri/`。
+- `docs/assets/tauri/`：七页 Tauri + Vue 真实界面截图，是报告 UI 图的唯一来源。
+- `docs/assets/report/`：报告流程图源文件（`.drawio`）与导出的
+  `.drawio.svg`；旧报告截图已删除，UI 截图统一使用 `docs/assets/tauri/`。
 
 注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级；本实现未包含
 折射、软阴影等扩展。
