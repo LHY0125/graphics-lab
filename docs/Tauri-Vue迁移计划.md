@@ -1,8 +1,10 @@
 # Tauri + Vue 迁移计划
 
 > 状态：**已完成，已合并到 `main`（PR #1，合并提交 `60e402c`）**
+> **历史迁移记录：**下文保留 Phase 0–6 当时的计划与结果；当前运行、构建和验收以
+> `README.md` 与 `AGENTS.md` 为准。
 > 基线分支：`old/blender-model-pipeline@dcde75f`
-> 开发分支：`feature/tauri-vue-ui`（已合入 `main`）
+> 开发分支：`feature/tauri-vue-ui`（已合入 `main` 并删除）
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
 
 ---
@@ -19,7 +21,7 @@
 完成后应达到：
 
 1. 七个页面（1–7）和现有全部交互能力保留；
-2. 原有 67 项 Rust 测试继续通过；
+2. 迁移前 67 项 Rust 测试继续通过；
 3. 图形算法输出与迁移前一致（同尺寸视口逐像素对比）；
 4. UI 具备现代桌面应用观感：页签、分区面板、滑杆、开关、状态徽标、快捷键提示；
 5. 可打包为 Windows 安装包/可执行文件，仍在离线环境运行。
@@ -39,7 +41,7 @@
 
 ---
 
-## 3. 当前基线
+## 3. 迁移前基线
 
 | 项 | 现状 |
 |---|---|
@@ -50,10 +52,10 @@
 | 状态/输入 | `src/src-core/src/ui/app.rs` 的 `App::update(&Window)` 由 legacy feature 提供 |
 | 算法 | `src/src-core/src/geometry/`、`model/`、`render/` 全部 CPU 实现 |
 | 依赖 | 核心默认 `png`；`minifb` 为可选 `legacy-minifb` 依赖 |
-| 测试 | 67 项 Rust 单测 |
+| 测试 | 迁移前 67 项 Rust 单测 |
 | 无窗口模式 | `graphics-lab-shot --shot` 输出七张 PPM |
 | 回归基线 | `docs/qa/golden/` + `docs/qa/compare_shot.py` |
-| 分支状态 | `feature/tauri-vue-ui` 已完成并合并到 `main` |
+| 分支状态 | `feature/tauri-vue-ui` 已完成、合入 `main` 并删除 |
 
 Phase 1 已保留 `old/blender-model-pipeline` 上已经修复的：
 
@@ -632,7 +634,7 @@ Vue 侧实现：
 
 - 安装包在干净 Windows/WebView2 环境启动；
 - 七页截图已取得（窗口捕获或手工）；
-- 截图文件可用于 Phase 6 报告重建；
+- 截图文件已用于 Phase 6 报告重建；
 - 代码中不再有 minifb 窗口依赖。
 
 **Phase 5 结果（已完成）：**
@@ -722,7 +724,7 @@ Vue 侧实现：
 | WebView2 运行时缺失 | 安装包无法启动 | 打包说明；检测/提示安装 WebView2 |
 | 状态双份导致漂移 | 控件与画面不一致 | Rust 单一状态源；命令返回 Snapshot |
 | 渲染阻塞 UI | 窗口卡顿 | `spawn_blocking`；单飞请求；frame_id 丢弃旧帧 |
-| 迁移误伤算法 | 画面/评分回退 | 视口裁剪区逐像素对比；67 项测试持续跑 |
+| 迁移误伤算法 | 画面/评分回退 | 视口裁剪区逐像素对比；66 项 Rust + 7 项 Vitest 持续跑 |
 | 报告截图管线断裂 | 报告无法更新 | Phase 5 专门处理截图；保留 `--shot` 回归 |
 | 误用 Canvas/WebGL 绘制 | 被认定非自编实现 | 代码审查规则：前端只允许 `putImageData` |
 | Tauri 版本/API 变动 | 构建失败 | 锁定 `pnpm-lock.yaml`/`Cargo.lock`；Spike 先验证 |
@@ -779,8 +781,8 @@ Phase 5  保存/截图/打包/清理旧 UI
 Phase 6  硬编码 + 文档/报告收尾
 ```
 
-**Phase 4 已完成；Vue 七个面板、状态快照、键盘映射与 Vitest 已接入。
-Phase 0 结果见 [tauri-spike.md](./tauri-spike.md)。**
+**Phase 0–6 已完成；最终结果见第 15 节。Phase 0 结果见
+[tauri-spike.md](./tauri-spike.md)。**
 
 ---
 

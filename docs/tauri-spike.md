@@ -3,6 +3,9 @@
 状态：**通过**（2026-12-14）
 范围：只验证 Tauri 2 外壳、Vue 显示、原始字节 Channel、性能与 Windows 捕获；没有迁移七页，也没有改动 Rust 图形算法。
 
+> **历史 Spike 记录：**Phase 0–6 已完成并合入 `main`；下文“下一步”“Phase 6
+> 再决定”等为当时的记录。当前运行、构建与验收以 `README.md` 和 `AGENTS.md` 为准。
+
 ## 环境
 
 | 项 | 值 |
@@ -78,7 +81,8 @@ Rust 命令：
 
 捕获尺寸 `1440×960`。证据：[tauri-spike-window.png](tauri-spike-window.png)。
 
-结论：WebView2 不是必然黑屏；使用 `PrintWindow` flags `2`/`3` 可获得完整界面。Phase 5 仍保留“捕获失败则手工截图”的兜底。
+结论：WebView2 不是必然黑屏；使用 `PrintWindow` flags `2`/`3` 可获得完整界面。
+Phase 5 后续改用 CDP 抓取完整界面（见下节），手工截图仍作为兜底。
 
 ### 4. 工具链问题
 
@@ -91,7 +95,8 @@ Rust 命令：
    pnpm tauri dev
    ```
 
-   这是环境约束，不是最终交付路径；Phase 6 再决定是否提供脚本或检测。
+   这是环境约束，不是最终交付路径；当前构建命令统一使用 ASCII
+   `CARGO_TARGET_DIR`，见 `README.md`。
 
 2. **`crate-type` 不能同时保留 `staticlib`/`cdylib`/`rlib`。** Windows GNU 链接时出现
    `too many exported symbols`。桌面 Phase 0 只使用：
@@ -136,7 +141,8 @@ cargo test
 - [x] Windows `PrintWindow` 可捕获 WebView2 内容；
 - [x] 记录中文路径与 `crate-type` 两个工具链坑。
 
-下一步：Phase 1 核心库抽取，先建立像素 golden 基线，再按 `legacy-minifb` 边界拆旧入口。
+后续已完成：Phase 1 核心库抽取并建立像素 golden 基线；当前实现见
+`README.md` 与 `AGENTS.md`。
 
 ## Phase 5 补充（2026-12-14）
 

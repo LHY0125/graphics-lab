@@ -12,7 +12,7 @@
 - Tauri 2 + Vue 3 + TypeScript + Vite 负责窗口、面板、文字、快捷键和像素显示。
 - Vue 只用 Canvas `putImageData` 显示 Rust 的 RGBA 帧；不使用 WebGL、Canvas 2D 图元
   绘制、Three.js 或游戏引擎。
-- **`feature/tauri-vue-ui` 是本次迁移的开发分支，其内容已合并到 `main`。**
+- **`feature/tauri-vue-ui` 是本次迁移的开发分支，其内容已合并到 `main` 并删除。**
   旧 `minifb` 位图窗口只存在于历史提交，不是当前实现；不要恢复 `minifb`、旧 `ui::pages`
   或字体图集。
 - 七页报告截图和最终报告已生成；报告构建使用 `docs/assets/tauri/` 的真实界面截图。
@@ -229,6 +229,6 @@ python docs/build_report.py
 - 报告公式使用 Word OMML 对象，不用纯文本上下标。
 - 不把 `minifb`、旧 Rust 位图 UI、字体图集或旧 `ui::pages` 重新带回当前分支。
 - 不在 Vue 中实现图形算法，不用 WebGL/Canvas 2D 绕过 Rust。
-- 当前开发/审查以 `main` 的 Tauri + Vue 实现为准；`feature/tauri-vue-ui` 是已合并的
-  迁移开发分支，不再作为唯一代码来源。
+- 当前开发/审查以 `main` 的 Tauri + Vue 实现为准；`feature/tauri-vue-ui` 是已合并并
+  删除的迁移开发分支，不再作为代码来源。
 - 提交信息用中文 Conventional Commits（`feat:`、`fix:`、`refactor:`、`chore:`）。

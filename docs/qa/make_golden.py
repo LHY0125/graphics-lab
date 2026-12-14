@@ -1,7 +1,7 @@
-"""从迁移前的七页 --shot PPM 生成视口 golden 基线。
+"""从当前七页 --shot 视口 PPM 生成 golden 基线。
 
 用法：
-    python docs/qa/make_golden.py --source target/phase1-before --out docs/qa/golden
+    python docs/qa/make_golden.py --source target/phase6-shot --out docs/qa/golden --viewport
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ CROPS = {
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", type=Path, default=Path("target/phase1-before"))
+    parser.add_argument("--source", type=Path, default=Path("target/phase6-shot"))
     parser.add_argument("--out", type=Path, default=Path("docs/qa/golden"))
     parser.add_argument("--viewport", action="store_true", help="输入已是视口 PPM，不再裁剪")
     args = parser.parse_args()
