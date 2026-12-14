@@ -1,7 +1,7 @@
 # Tauri + Vue 迁移计划
 
 > 状态：**已完成，已合并到 `main`（PR #1，合并提交 `60e402c`）**
-> 基线分支：`feature/blender-model-pipeline@dcde75f`
+> 基线分支：`old/blender-model-pipeline@dcde75f`
 > 开发分支：`feature/tauri-vue-ui`（已合入 `main`）
 > 原则：**Rust 继续完成全部图形算法；Vue 只负责界面、控件与像素显示。**
 
@@ -55,7 +55,7 @@
 | 回归基线 | `docs/qa/golden/` + `docs/qa/compare_shot.py` |
 | 分支状态 | `feature/tauri-vue-ui` 已完成并合并到 `main` |
 
-Phase 1 已保留 `feature/blender-model-pipeline` 上已经修复的：
+Phase 1 已保留 `old/blender-model-pipeline` 上已经修复的：
 
 - 保存时序；
 - OBJ 缺失法线的 UV 接缝；
@@ -276,7 +276,7 @@ pub struct Frame {
 
 ### 6.5 像素回归基线
 
-- 在 Phase 1 动手前，从 `feature/blender-model-pipeline@dcde75f` 的 `--shot` 生成七页 1440×960 PPM；
+- 在 Phase 1 动手前，从 `old/blender-model-pipeline@dcde75f` 的 `--shot` 生成七页 1440×960 PPM；
 - 按页面裁出旧视口并保存为 PNG，提交到 `docs/qa/golden/`：
   - P1–P3、P5–P6：物理矩形 `(48,126,1005,726)`；
   - P4 模型页：物理矩形 `(48,120,1005,726)`；
@@ -743,7 +743,7 @@ Vue 侧实现：
 
 5. **旧 UI 去留（已确认）**：Phase 2 暂时保留旧 `src/src-core/src/ui/pages.rs` 做逐像素对照，Phase 5 删除。
 
-6. **模型资产（已确认）**：本次只迁移 `feature/blender-model-pipeline`，不涉及 `explore/blender-model-upgrade`，不并入 SciFiHelmet。
+6. **模型资产（已确认）**：本次只迁移 `old/blender-model-pipeline`，不涉及 `old/blender-model-upgrade`，不并入 SciFiHelmet。
 
 7. **报告（已确认）**：迁移完成后只更新 Python 脚本生成的报告正文、表格、图注和 PDF；封面与模板 docx 不动。
 
