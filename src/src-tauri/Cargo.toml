@@ -2,7 +2,7 @@
 name = "graphics-lab-tauri"
 version = "0.1.0"
 edition = "2021"
-description = "图形学绘制实验台 Tauri 外壳（Phase 0 spike）"
+description = "图形学绘制实验台 Tauri 桌面外壳"
 
 [lib]
 name = "graphics_lab_tauri_lib"
