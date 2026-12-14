@@ -23,14 +23,27 @@ describe("scene command mapping", () => {
     expect(commandForKey("ArrowRight", 1)).toEqual({
       kind: "nudge2d",
       field: "angle",
-      delta: 0.08,
+      delta: 0.03,
     });
     expect(commandForKey("ArrowUp", 3)).toEqual({
       kind: "nudge3d",
       field: "rotationX",
-      delta: -0.08,
+      delta: -0.025,
     });
     expect(commandForKey("Escape", 1)).toBeNull();
+  });
+
+  it("maps shifted mirror and clipping shortcuts", () => {
+    expect(commandForKey("5", 3, undefined, true)).toEqual({
+      kind: "setMirror3d",
+      axis: 0,
+      value: true,
+    });
+    expect(commandForKey("t", 2)).toEqual({
+      kind: "setFlag",
+      flag: "clipTest",
+      value: true,
+    });
   });
 
   it("ignores shortcuts while an input is focused", () => {

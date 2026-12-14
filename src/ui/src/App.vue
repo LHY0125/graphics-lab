@@ -34,7 +34,7 @@ function onSelect(next: Page): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (isEditableTarget(event.target) || busy.value) return;
-  const command = commandForKey(event.key, page.value);
+  const command = commandForKey(event.key, page.value, snapshot.value ?? undefined, event.shiftKey);
   if (!command) return;
   event.preventDefault();
   void run(command);

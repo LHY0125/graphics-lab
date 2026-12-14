@@ -13,4 +13,4 @@ export const PAGE_META: Record<Page, { title: string; subtitle: string }> = {
 };
 
 export const KEY_HINTS =
-  "数字键 1–7 切页；二维/三维页方向键也可调整；命令行输入时快捷键暂停。";
+  "1–7 切页 · P 投影 · Shift+1/2 光追 · Shift+5/6/7 镜像 · 输入框聚焦时快捷键暂停";

@@ -614,8 +614,9 @@ Vue 侧实现：
   镜像/错切、投影、消隐开关、裁剪算法、光追阴影/反射/采样全部有控件；
 - 光照/纹理页没有可调状态，因此只展示三种固定对照卡片，不添加假控件；
 - `stores/scene.ts` 负责命令、`frame_id` 旧帧丢弃、错误和忙碌状态；
-  `lib/keyboard.ts` 负责数字键与方向键映射；输入框聚焦时不触发全局快捷键；
-- `vitest.config.ts` 使用 jsdom；`pnpm --dir ui run test:unit` 的 5 项测试通过；
+  `lib/keyboard.ts` 覆盖数字键、P 投影、Shift+1/2 光追、Shift+5/6/7 镜像、
+  2D/3D 平移缩放错切与 C/Z/R/T 开关；输入框聚焦时不触发全局快捷键；
+- `vitest.config.ts` 使用 jsdom；`pnpm --dir ui run test:unit` 的 6 项测试通过；
   `pnpm --dir ui build` 通过；CDP 截图确认 1440×960 布局与面板完整。
 
 ### Phase 5：保存、截图、打包

@@ -241,7 +241,7 @@ pnpm tauri dev
 
 ## Testing & QA
 
-- **Framework:** Rust 内置测试（核心包 67 项）；Vue 使用 Vitest 5 + jsdom（5 项）；没有统一覆盖率门禁。
+- **Framework:** Rust 内置测试（核心包 67 项）；Vue 使用 Vitest 5 + jsdom（6 项）；没有统一覆盖率门禁。
 - **Run:** `cargo test -p graphics-lab-core`；`pnpm --dir ui run test:unit`；Tauri 外壳用 `cargo test -p graphics-lab-tauri`（需 ASCII `CARGO_TARGET_DIR`）。提交前同时跑 `cargo clippy -p graphics-lab-core --all-targets -- -D warnings` 与 `cargo fmt --all --check`。
 - **No coverage gate:** 不要编造覆盖率数字；新增逻辑补针对性的单元测试，尤其是退化输入、边界、错误路径。
 - **Render changes:** `cargo test -p graphics-lab-core` + `graphics-lab-shot --shot` 视口七页；同参数/同尺寸下应与 `docs/qa/golden/` 逐字节一致（有意改文案/布局时改为目视检查并更新 golden）。用 `docs/qa/compare_shot.py --current <dir> --viewport` 比较。
@@ -252,5 +252,5 @@ pnpm tauri dev
  - **Phase 1 QA 已完成:** 67 项测试、`--shot` 与 golden 逐字节一致、legacy 窗口启动通过；`src/src-core` 默认 lib 无 `minifb`。
  - **Phase 2 QA 已完成:** `--shot` 默认视口 PPM；与 Phase 1 golden `--viewport` 七页逐字节 PASS；`--shot --full` 旧完整页七页也 PASS。
 - **Phase 3 QA 已完成:** 真实 Rust 视口在 Tauri 中显示；图元画布哈希 `3426596810` 与 golden 一致；页签/数字键、二维旋转、三维旋转和投影切换通过；F7 debug 约 25 s，release 仍需 Phase 5 复测。
-- **Phase 4 QA 已完成:** 七个 Vue 面板、13 个模型页滑杆、命令/store/键盘与 Vitest 5 项通过；CDP 截图确认 1440×960 布局完整。
+- **Phase 4 QA 已完成:** 七个 Vue 面板、13 个模型页滑杆、完整快捷键、store 与 Vitest 6 项通过；CDP 截图确认 1440×960 布局完整。
 - **尚无 Tauri build/安装包验收**；不要声称已通过打包或在干净环境启动。
