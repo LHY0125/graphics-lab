@@ -41,6 +41,7 @@ fn main() {
         .status()
         .unwrap_or_else(|error| panic!("无法执行 {compiler}: {error}"));
     assert!(status.success(), "windres 编译图标资源失败");
-    let link_object = std::fs::canonicalize(&object).unwrap_or(object);
-    println!("cargo:rustc-link-arg-bins={}", link_object.display());
+    // OUT_DIR 已是绝对路径；不要 canonicalize，Windows 上它会生成 `\\?\` 前缀，
+    // MinGW ld 会把该前缀误判为相对路径而找不到图标对象。
+    println!("cargo:rustc-link-arg-bins={}", object.display());
 }
