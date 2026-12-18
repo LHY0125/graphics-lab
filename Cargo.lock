@@ -1079,7 +1079,7 @@ dependencies = [
 
 [[package]]
 name = "graphics-lab-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "png 0.17.16",
  "serde",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "graphics-lab-tauri"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "graphics-lab-core",
  "serde",

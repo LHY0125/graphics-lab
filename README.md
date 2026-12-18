@@ -143,6 +143,8 @@ pnpm tauri build                         # release 安装包
 
 GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 `windows-latest` 上运行
 前端单测/构建、Rust 核心测试、库 Clippy、Tauri 编译检查与七页 golden 对比。
+推送 `v*` tag（或手动触发）会运行 `.github/workflows/release.yml`，编译 Tauri
+release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文件。
 
 ## 文档与报告
 

@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Windows GNU · build & release exe
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_TAG: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:EVENT_NAME -eq 'push') { $env:PUSH_TAG } else { $env:INPUT_TAG }
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "Release tag is required"
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+') {
+            throw "Release tag must start with vX.Y.Z: $tag"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "TAG=$tag"
+
+      - name: Validate release tag
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+          $tagExists = [bool](git tag --list $env:TAG)
+          if ($tagExists) {
+            $tagSha = (git rev-list -n 1 $env:TAG).Trim()
+            if ($tagSha -ne $env:GITHUB_SHA) {
+              throw "Tag $env:TAG points to $tagSha, expected $env:GITHUB_SHA"
+            }
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "TAG_EXISTS=$($tagExists.ToString().ToLowerInvariant())"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+          run_install: false
+
+      - name: Set up MSYS2 MinGW
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          release: false
+          update: false
+          install: >-
+            mingw-w64-x86_64-binutils
+            mingw-w64-x86_64-gcc
+
+      - name: Expose MinGW tools in PATH
+        shell: pwsh
+        run: |
+          $mingw = Join-Path '${{ steps.msys2.outputs.msys2-location }}' 'mingw64\bin'
+          $windres = Join-Path $mingw 'windres.exe'
+          if (-not (Test-Path $windres)) {
+            throw "windres not found under $mingw"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $mingw
+          & $windres --version | Select-Object -First 1
+
+      - name: Set up Rust GNU toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-gnu
+          components: rustfmt, clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        working-directory: src
+        run: pnpm install --frozen-lockfile
+
+      - name: Run frontend unit tests
+        working-directory: src
+        run: pnpm --dir ui run test:unit
+
+      - name: Build Tauri release bundle
+        working-directory: src
+        run: pnpm tauri build
+
+      - name: Collect release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $roots = @('target', 'src/target', 'src/src-tauri/target') | Where-Object { Test-Path $_ }
+          $setup = Get-ChildItem -Path $roots -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\release\\bundle\\nsis\\.+\.exe$' } |
+            Select-Object -First 1
+          if (-not $setup) {
+            throw "NSIS setup executable not found under $($roots -join ', ')"
+          }
+          Copy-Item -LiteralPath $setup.FullName -Destination (Join-Path 'release-assets' $setup.Name)
+
+          $exe = Get-ChildItem -Path $roots -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object {
+              $_.FullName -match '\\release\\' -and
+              $_.FullName -notmatch '\\(build|deps|bundle)\\' -and
+              $_.Name -notmatch 'setup\.exe$'
+            } |
+            Sort-Object Length -Descending |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "Release executable not found under $($roots -join ', ')"
+          }
+          Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path 'release-assets' $exe.Name)
+
+          Get-ChildItem release-assets -File | ForEach-Object {
+            "{0} ({1:N0} bytes)" -f $_.Name, $_.Length
+          }
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: graphics-lab-windows-x64
+          path: release-assets/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
+          $releaseArgs = @($env:TAG) + $files
+          if ($env:TAG_EXISTS -ne 'true') {
+            $releaseArgs += @('--target', $env:GITHUB_SHA)
+          }
+          $releaseArgs += @(
+            '--repo', $env:GITHUB_REPOSITORY,
+            '--title', "Graphics Lab $env:TAG",
+            '--generate-notes'
+          )
+          & gh release create @releaseArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -221,6 +221,8 @@ python docs/build_report.py
 - **CI**：`.github/workflows/ci.yml` 在 GitHub Actions 的 `windows-latest` 上使用
   GNU Rust 工具链和 MSYS2 MinGW，执行前端单测/构建、核心测试、库 Clippy、Tauri
   编译检查和七页 golden 对比。
+- **发布**：推送 `v*` tag（或手动触发）运行 `.github/workflows/release.yml`；
+  使用 GNU Rust + NSIS 编译 release，上传 NSIS 安装包和可执行文件到 GitHub Release。
 - **无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；Tauri IPC、保存对话框和
   部分 `scene`/`core` 路径仍是手工验证。
 
