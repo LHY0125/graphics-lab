@@ -1,5 +1,6 @@
 export type Page = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export type Projection = "onePoint" | "twoPoint" | "threePoint" | "orthographic";
+export type CameraField = "yaw" | "pitch" | "distance" | "fov";
 export type FlagName = "cull" | "depth" | "reverse" | "clipTest" | "shadows" | "reflections";
 export type Field2d =
   | "angle"
@@ -9,7 +10,8 @@ export type Field2d =
   | "shiftY"
   | "scaleX"
   | "scaleY"
-  | "shear";
+  | "shearXByY"
+  | "shearYByX";
 export type Field3d =
   | "rotationX"
   | "rotationY"
@@ -39,14 +41,20 @@ export type Stats = { rays: number; milliseconds: number };
 export type Snapshot = {
   page: Page;
   projection: Projection;
+  camera: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    fov: number;
+  };
   flags: Flags;
   transform2d: {
     angle: number;
     pivot: [number, number];
     shift: [number, number];
     scale: [number, number];
-    shear: number;
-    mirror: boolean;
+    shear: [number, number];
+    mirror: [boolean, boolean];
   };
   transform3d: {
     rotation: [number, number, number];
@@ -64,15 +72,18 @@ export type Command =
   | { kind: "noop" }
   | { kind: "setPage"; page: Page }
   | { kind: "setProjection"; projection: Projection }
+  | { kind: "alignProjection" }
+  | { kind: "setCamera"; field: CameraField; value: number }
   | { kind: "setFlag"; flag: FlagName; value: boolean }
   | { kind: "nudge2d"; field: Field2d; delta: number }
   | { kind: "set2d"; field: Field2d; value: number }
   | { kind: "nudge3d"; field: Field3d; delta: number }
   | { kind: "set3d"; field: Field3d; value: number }
-  | { kind: "setMirror2d"; value: boolean }
+  | { kind: "setMirror2d"; axis: 0 | 1; value: boolean }
   | { kind: "setMirror3d"; axis: 0 | 1 | 2; value: boolean }
   | { kind: "setRay"; shadows?: boolean; reflections?: boolean; samples?: number }
-  | { kind: "resetView" };
+  | { kind: "loadObj"; path: string }
+  | { kind: "resetPage" };
 
 export type RenderResult = {
   frameId: number;

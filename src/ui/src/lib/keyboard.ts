@@ -54,10 +54,14 @@ export function commandForKey(
     if (key === "u" || key === "U") return { kind: "nudge2d", field: "scaleY", delta: -0.01 };
     if (key === "o" || key === "O") return { kind: "nudge2d", field: "scaleY", delta: 0.01 };
     if (key === "m" || key === "M") {
-      return { kind: "setMirror2d", value: snapshot ? !snapshot.transform2d.mirror : true };
+      return {
+        kind: "setMirror2d",
+        axis: 0,
+        value: snapshot ? !snapshot.transform2d.mirror[0] : true,
+      };
     }
-    if (key === "PageUp") return { kind: "nudge2d", field: "shear", delta: 0.01 };
-    if (key === "PageDown") return { kind: "nudge2d", field: "shear", delta: -0.01 };
+    if (key === "PageUp") return { kind: "nudge2d", field: "shearXByY", delta: 0.01 };
+    if (key === "PageDown") return { kind: "nudge2d", field: "shearXByY", delta: -0.01 };
   }
   if (page === 2 && (key === "t" || key === "T")) {
     return { kind: "setFlag", flag: "clipTest", value: snapshot ? !snapshot.flags.clipTest : true };

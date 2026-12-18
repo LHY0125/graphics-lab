@@ -8,11 +8,21 @@ use crate::app::Projection;
 pub struct Snapshot {
     pub page: u8,
     pub projection: Projection,
+    pub camera: CameraState,
     pub flags: Flags,
     pub transform2d: Transform2d,
     pub transform3d: Transform3d,
     pub ray_samples: usize,
     pub stats: Stats,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameraState {
+    pub yaw: f64,
+    pub pitch: f64,
+    pub distance: f64,
+    pub fov: f64,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -33,8 +43,8 @@ pub struct Transform2d {
     pub pivot: [f64; 2],
     pub shift: [f64; 2],
     pub scale: [f64; 2],
-    pub shear: f64,
-    pub mirror: bool,
+    pub shear: [f64; 2],
+    pub mirror: [bool; 2],
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]

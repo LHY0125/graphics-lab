@@ -16,8 +16,8 @@ function setAngle(value: number): void {
   set2d("angle", (value * Math.PI) / 180);
 }
 
-function setMirror(value: boolean): void {
-  emit("command", { kind: "setMirror2d", value });
+function setMirror(axis: 0 | 1, value: boolean): void {
+  emit("command", { kind: "setMirror2d", axis, value });
 }
 </script>
 
@@ -90,22 +90,39 @@ function setMirror(value: boolean): void {
       />
     </div>
     <SliderRow
-      label="错切"
-      :model-value="snapshot.transform2d.shear"
+      label="错切 X←Y"
+      :model-value="snapshot.transform2d.shear[0]"
       :min="-1"
       :max="1"
       :step="0.02"
       :disabled="disabled"
-      @update="(value) => set2d('shear', value)"
+      @update="(value) => set2d('shearXByY', value)"
     />
-    <ToggleRow
-      label="镜像 X"
-      :model-value="snapshot.transform2d.mirror"
+    <SliderRow
+      label="错切 Y←X"
+      :model-value="snapshot.transform2d.shear[1]"
+      :min="-1"
+      :max="1"
+      :step="0.02"
       :disabled="disabled"
-      @update="setMirror"
+      @update="(value) => set2d('shearYByX', value)"
     />
-    <button type="button" class="secondary" :disabled="disabled" @click="emit('command', { kind: 'resetView' })">
-      重置视图
+    <div class="toggle-grid">
+      <ToggleRow
+        label="镜像 X 轴"
+        :model-value="snapshot.transform2d.mirror[0]"
+        :disabled="disabled"
+        @update="(value) => setMirror(0, value)"
+      />
+      <ToggleRow
+        label="镜像 Y 轴"
+        :model-value="snapshot.transform2d.mirror[1]"
+        :disabled="disabled"
+        @update="(value) => setMirror(1, value)"
+      />
+    </div>
+    <button type="button" class="secondary" :disabled="disabled" @click="emit('command', { kind: 'resetPage' })">
+      重置本页
     </button>
   </div>
 </template>

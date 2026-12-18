@@ -37,7 +37,8 @@ Vue PageTabs / Panel / keyboard
   `App`/`CoreSession`；Vue 只保存用于控件的 `Snapshot`，不复制矩阵或算法参数。
 - 页面 ID 为 `0..=6`，界面标签为 `1..=7`；`App::mode` 与 `Snapshot.page` 使用 0 基。
 - `Command` 是 `kind` 标记的 camelCase JSON；当前有 SetPage、SetFlag、Set2d/3d、
-  SetMirror2d/3d、SetRay、ResetView 等变体。
+  SetMirror2d/3d、SetRay、SetCamera、LoadObj、ResetPage、AlignProjection 等变体；
+  ResetPage 只重置当前页。
 - `Frame` 头为 `GLF2` + `u16 width` + `u16 height` + `u8 format` + `u8 page` +
   `u16 reserved` + `u32 frame_id`（小端，共 16 字节），后接 RGBA8。
 - `dispatch_and_render` 在 `spawn_blocking` 中执行；前端用 `frame_id` 丢弃过期帧，
@@ -81,7 +82,7 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 所有 `pnpm` 命令从 `src/` 执行；`cargo` 命令从仓库根执行。
 
 ```powershell
-# Rust 核心测试：66 项
+# Rust 核心测试：69 项
 cargo test -p graphics-lab-core
 
 # 格式、静态检查、Tauri 编译检查
@@ -197,7 +198,7 @@ python docs/build_report.py
 
 ## Testing & QA
 
-- **Rust**：`cargo test -p graphics-lab-core`，当前 **66 项**内联单元测试。
+- **Rust**：`cargo test -p graphics-lab-core`，当前 **69 项**内联单元测试。
   覆盖矩阵/裁剪/光栅化/OBJ/着色/纹理/光追/场景/PNG 写盘。
 - **Vue**：`pnpm --dir ui run test:unit`，当前 **7 项**；覆盖命令映射、旧帧丢弃、
   快捷键、输入框保护和 PNG 保存调用。
@@ -217,8 +218,11 @@ python docs/build_report.py
 - **报告图片**：七页 UI 图来自 `docs/assets/tauri/`；流程图只用
   `docs/assets/report/*.drawio.svg`，不要手改导出 SVG，`.drawio` 源文件由用户用
   draw.io 重新导出。
-- **无 CI/无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；UI 组件、Tauri IPC、
-  保存对话框和部分 `scene`/`core` 路径仍是手工验证。
+- **CI**：`.github/workflows/ci.yml` 在 GitHub Actions 的 `windows-latest` 上使用
+  GNU Rust 工具链和 MSYS2 MinGW，执行前端单测/构建、核心测试、库 Clippy、Tauri
+  编译检查和七页 golden 对比。
+- **无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；Tauri IPC、保存对话框和
+  部分 `scene`/`core` 路径仍是手工验证。
 
 ## Boundaries & Cautions
 

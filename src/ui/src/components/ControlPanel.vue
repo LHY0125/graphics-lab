@@ -22,7 +22,7 @@ const PANELS: Record<number, Component> = {
 };
 
 const props = defineProps<{ snapshot: Snapshot | null; disabled: boolean }>();
-const emit = defineEmits<{ command: [command: Command] }>();
+const emit = defineEmits<{ command: [command: Command]; openModel: [] }>();
 const meta = computed(() => PAGE_META[props.snapshot?.page ?? 0]);
 const activePanel = computed(() => PANELS[props.snapshot?.page ?? 0]);
 </script>
@@ -41,6 +41,7 @@ const activePanel = computed(() => PANELS[props.snapshot?.page ?? 0]);
       :snapshot="snapshot"
       :disabled="disabled"
       @command="emit('command', $event)"
+      @open-model="emit('openModel')"
     />
   </aside>
 </template>

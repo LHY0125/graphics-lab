@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SliderRow from "../components/SliderRow.vue";
 import ToggleRow from "../components/ToggleRow.vue";
-import type { Command, Field3d, Projection, Snapshot } from "../types";
+import type { CameraField, Command, Field3d, Projection, Snapshot } from "../types";
 
 const PROJECTION_LABELS: Record<Projection, string> = {
   onePoint: "一点",
@@ -11,7 +11,7 @@ const PROJECTION_LABELS: Record<Projection, string> = {
 };
 
 const props = defineProps<{ snapshot: Snapshot; disabled: boolean }>();
-const emit = defineEmits<{ command: [command: Command] }>();
+const emit = defineEmits<{ command: [command: Command]; openModel: [] }>();
 const rotationFields: Field3d[] = ["rotationX", "rotationY", "rotationZ"];
 
 function set3d(field: Field3d, value: number): void {
@@ -33,6 +33,14 @@ function setFlag(flag: "cull" | "depth" | "reverse", value: boolean): void {
 function setMirror(axis: 0 | 1 | 2, value: boolean): void {
   emit("command", { kind: "setMirror3d", axis, value });
 }
+
+function setCamera(field: CameraField, value: number): void {
+  emit("command", { kind: "setCamera", field, value });
+}
+
+function setCameraAngle(field: "yaw" | "pitch", degrees: number): void {
+  setCamera(field, (degrees * Math.PI) / 180);
+}
 </script>
 
 <template>
@@ -48,6 +56,50 @@ function setMirror(axis: 0 | 1 | 2, value: boolean): void {
       >
         {{ PROJECTION_LABELS[projection] }}
       </button>
+    </div>
+    <p class="panel-note">切换投影会重置相机并对齐模型轴；手动调整后可点“对齐投影轴”恢复模型旋转。</p>
+
+    <h3>观察相机</h3>
+    <div class="control-grid">
+      <SliderRow
+        label="偏航"
+        unit="°"
+        :model-value="(props.snapshot.camera.yaw * 180) / Math.PI"
+        :min="-180"
+        :max="180"
+        :step="1"
+        :disabled="disabled"
+        @update="(value) => setCameraAngle('yaw', value)"
+      />
+      <SliderRow
+        label="俯仰"
+        unit="°"
+        :model-value="(props.snapshot.camera.pitch * 180) / Math.PI"
+        :min="-80"
+        :max="80"
+        :step="1"
+        :disabled="disabled"
+        @update="(value) => setCameraAngle('pitch', value)"
+      />
+      <SliderRow
+        label="距离"
+        :model-value="props.snapshot.camera.distance"
+        :min="2.5"
+        :max="20"
+        :step="0.05"
+        :disabled="disabled"
+        @update="(value) => setCamera('distance', value)"
+      />
+      <SliderRow
+        label="FOV（透视）"
+        unit="°"
+        :model-value="props.snapshot.camera.fov"
+        :min="20"
+        :max="100"
+        :step="1"
+        :disabled="disabled || props.snapshot.projection === 'orthographic'"
+        @update="(value) => setCamera('fov', value)"
+      />
     </div>
 
     <div class="toggle-grid">
@@ -153,8 +205,14 @@ function setMirror(axis: 0 | 1 | 2, value: boolean): void {
       />
     </div>
 
-    <button type="button" class="secondary" :disabled="disabled" @click="emit('command', { kind: 'resetView' })">
-      重置视图
+    <button type="button" class="secondary" :disabled="disabled" @click="emit('openModel')">
+      打开 OBJ…
+    </button>
+    <button type="button" class="secondary" :disabled="disabled" @click="emit('command', { kind: 'alignProjection' })">
+      对齐投影轴
+    </button>
+    <button type="button" class="secondary" :disabled="disabled" @click="emit('command', { kind: 'resetPage' })">
+      重置本页
     </button>
   </div>
 </template>

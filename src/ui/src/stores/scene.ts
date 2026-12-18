@@ -17,6 +17,10 @@ export function commandLabel(command: Command): string {
       return `切换到第 ${command.page + 1} 页`;
     case "setProjection":
       return `投影：${command.projection}`;
+    case "alignProjection":
+      return "已对齐投影轴";
+    case "setCamera":
+      return `观察相机：${command.field}`;
     case "setFlag":
       return `${command.flag} = ${command.value ? "开" : "关"}`;
     case "nudge2d":
@@ -26,13 +30,17 @@ export function commandLabel(command: Command): string {
     case "set3d":
       return `三维 ${command.field}`;
     case "setMirror2d":
-      return command.value ? "二维镜像开" : "二维镜像关";
+      return `二维镜像轴 ${command.axis} ${command.value ? "开" : "关"}`;
     case "setMirror3d":
       return `镜像轴 ${command.axis} ${command.value ? "开" : "关"}`;
     case "setRay":
       return "更新光追参数";
-    case "resetView":
-      return "已重置视图";
+    case "loadObj": {
+      const name = command.path.split(/[\\/]/).pop() || command.path;
+      return `加载 OBJ：${name}`;
+    }
+    case "resetPage":
+      return "已重置本页";
     default:
       return "已重新渲染";
   }
@@ -100,8 +108,8 @@ export function createSceneStore(backend: RenderBackend) {
     return run({ kind: "set3d", field, value });
   }
 
-  function setMirror2d(value: boolean): Promise<boolean> {
-    return run({ kind: "setMirror2d", value });
+  function setMirror2d(axis: 0 | 1, value: boolean): Promise<boolean> {
+    return run({ kind: "setMirror2d", axis, value });
   }
 
   function setMirror3d(axis: 0 | 1 | 2, value: boolean): Promise<boolean> {
@@ -112,8 +120,8 @@ export function createSceneStore(backend: RenderBackend) {
     return run({ kind: "setRay", ...options });
   }
 
-  function resetView(): Promise<boolean> {
-    return run({ kind: "resetView" });
+  function resetPage(): Promise<boolean> {
+    return run({ kind: "resetPage" });
   }
 
   async function savePng(path: string): Promise<boolean> {
@@ -154,7 +162,7 @@ export function createSceneStore(backend: RenderBackend) {
     setMirror2d,
     setMirror3d,
     setRay,
-    resetView,
+    resetPage,
     savePng,
   };
 }

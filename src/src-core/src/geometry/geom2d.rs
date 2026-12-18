@@ -245,6 +245,13 @@ impl Mat3 {
         }
     }
 
+    /// 关于 y 轴的反射：x 坐标取反。
+    pub fn reflect_y() -> Self {
+        Self {
+            m: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        }
+    }
+
     /// 以列向量 `[x, y, 1]` 应用仿射变换。
     pub fn apply(self, p: [f64; 2]) -> [f64; 2] {
         [
@@ -518,6 +525,7 @@ mod tests {
         assert_eq!(Mat3::shear(2.0, 0.0).apply([1.0, 3.0]), [7.0, 3.0]);
         assert_eq!(Mat3::shear(0.0, 2.0).apply([3.0, 1.0]), [3.0, 7.0]);
         assert_eq!(Mat3::reflect_x().apply([2.0, 3.0]), [2.0, -3.0]);
+        assert_eq!(Mat3::reflect_y().apply([2.0, 3.0]), [-2.0, 3.0]);
 
         let rotated = Mat3::rotation(std::f64::consts::FRAC_PI_2).apply([1.0, 0.0]);
         assert!(close(rotated, [0.0, 1.0], 1e-12));

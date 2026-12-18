@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { commandForPage, createSceneStore, isStaleFrame } from "./scene";
+import { commandForPage, commandLabel, createSceneStore, isStaleFrame } from "./scene";
 import { commandForKey, isEditableTarget } from "../lib/keyboard";
 
 describe("scene command mapping", () => {
   it("maps page numbers to setPage commands", () => {
     expect(commandForPage(2)).toEqual({ kind: "setPage", page: 2 });
     expect(commandForPage(6)).toEqual({ kind: "setPage", page: 6 });
+    expect(commandLabel({ kind: "resetPage" })).toBe("已重置本页");
+    expect(commandLabel({ kind: "alignProjection" })).toBe("已对齐投影轴");
+    expect(commandLabel({ kind: "setCamera", field: "yaw", value: 0.5 })).toBe("观察相机：yaw");
+    expect(commandLabel({ kind: "loadObj", path: "C:/models/crate.obj" })).toBe("加载 OBJ：crate.obj");
   });
 
   it("saves a PNG through the backend", async () => {
@@ -48,6 +52,16 @@ describe("scene command mapping", () => {
       kind: "nudge3d",
       field: "rotationX",
       delta: -0.025,
+    });
+    expect(commandForKey("m", 1)).toEqual({
+      kind: "setMirror2d",
+      axis: 0,
+      value: true,
+    });
+    expect(commandForKey("PageUp", 1)).toEqual({
+      kind: "nudge2d",
+      field: "shearXByY",
+      delta: 0.01,
     });
     expect(commandForKey("Escape", 1)).toBeNull();
   });

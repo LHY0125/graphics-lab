@@ -13,6 +13,11 @@ pub enum Command {
     SetProjection {
         projection: Projection,
     },
+    AlignProjection,
+    SetCamera {
+        field: FieldCamera,
+        value: f64,
+    },
     SetFlag {
         flag: Flag,
         value: bool,
@@ -34,6 +39,7 @@ pub enum Command {
         value: f64,
     },
     SetMirror2d {
+        axis: u8,
         value: bool,
     },
     SetMirror3d {
@@ -45,7 +51,10 @@ pub enum Command {
         reflections: Option<bool>,
         samples: Option<usize>,
     },
-    ResetView,
+    LoadObj {
+        path: String,
+    },
+    ResetPage,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -69,7 +78,17 @@ pub enum Field2d {
     ShiftY,
     ScaleX,
     ScaleY,
-    Shear,
+    ShearXByY,
+    ShearYByX,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FieldCamera {
+    Yaw,
+    Pitch,
+    Distance,
+    Fov,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]

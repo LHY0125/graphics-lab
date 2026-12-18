@@ -4,13 +4,16 @@ mod command;
 mod frame;
 mod state;
 
-pub use command::{Command, Field2d, Field3d, Flag};
+pub use command::{Command, Field2d, Field3d, FieldCamera, Flag};
 pub use frame::{Frame, RenderResult};
-pub use state::{Flags, Snapshot, Stats, Transform2d, Transform3d};
+pub use state::{CameraState, Flags, Snapshot, Stats, Transform2d, Transform3d};
 
 use std::path::Path;
 
-use crate::app::App;
+use crate::app::{
+    App, CAMERA_DISTANCE_MAX, CAMERA_DISTANCE_MIN, CAMERA_FOV_MAX, CAMERA_FOV_MIN,
+    CAMERA_PITCH_LIMIT, CAMERA_YAW_LIMIT,
+};
 use crate::scene;
 
 /// Rust 侧唯一状态源；所有页面、变换和渲染缓存都在这里。
@@ -47,6 +50,12 @@ impl CoreSession {
         Snapshot {
             page: app.mode as u8,
             projection: app.projection,
+            camera: CameraState {
+                yaw: app.camera_yaw,
+                pitch: app.camera_pitch,
+                distance: app.camera_distance,
+                fov: app.camera_fov,
+            },
             flags: Flags {
                 cull: app.cull,
                 depth: app.depth,
@@ -60,8 +69,8 @@ impl CoreSession {
                 pivot: app.pivot,
                 shift: app.shift,
                 scale: app.scale,
-                shear: app.shear,
-                mirror: app.reflect2,
+                shear: app.shear2,
+                mirror: app.mirror2,
             },
             transform3d: Transform3d {
                 rotation: app.rotation3,
@@ -86,8 +95,28 @@ impl CoreSession {
                 }
                 self.app.set_mode(page as usize);
             }
-            Command::SetProjection { projection } => {
-                self.app.projection = projection;
+            Command::SetProjection { projection } => self.app.set_projection(projection),
+            Command::AlignProjection => self.app.align_projection(),
+            Command::SetCamera { field, value } => {
+                if !value.is_finite() {
+                    return Err("相机参数必须是有限数".to_string());
+                }
+                match field {
+                    FieldCamera::Yaw => {
+                        self.app.camera_yaw = value.clamp(-CAMERA_YAW_LIMIT, CAMERA_YAW_LIMIT);
+                    }
+                    FieldCamera::Pitch => {
+                        self.app.camera_pitch =
+                            value.clamp(-CAMERA_PITCH_LIMIT, CAMERA_PITCH_LIMIT);
+                    }
+                    FieldCamera::Distance => {
+                        self.app.camera_distance =
+                            value.clamp(CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX);
+                    }
+                    FieldCamera::Fov => {
+                        self.app.camera_fov = value.clamp(CAMERA_FOV_MIN, CAMERA_FOV_MAX);
+                    }
+                }
             }
             Command::SetFlag { flag, value } => match flag {
                 Flag::Cull => self.app.cull = value,
@@ -119,7 +148,12 @@ impl CoreSession {
                     Field2d::ScaleY => {
                         self.app.scale[1] = (self.app.scale[1] + delta).clamp(0.2, 3.0)
                     }
-                    Field2d::Shear => self.app.shear = (self.app.shear + delta).clamp(-1.0, 1.0),
+                    Field2d::ShearXByY => {
+                        self.app.shear2[0] = (self.app.shear2[0] + delta).clamp(-1.0, 1.0)
+                    }
+                    Field2d::ShearYByX => {
+                        self.app.shear2[1] = (self.app.shear2[1] + delta).clamp(-1.0, 1.0)
+                    }
                 }
             }
             Command::Nudge3d { field, delta } => {
@@ -160,7 +194,8 @@ impl CoreSession {
                     Field2d::ShiftY => self.app.shift[1] = value,
                     Field2d::ScaleX => self.app.scale[0] = value.clamp(0.2, 3.0),
                     Field2d::ScaleY => self.app.scale[1] = value.clamp(0.2, 3.0),
-                    Field2d::Shear => self.app.shear = value.clamp(-1.0, 1.0),
+                    Field2d::ShearXByY => self.app.shear2[0] = value.clamp(-1.0, 1.0),
+                    Field2d::ShearYByX => self.app.shear2[1] = value.clamp(-1.0, 1.0),
                 }
             }
             Command::Set3d { field, value } => {
@@ -183,7 +218,13 @@ impl CoreSession {
                     Field3d::Shear => self.app.shear3 = value.clamp(-0.8, 0.8),
                 }
             }
-            Command::SetMirror2d { value } => self.app.reflect2 = value,
+            Command::SetMirror2d { axis, value } => {
+                let axis = axis as usize;
+                if axis > 1 {
+                    return Err(format!("二维镜像轴无效: {axis}"));
+                }
+                self.app.mirror2[axis] = value;
+            }
             Command::SetMirror3d { axis, value } => {
                 let axis = axis as usize;
                 if axis > 2 {
@@ -209,7 +250,12 @@ impl CoreSession {
                     self.app.rt_image = None;
                 }
             }
-            Command::ResetView => self.app.reset_view(),
+            Command::LoadObj { path } => {
+                let source = std::fs::read_to_string(&path)
+                    .map_err(|error| format!("读取 OBJ 失败: {error}"))?;
+                self.app.load_model_from_obj(&source)?;
+            }
+            Command::ResetPage => self.app.reset_page(),
         }
         Ok(self.snapshot())
     }

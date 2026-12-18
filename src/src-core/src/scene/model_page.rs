@@ -11,17 +11,12 @@ pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
     canvas.fill_rect(left, top, view_w, view_h, 0x000C111A);
     grid(canvas, left, top, view_w as i32, view_h as i32);
 
-    let eye = match app.projection {
-        Projection::OnePoint => [0., 0., 6.],
-        Projection::TwoPoint => [4.5, 0., 4.5],
-        Projection::ThreePoint => [4.5, 4.8, 5.1],
-        Projection::Orthographic => [3.4, 2.7, 5.2],
-    };
+    let eye = app.camera_eye();
     let view = Mat4::look_at(eye, [0., 0., 0.]);
     let aspect = view_w as f64 / view_h as f64;
     let proj = match app.projection {
         Projection::Orthographic => Mat4::orthographic(1.35, aspect, 0.1, 100.),
-        _ => Mat4::perspective(50_f64.to_radians(), aspect, 0.1, 100.),
+        _ => Mat4::perspective(app.camera_fov.to_radians(), aspect, 0.1, 100.),
     };
 
     let model_matrix = app.transform_3d();

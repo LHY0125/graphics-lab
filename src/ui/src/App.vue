@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from "vue";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import AppShell from "./components/AppShell.vue";
 import ControlPanel from "./components/ControlPanel.vue";
 import PageTabs from "./components/PageTabs.vue";
@@ -47,6 +47,15 @@ function onKeydown(event: KeyboardEvent): void {
   void run(command);
 }
 
+async function openModel(): Promise<void> {
+  if (busy.value) return;
+  const path = await open({
+    multiple: false,
+    filters: [{ name: "OBJ 模型", extensions: ["obj"] }],
+  });
+  if (typeof path === "string") await run({ kind: "loadObj", path });
+}
+
 async function saveCurrent(): Promise<void> {
   if (busy.value) return;
   const path = await save({
@@ -85,7 +94,7 @@ onBeforeUnmount(() => {
 
     <section class="workspace">
       <Viewport :frame="frame" :page="page" />
-      <ControlPanel :snapshot="snapshot" :disabled="busy" @command="onCommand" />
+      <ControlPanel :snapshot="snapshot" :disabled="busy" @command="onCommand" @open-model="openModel" />
     </section>
 
     <StatusBar

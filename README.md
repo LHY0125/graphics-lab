@@ -43,15 +43,17 @@ pnpm tauri build          # Windows 安装包/可执行文件
 
 七页对应数字键 `1`–`7`；右侧面板提供全部可调参数：
 
-- 二维：旋转、中心 X/Y、平移 X/Y、缩放 X/Y、错切、镜像、重置。
-- 三维：一点/两点/三点透视/正交、背面剔除、Z 缓冲、反向绘制、旋转 XYZ、
-  平移 XYZ、变换中心 XYZ、非均匀缩放 XYZ、错切、三轴镜像、重置。
+- 二维：旋转、中心 X/Y、平移 X/Y、缩放 X/Y、双向错切（X←Y、Y←X）、
+  X/Y 轴镜像、本页重置。
+- 三维：一点/两点/三点透视/正交、观察相机（偏航/俯仰/距离/FOV）、背面剔除、
+  Z 缓冲、反向绘制、旋转 XYZ、平移 XYZ、变换中心 XYZ、非均匀缩放 XYZ、错切、
+  三轴镜像、打开 OBJ、对齐投影轴、本页重置；切换投影会加载对应相机并对齐模型旋转。
 - 直线裁剪：Cohen–Sutherland / Liang–Barsky。
 - 光照：Flat / Gouraud / Phong 三种固定对照。
 - 纹理：颜色棋盘、正弦凹凸、环境反射三种固定对照。
 - 光追：硬阴影、递归反射、2×2 超采样（每像素 4 条样本）、重新渲染。
 
-快捷键：`1`–`7` 切页，`P` 切换投影，`Shift+1/2` 光追阴影/反射，
+快捷键：`1`–`7` 切页，`P` 切换投影（加载对应相机并对齐模型轴），`Shift+1/2` 光追阴影/反射，
 `Shift+5/6/7` 三轴镜像，`C/Z/R` 剔除/深度/反向绘制，`T` 裁剪算法，
 `S` 保存当前视口 PNG。输入框聚焦时全局快捷键暂停。
 
@@ -128,7 +130,7 @@ Rust 是唯一状态源：Vue 只发送 `Command`、显示 `Snapshot` 和 RGBA �
 ## 构建与测试
 
 ```powershell
-cargo test -p graphics-lab-core          # 66 项 Rust 单元测试
+cargo test -p graphics-lab-core          # 69 项 Rust 单元测试
 cargo clippy -p graphics-lab-core --all-targets -- -D warnings
 cargo fmt --all --check
 cargo check -p graphics-lab-tauri
@@ -138,6 +140,9 @@ pnpm --dir ui run test:unit              # 7 项 Vitest
 pnpm --dir ui build
 pnpm tauri build                         # release 安装包
 ```
+
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 `windows-latest` 上运行
+前端单测/构建、Rust 核心测试、库 Clippy、Tauri 编译检查与七页 golden 对比。
 
 ## 文档与报告
 
