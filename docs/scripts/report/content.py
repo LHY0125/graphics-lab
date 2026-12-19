@@ -150,7 +150,7 @@ def build_content(report: ReportBuilder) -> None:
         "项目源码仓库：",
         "https://github.com/LHY0125/graphics-lab",
         "https://github.com/LHY0125/graphics-lab",
-        "（GitHub，访问日期2026-12-19），包含本项目源码、测试、CI配置和版本发布记录。",
+        "（GitHub），包含本项目源码、测试、CI配置和版本发布记录。",
     )
     report.body(
         "测试与验证概况：Rust核心库包含69项单元测试，覆盖矩阵复合、两种裁剪、"
@@ -984,7 +984,7 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "以下按章节引用顺序列出课程资料、论文、书籍与第三方开源资源。第三方依赖均通过"
         "Cargo或pnpm安装，未将第三方源码复制进仓库，也未修改其源码；模型与贴图为本项目"
-        "自建资源。网络资源访问日期均为2026-12-19。"
+        "自建资源。"
     )
     references = [
         "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027学年第一学期.",
