@@ -1,0 +1,259 @@
+"""报告需要的事实数据：代码统计、Git 时间线、阶段与模块工时。"""
+
+from __future__ import annotations
+
+import datetime as dt
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..count_code import collect_stats
+
+ROOT = Path(__file__).resolve().parents[3]
+DOCS = ROOT / "docs"
+
+PROJECT_TITLE = "小型图形绘制程序"
+AUTHOR = "刘航宇"
+CLASS_NAME = "机器感知与机器视觉2401"
+STUDENT_ID = "312409090120"
+TEACHER = "谷  亚  楠"
+CATEGORY = "VI类"
+
+# Git 提交间隔超过该小时数视为开发中断；单提交段按 1 小时计入。
+SESSION_GAP_HOURS = 3.0
+SINGLE_COMMIT_HOURS = 1.0
+
+# AI 辅助声明尚未由本人确认，正式填写前保持模板默认状态。
+AI_DECLARATION_READY = False
+
+
+@dataclass(frozen=True)
+class Commit:
+    sha: str
+    time: dt.datetime
+    subject: str
+
+
+@dataclass(frozen=True)
+class Session:
+    start: dt.datetime
+    end: dt.datetime
+    commits: tuple[Commit, ...]
+
+    @property
+    def hours(self) -> float:
+        if len(self.commits) == 1:
+            return SINGLE_COMMIT_HOURS
+        return (self.end - self.start).total_seconds() / 3600.0
+
+    @property
+    def date(self) -> dt.date:
+        return self.start.date()
+
+
+def _read_commits() -> list[Commit]:
+    output = subprocess.check_output(
+        [
+            "git",
+            "log",
+            "--reverse",
+            "--date=iso-strict-local",
+            "--format=%H%x09%aI%x09%s",
+        ],
+        cwd=ROOT,
+        text=True,
+        encoding="utf-8",
+    )
+    commits = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        sha, timestamp, subject = line.split("\t", 2)
+        commits.append(Commit(sha=sha, time=dt.datetime.fromisoformat(timestamp), subject=subject))
+    return commits
+
+
+def _group_sessions(commits: list[Commit]) -> list[Session]:
+    if not commits:
+        return []
+    groups: list[list[Commit]] = [[commits[0]]]
+    for previous, current in zip(commits, commits[1:]):
+        gap = (current.time - previous.time).total_seconds() / 3600.0
+        if gap > SESSION_GAP_HOURS:
+            groups.append([current])
+        else:
+            groups[-1].append(current)
+    return [
+        Session(start=group[0].time, end=group[-1].time, commits=tuple(group))
+        for group in groups
+    ]
+
+
+def _format_hours(value: float, digits: int = 1) -> str:
+    return f"{value:.{digits}f}"
+
+
+def _session_group(sessions: list[Session], start: dt.date, end: dt.date) -> float:
+    return sum(session.hours for session in sessions if start <= session.date <= end)
+
+
+def build_facts() -> dict:
+    commits = _read_commits()
+    sessions = _group_sessions(commits)
+    total_hours = sum(session.hours for session in sessions)
+    first_date = sessions[0].date if sessions else dt.date.today()
+    end_date = dt.date.today()
+    code_stats = collect_stats(ROOT)
+
+    pre_hours = _session_group(sessions, first_date, dt.date(2026, 11, 29))
+    dec06 = _session_group(sessions, dt.date(2026, 12, 6), dt.date(2026, 12, 6))
+    dec07_08 = _session_group(sessions, dt.date(2026, 12, 7), dt.date(2026, 12, 8))
+    dec08 = _session_group(sessions, dt.date(2026, 12, 8), dt.date(2026, 12, 8))
+    dec14_15 = _session_group(sessions, dt.date(2026, 12, 14), dt.date(2026, 12, 15))
+    dec19 = _session_group(sessions, dt.date(2026, 12, 19), dt.date(2026, 12, 19))
+
+    stage_rows = [
+        {
+            "period": "2026-11-25—11-29",
+            "task": "前期选题探索（未纳入最终程序）",
+            "work": (
+                "先以旧黑洞渲染器骨架尝试自选题，完成初步几何渲染、文档与配置探索；"
+                "评估实现难度、时间投入与任务要求后，与教师沟通回归默认题目"
+                "“小型图形绘制程序”。该阶段只保留于提交历史和本工时记录，不进入最终程序。"
+            ),
+            "evidence": "Git 初始化至 11-29 提交、5.3 开发日志",
+            "hours": pre_hours,
+            "hours_text": _format_hours(pre_hours, 1),
+        },
+        {
+            "period": "2026-12-06",
+            "task": "默认题目基础与核心功能实现",
+            "work": (
+                "建立 Rust 自编 CPU 图形程序：基本图元、二维/三维变换、两种直线裁剪、"
+                "三维管线、模型读取、光照、纹理、光线跟踪与阴影；接入 Blender 模型与 "
+                "PBR 贴图，完成七页界面。"
+            ),
+            "evidence": "图2-1—图2-7、代码1—代码8、v0.1.0（4d107ce）",
+            "hours": dec06,
+            "hours_text": _format_hours(dec06, 1),
+        },
+        {
+            "period": "2026-12-07—12-08",
+            "task": "报告资源整理与边界缺陷修复",
+            "work": (
+                "整理离线报告脚本、截图与代码摘录；修复保存时序、OBJ 缺失法线 UV 接缝和"
+                "裁剪后 Flat 着色 UV 采样，新增回归测试与代码审查记录。"
+            ),
+            "evidence": "提交 6e9a794、表4-1、代码5、代码6",
+            "hours": dec07_08,
+            "hours_text": _format_hours(dec07_08, 1),
+        },
+        {
+            "period": "2026-12-14—12-15",
+            "task": "Tauri + Vue 迁移与交互完善",
+            "work": (
+                "把原生位图窗口迁移为 Tauri 2 + Vue 3；拆分 graphics-lab-core，接入 "
+                "CoreSession、RGBA 帧 Channel、系统保存对话框、七页面板与键盘快捷键，"
+                "补充前端测试并清理旧界面。"
+            ),
+            "evidence": "图1-1、图2-1—图2-7、代码9、提交 60e402c",
+            "hours": dec14_15,
+            "hours_text": _format_hours(dec14_15, 1),
+        },
+        {
+            "period": "2026-12-19",
+            "task": "交互优化、CI 与发布验证",
+            "work": (
+                "补齐投影/模型交互与前端测试，接入 GitHub Actions CI 和 Windows release "
+                "工作流，生成 Tauri 可执行文件与 NSIS 安装包，发布 v0.2.0。"
+            ),
+            "evidence": "提交 dbd31a8、09983e4、v0.2.0",
+            "hours": dec19,
+            "hours_text": _format_hours(dec19, 1),
+        },
+    ]
+
+    # 阶段显示值之和用于封面与 5.1 合计，确保一致。
+    stage_sum = sum(round(row["hours"], 1) for row in stage_rows)
+    total_hours_text = _format_hours(total_hours, 1)
+
+    module_rows = [
+        {
+            "name": "前期选题预研（旧黑洞渲染器，后调整题目）",
+            "work": "预研选题可行性并形成阶段记录；未并入最终程序。",
+            "files": "前期提交历史（未保留于当前 src）",
+            "hours": _format_hours(pre_hours, 2),
+            "evidence": "5.1、5.3",
+        },
+        {
+            "name": "核心图形算法与渲染管线",
+            "work": (
+                "实现基本图元、二维/三维变换、编译裁剪、齐次裁剪、光栅化、消隐、"
+                "OBJ 解析、光照、纹理和光线跟踪；用 Blender 生成模型与贴图。"
+            ),
+            "files": "src/src-core/src/{geometry,render,model,scene,core}；assets/blender/",
+            "hours": _format_hours(dec06 + dec08, 2),
+            "evidence": "图2-1—图2-7、代码1—代码8",
+        },
+        {
+            "name": "Tauri 桌面外壳与 Vue 界面",
+            "work": (
+                "实现 Tauri 命令与 RGBA 帧通道、保存 PNG、Vue 七页面板、状态 store、"
+                "快捷键和真实界面截图。"
+            ),
+            "files": "src/src-tauri/src/lib.rs；src/ui/src/**",
+            "hours": _format_hours(dec14_15, 2),
+            "evidence": "图1-1、图2-1—图2-7、代码9",
+        },
+        {
+            "name": "文档、测试与发布验证",
+            "work": (
+                "编写代码统计与报告生成脚本、运行 Rust/前端测试和七页 golden 回归，"
+                "配置 CI/release 并生成提交材料。"
+            ),
+            "files": "docs/scripts/**；docs/qa/**；.github/workflows/*.yml",
+            "hours": _format_hours(
+                _session_group(sessions, dt.date(2026, 12, 7), dt.date(2026, 12, 7))
+                + dec19,
+                2,
+            ),
+            "evidence": "5.1、5.3、表5-2",
+        },
+    ]
+
+    problem_times = {
+        "mirror": _format_hours(dec06, 1),
+        "save_fix": _format_hours(dec08, 1),
+        "tauri_migration": _format_hours(dec14_15, 1),
+        "windows_ci": _format_hours(dec19, 1),
+    }
+
+    return {
+        "commits": commits,
+        "sessions": sessions,
+        "total_hours": total_hours,
+        "total_hours_text": total_hours_text,
+        "stage_sum": stage_sum,
+        "stage_rows": stage_rows,
+        "module_rows": module_rows,
+        "problem_times": problem_times,
+        "first_date": first_date,
+        "end_date": end_date,
+        "development_period": f"{first_date.strftime('%Y年%m月%d日')}—{end_date.strftime('%Y年%m月%d日')}",
+        "development_period_lines": (
+            f"{first_date.strftime('%Y年%m月%d日')}—",
+            f"{end_date.strftime('%Y年%m月%d日')}",
+        ),
+        "code_stats": code_stats,
+    }
+
+
+if __name__ == "__main__":
+    facts = build_facts()
+    print("开发周期:", facts["development_period"])
+    print("累计投入:", facts["total_hours_text"], "小时; 阶段合计:", facts["stage_sum"])
+    for row in facts["stage_rows"]:
+        print(" ", row["period"], row["task"], row["hours_text"])
+    for row in facts["module_rows"]:
+        print(" module:", row["name"], row["hours"])
+    print("代码统计:", facts["code_stats"]["groups"])

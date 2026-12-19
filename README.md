@@ -149,10 +149,12 @@ release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文
 ## 文档与报告
 
 - `docs/《计算机图形学》课程考查任务书.docx`：题目与分档要求。
-- `docs/计算机图形学考查报告模板.docx`：报告版式模板。
-- `docs/计算机图形学考核报告-刘航宇-小型图形绘制程序.docx` / `.pdf`：课程报告。
-- `docs/build_report.py`：重新生成报告并调用 Word COM 更新目录、导出 PDF。
-  依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word。
+- `docs/计算机图形学考查报告模板（最终）.docx`：新版九章报告模板。
+- `docs/计算机图形学考核报告-刘航宇-小型图形绘制程序.docx` / `.pdf`：按新版模板生成的课程报告。
+- `docs/build_report.py`：报告生成入口，调用 `docs/scripts/report/`，通过 Word COM
+  嵌入 SVG 流程图、更新页码并导出 PDF；依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word。
+- `docs/scripts/count_code.py`：分开统计 Rust 端与前端 GUI 端有效代码行数。
+- `docs/archive/report-old/`：旧版报告模板、旧报告 DOCX/PDF、代码插入文档与旧生成脚本归档。
 - `docs/assets/tauri/`：七页 Tauri + Vue 真实界面截图，是报告 UI 图的唯一来源。
 - `docs/assets/report/`：报告流程图源文件（`.drawio`）与导出的
   `.drawio.svg`；旧报告截图已删除，UI 截图统一使用 `docs/assets/tauri/`。

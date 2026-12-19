@@ -15,7 +15,7 @@
 - **`feature/tauri-vue-ui` 是本次迁移的开发分支，其内容已合并到 `main` 并删除。**
   旧 `minifb` 位图窗口只存在于历史提交，不是当前实现；不要恢复 `minifb`、旧 `ui::pages`
   或字体图集。
-- 七页报告截图和最终报告已生成；报告构建使用 `docs/assets/tauri/` 的真实界面截图。
+- 七页报告截图和最终报告已按新版九章模板生成；报告构建使用 `docs/assets/tauri/` 的真实界面截图。
 
 ## Architecture & Data Flow
 
@@ -74,7 +74,9 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 | `docs/qa/` | golden 基线、shot 比较/生成脚本、真实 UI 截图脚本 |
 | `docs/assets/tauri/` | 七页真实 Tauri + Vue 截图；报告与 README 的唯一截图源 |
 | `docs/assets/report/` | 报告流程图 `.drawio` 与用户导出的 `.drawio.svg` |
-| `docs/report/` | 报告正文、Word 构建、代码块、OMML 公式、PDF 导出 |
+| `docs/scripts/report/` | 新版报告正文、Word 构建、代码块、OMML 公式、PDF 导出 |
+| `docs/scripts/count_code.py` | Rust 端与前端 GUI 端有效代码行统计 |
+| `docs/archive/report-old/` | 旧版报告模板、旧 DOCX/PDF、代码插入文档与旧生成脚本归档 |
 | `docs/` | 课程任务书、报告模板、最终 DOCX/PDF、迁移记录 |
 
 ## Development Commands
@@ -174,11 +176,13 @@ python docs/build_report.py
 | `src/ui/src/lib/keyboard.ts` | 数字键、P、Shift 组合、2D/3D 变换键映射 |
 | `docs/qa/compare_shot.py` | 视口 golden 逐字节比较 |
 | `docs/qa/capture_ui.mjs` | 真实 WebView2 七页截图 |
-| `docs/report/export.py` | Word COM、SVG 替换、目录更新、PDF 导出与目录页检查 |
-| `docs/report/code_blocks.py` | 附录代码读取、行数校验与 Rust 语法着色 |
-| `docs/report/omml.py` | Word OMML 公式片段 |
-| `docs/report/content.py` | 报告正文/表格/图注 |
-| `docs/report/builder.py` | DOCX 样式、图、表、代码与 SVG 占位符 |
+| `docs/scripts/report/export.py` | Word COM、SVG 替换、页码更新、PDF 导出与结构校验 |
+| `docs/scripts/report/code_blocks.py` | 第三章关键代码的 Rust 语法着色 |
+| `docs/scripts/report/omml.py` | Word OMML 公式片段 |
+| `docs/scripts/report/content.py` | 新版九章正文/表格/图注 |
+| `docs/scripts/report/builder.py` | 新版模板封面、样式、图、表、代码与 SVG 占位符 |
+| `docs/scripts/report/facts.py` | Git 密集开发段、阶段/模块工时与代码统计 |
+| `docs/scripts/count_code.py` | Rust/前端有效代码行统计（去空行和纯注释行） |
 | `docs/assets/report/*.drawio` | 架构/管线图源文件；SVG 由用户用 draw.io 导出 |
 | `assets/blender/make_model.py` | Blender 5.3 建模、UV、烘焙与 OBJ/PNG 导出 |
 | `assets/make_icon.py` | Pillow 生成多尺寸 Windows 图标 |
@@ -210,11 +214,12 @@ python docs/build_report.py
 - **真实 UI**：启动 Tauri 窗口，检查七页、面板、保存对话框；CDP 截图需要
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`，
   输出到 `docs/assets/tauri/`（可用 `CDP_ENDPOINT`、`CAPTURE_OUT`）。
-- **报告**：`python docs/build_report.py`；`export.py` 通过 Word COM 替换 SVG、更新目录、
-  导出 PDF，并要求目录恰好 1 页；失败直接报错。
-- **报告流水线**：`build_report.py` → `ReportBuilder` 读取模板 → `content.py` 写正文/图表 →
-  `export.py` 通过 Word COM 替换 SVG、更新目录并导出 PDF；`code_blocks.py` 校验附录
-  代码行数，`omml.py` 生成 Word 公式对象。
+- **报告**：`python docs/build_report.py`；读取新版模板，通过 Word COM 替换 SVG、更新页码、
+  导出 PDF，并校验九章标题、封面均为第 1 页且第一章从第 2 页开始；失败直接报错。
+- **报告流水线**：`build_report.py` → `ReportBuilder(facts.build_facts())` 读取新版模板 →
+  `content.py` 写九章正文/表格/图注 → `export.py` 通过 Word COM 替换 SVG、更新页码并导出 PDF；
+  `facts.py` 按 Git 密集开发段（间隔>3h 断开、单提交段按 1h）计算工时，`count_code.py`
+  统计有效代码行，`omml.py` 生成 Word 公式对象；旧版报告材料已归档。
 - **报告图片**：七页 UI 图来自 `docs/assets/tauri/`；流程图只用
   `docs/assets/report/*.drawio.svg`，不要手改导出 SVG，`.drawio` 源文件由用户用
   draw.io 重新导出。
@@ -230,6 +235,8 @@ python docs/build_report.py
 
 - 不修改课程任务书、报告模板和封面；只改 Python 生成的报告正文/表格/图注/PDF。
 - 报告图必须来自 `docs/assets/tauri/`；不要恢复 `docs/assets/report/fig1_*.png` 副本。
+- 旧版报告模板、旧 DOCX/PDF、代码插入文档与旧脚本已归档到 `docs/archive/report-old/`；
+  新版报告脚本位于 `docs/scripts/report/`，代码统计位于 `docs/scripts/count_code.py`。
 - `.drawio` 是流程图源文件；导出 `.drawio.svg` 由用户用 draw.io 完成，不要手改已导出的
   大体积 SVG。
 - 报告公式使用 Word OMML 对象，不用纯文本上下标。

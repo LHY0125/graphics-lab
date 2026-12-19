@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
-"""生成《计算机图形学》课程考查报告（小型图形绘制程序）。
+"""生成新版《计算机图形学》课程考查报告并导出 PDF。
 
-运行：
-    python docs/build_report.py
-
-依赖：python-docx、Pillow、PyMuPDF、pywin32（Word COM 用于更新目录与导出 PDF）。
-七页界面图来自 docs/assets/tauri 的 Tauri + Vue 截图；流程图源文件为 docs/assets/report/*.drawio，
-构建时使用对应的 *.drawio.svg 并通过 Word 嵌入矢量图。
-附录代码按顺序从 docs/代码插入部分.docx 读取，并统一套用 Rust 语法配色；
-行数或内容与 content.py 中的 code_block 不一致时直接报错，避免再次手工插入造成代码错位。
-
-实现拆分：
-    report/builder.py      文档、样式、标题、图表与分节
-    report/code_blocks.py  代码插入文档、Rust 词法配色与校验
-    report/omml.py         OMML 公式片段
-    report/content.py      正文、参考文献与附录说明
-    report/export.py       Word COM、目录检查与 PDF 导出
+入口位于 docs/build_report.py，实际实现位于 docs/scripts/report/。
+要求本机安装 Word 以更新页码、嵌入 SVG 流程图并导出 PDF。
 """
 
-from report.builder import ReportBuilder
-from report.content import build_content
-from report.export import export_report
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+DOCS_DIR = Path(__file__).resolve().parent
+if str(DOCS_DIR) not in sys.path:
+    sys.path.insert(0, str(DOCS_DIR))
+
+from scripts.report.builder import ReportBuilder  # noqa: E402
+from scripts.report.content import build_content  # noqa: E402
+from scripts.report.export import export_report  # noqa: E402
+from scripts.report.facts import build_facts  # noqa: E402
 
 
 def main() -> None:
-    report = ReportBuilder()
+    facts = build_facts()
+    report = ReportBuilder(facts)
     build_content(report)
     export_report(report)
 
