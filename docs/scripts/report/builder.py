@@ -238,8 +238,10 @@ class ReportBuilder:
         )
         _fill_cover_cell(rows[4].cells[3], list(self.facts["development_period_lines"]))
         _fill_cover_cell(rows[5].cells[1], f"约{self.facts['total_hours_text']}小时")
-        # AI 工具使用栏在本人确认前保持模板默认的“□ 无 / □ 有（见第七节）”。
-        _ = AI_DECLARATION_READY
+        _fill_cover_cell(
+            rows[5].cells[3],
+            "□ 无    √ 有（见第七节）" if AI_DECLARATION_READY else "□ 无    □ 有（见第七节）",
+        )
 
     def _strip_template_body(self) -> None:
         cover_table = self.doc.tables[0]._tbl

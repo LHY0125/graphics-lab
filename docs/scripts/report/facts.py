@@ -23,8 +23,8 @@ CATEGORY = "VI类"
 SESSION_GAP_HOURS = 3.0
 SINGLE_COMMIT_HOURS = 1.0
 
-# AI 辅助声明尚未由本人确认，正式填写前保持模板默认状态。
-AI_DECLARATION_READY = False
+# AI 辅助工具已确认：oh my pi 智能体 + DeepSeek-V4.1 flash。
+AI_DECLARATION_READY = True
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,17 @@ def _read_commits() -> list[Commit]:
     return commits
 
 
+# 报告生成与文档修订类提交不计入开发工时。
+REPORT_COMMIT_PREFIXES = ("docs(report):", "fix(report):")
+REPORT_COMMIT_SUBJECTS = (
+    "docs: 按新版模板重构课程报告并归档旧版材料",
+)
+
+
+def _is_report_commit(commit: Commit) -> bool:
+    return commit.subject.startswith(REPORT_COMMIT_PREFIXES) or commit.subject in REPORT_COMMIT_SUBJECTS
+
+
 def _group_sessions(commits: list[Commit]) -> list[Session]:
     if not commits:
         return []
@@ -106,7 +117,8 @@ def _session_hours_for_commit(sessions: list[Session], prefix: str) -> float:
 
 
 def build_facts() -> dict:
-    commits = _read_commits()
+    all_commits = _read_commits()
+    commits = [commit for commit in all_commits if not _is_report_commit(commit)]
     sessions = _group_sessions(commits)
     total_hours = sum(session.hours for session in sessions)
     first_date = sessions[0].date if sessions else dt.date.today()

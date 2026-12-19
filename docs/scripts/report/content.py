@@ -821,8 +821,8 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "开发周期按Git首次提交到本报告生成日的日期计算，为"
         f"{facts['development_period']}。累计投入按密集开发时间段求和：相邻提交间隔超过"
-        "3小时视为没有开发，单提交段按1小时计；各阶段投入之和与封面累计投入一致，"
-        "结果见表5-1。"
+        "3小时视为没有开发，单提交段按1小时计；报告生成与文档修订类提交不计入累计投入。"
+        "各阶段投入之和与封面累计投入一致，结果见表5-1。"
     )
     stage_rows = [
         [row["period"], row["task"], row["work"], row["evidence"], f"{row['hours_text']}小时"]
@@ -998,14 +998,25 @@ def build_content(report: ReportBuilder) -> None:
 
     report.heading("七、AI辅助工具使用与参考资料", 1)
     report.heading("7.1 AI辅助工具使用声明", 2)
-    report.body(
-        "请勾选：□ 未使用生成式AI工具。  □ 使用过生成式AI工具，并已在下表完整说明。"
-        "使用AI不影响本人对代码、结果和报告内容承担全部责任。"
-    )
     if AI_DECLARATION_READY:
-        # 待本人确认具体工具与用途后填写；当前保持新版模板的空白表格形态。
-        ai_rows = []
+        report.body(
+            "√ 使用过生成式AI工具，并已在下表完整说明。使用AI不影响本人对代码、结果和"
+            "报告内容承担全部责任。"
+        )
+        ai_rows = [
+            [
+                "oh my pi 智能体（omp 19.8.2）\n模型：DeepSeek-V4.1 flash",
+                "程序代码开发与重构、测试与构建脚本编写及问题排查辅助",
+                "采纳代码实现修改、测试用例与构建脚本修订；所有代码改动经人工审核后提交",
+                "对照源码、任务书与构建输出复核AI建议；运行cargo test（69项）、"
+                "前端7项Vitest、七页golden回归与构建检查，并修正不合格改动",
+            ],
+        ]
     else:
+        report.body(
+            "请勾选：□ 未使用生成式AI工具。  □ 使用过生成式AI工具，并已在下表完整说明。"
+            "使用AI不影响本人对代码、结果和报告内容承担全部责任。"
+        )
         ai_rows = [["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]
     report.add_table(
         "表7-1 AI辅助工具使用情况",
