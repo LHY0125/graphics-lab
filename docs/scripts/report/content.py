@@ -59,8 +59,9 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "程序以七个可交互页面组织任务书要求：第1页图元光栅化，第2页二维变换，"
         "第3页直线裁剪，第4页三维模型与消隐，第5页光照与着色，第6页纹理映射，"
-        "第7页光线跟踪与阴影。每页均可通过页签或数字键切换，并可在右侧面板调整参数"
-        "后立即由Rust重新渲染。功能清单见表1-1，证据编号指向第二章运行结果图、第三章"
+        "第7页光线跟踪与阴影。七页均可通过页签或数字键切换；第2、3、4页可在右侧面板"
+        "调整参数，第7页可调整阴影、反射与采样数，参数变化后由Rust重新渲染；第1、5、6页"
+        "为固定对照展示。功能清单见表1-1，证据编号指向第二章运行结果图、第三章"
         "关键代码或正文算法说明。"
     )
     report.add_table(
@@ -125,9 +126,9 @@ def build_content(report: ReportBuilder) -> None:
     )
     report.body(
         "编程语言与开发工具：Rust 1.100.1（stable-x86_64-pc-windows-gnu，Cargo 1.100.1）、"
-        "Tauri 2.13.1、Node.js 24.24.0、pnpm 12.30.1、Vue 3.5.47、TypeScript 5.9.3、"
-        "Vite 8.4.3、Vitest 5.1.2；模型与贴图由Blender 5.3离线生成。报告与统计脚本使用"
-        "Python 3.14，只负责文档生成和统计，不参与程序运行。"
+        "Tauri 2.13.1、Node.js 24.24.0、pnpm 12.29.0（仓库与CI锁定，本机CLI为12.30.1）、"
+        "Vue 3.5.47、TypeScript 5.9.3、Vite 8.4.3、Vitest 5.1.2；模型与贴图由Blender 5.3"
+        "离线生成。报告与统计脚本使用Python 3.14，只负责文档生成和统计，不参与程序运行。"
     )
     report.body(
         "第三方依赖：Rust侧直接依赖serde、png、tauri、tauri-plugin-dialog和构建依赖"
@@ -138,13 +139,15 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "编译与运行步骤：在仓库根目录执行cargo test -p graphics-lab-core运行69项Rust"
         "单元测试，执行cargo clippy -p graphics-lab-core --all-targets -- -D warnings"
-        "与cargo fmt --all --check做静态检查，执行cargo check -p graphics-lab-tauri检查"
-        "桌面外壳；进入src目录执行pnpm install安装前端依赖，再执行pnpm tauri dev启动"
-        "窗口，执行pnpm tauri build生成release可执行文件和NSIS安装包。由于仓库路径含"
-        "中文，Windows GNU工具链需要把CARGO_TARGET_DIR设为纯ASCII路径，例如用户目录下"
-        "的graphics-lab-target。离线回归可在仓库根目录执行cargo run -p graphics-lab-core "
-        "--bin graphics-lab-shot --release -- --shot --out-dir target/phase6-shot，"
-        "生成七页视口PPM并用docs/qa/compare_shot.py与golden基线比较。"
+        "与cargo fmt --all --check做静态检查；进入src目录执行pnpm install安装前端依赖，"
+        "执行pnpm --dir ui build构建前端资源，再在仓库根目录执行cargo check -p "
+        "graphics-lab-tauri检查桌面外壳，随后执行pnpm tauri dev启动窗口，执行pnpm tauri "
+        "build生成release可执行文件和NSIS安装包。Windows GNU工具链需要MSYS2/MinGW的"
+        "windres在PATH中；由于仓库路径含中文，还需把CARGO_TARGET_DIR设为纯ASCII路径，"
+        "例如用户目录下的graphics-lab-target。离线回归可在仓库根目录执行cargo run -p "
+        "graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir "
+        "target/phase6-shot，生成七页视口PPM并执行python docs/qa/compare_shot.py --current "
+        "target/phase6-shot --viewport与golden基线比较。"
     )
     report.body_with_link(
         "项目源码仓库：",
@@ -188,11 +191,12 @@ def build_content(report: ReportBuilder) -> None:
             "caption": "图2-2 第2页二维变换",
             "note": "（绕任意中心的旋转、缩放、平移、镜像与错切）",
             "explanation": (
-                "运行条件：第2页，交互调整旋转、中心坐标、平移、两轴缩放、双向错切与镜像。"
-                "预期：变换结果符合3×3齐次矩阵复合，绕任意中心变换时中心点保持不动。"
-                "实际：灰色原始轮廓、青色变换结果和金色中心十字同时可见。"
-                "验证：mat3_about_keeps_pivot_fixed等测试确认共轭结构；二维页面通过面板操作和"
-                "确定性渲染验证。"
+                "运行条件：第2页默认参数（旋转27.5°、变换中心(210,240)、平移(0,0)、"
+                "缩放(1,1)、X←Y错切0.24、Y←X错切0、镜像关闭）。预期：变换结果符合3×3"
+                "齐次矩阵复合，绕任意中心变换时中心点保持不动。实际：画面显示默认旋转与"
+                "X←Y错切后的青色轮廓，灰色原始轮廓与两个金色中心十字同时可见；平移、缩放、"
+                "双向错切和镜像由面板操作及单元测试验证。验证：mat3_about_keeps_pivot_fixed"
+                "等测试确认共轭结构；二维页面通过面板操作和确定性渲染验证。"
             ),
         },
         {
@@ -202,9 +206,9 @@ def build_content(report: ReportBuilder) -> None:
             "note": "（Cohen–Sutherland与Liang–Barsky）",
             "explanation": (
                 "运行条件：第3页默认参数，可在面板切换裁剪算法。预期：两种算法对同一矩形"
-                "产生一致的可见线段，窗口外部分被正确裁剪或拒绝。实际：黄色裁剪窗口、窗口内外"
-                "线段与算法标签同屏显示。验证：测试覆盖反向矩形、边界相切、零长度、非有限输入，"
-                "并随机比较两种裁剪器输出一致。"
+                "产生一致的可见线段，窗口外部分被正确裁剪或拒绝。实际：浅色裁剪窗口（上边与"
+                "金色水平线段重合）、窗口内外线段与右侧面板的算法选中状态同屏显示。验证："
+                "测试覆盖反向矩形、边界相切、零长度、非有限输入，并随机比较两种裁剪器输出一致。"
             ),
         },
         {
@@ -213,10 +217,11 @@ def build_content(report: ReportBuilder) -> None:
             "caption": "图2-4 第4页三维模型与消隐",
             "note": "（Blender OBJ、四种投影、背面剔除与Z缓冲）",
             "explanation": (
-                "运行条件：第4页默认透视，可在面板切换一点/两点/三点/正交投影、三维变换、"
-                "背面剔除、Z缓冲、反向绘制与OBJ加载。预期：模型显示完整、四种投影可区分、"
-                "镜像后正面仍可见。实际：截图为内嵌Blender机箱模型及基色、法线、AO、"
-                "粗糙度、金属度、自发光贴图结果。验证：模型解析、投影预设、镜像绕序、共享边"
+                "运行条件：第4页默认一点透视，可在面板切换一点/两点/三点/正交投影、三维"
+                "变换、背面剔除、Z缓冲、反向绘制与OBJ加载。预期：模型显示完整、四种投影可"
+                "区分、镜像后正面仍可见。实际：截图为默认状态下内嵌Blender机箱模型及基色、"
+                "法线、AO、粗糙度、金属度、自发光贴图结果；截图未逐一展示四种投影或镜像消隐"
+                "效果，这些分支由Rust单元测试覆盖。验证：模型解析、投影预设、镜像绕序、共享边"
                 "与深度测试均有Rust单元测试；第4页视口参与golden回归。"
             ),
         },
@@ -252,10 +257,11 @@ def build_content(report: ReportBuilder) -> None:
             "caption": "图2-7 第7页光线跟踪与阴影",
             "note": "（Whitted风格、硬阴影、递归反射、2×2超采样）",
             "explanation": (
-                "运行条件：第7页默认开启阴影与反射，可在面板修改参数后点击“重新渲染”。"
-                "预期：球体与棋盘地面发生遮挡、投射硬阴影，镜面球产生递归反射，边缘经2×2"
-                "超采样平滑。实际：视口以1005×717像素由Rust渲染，截图显示完整Tauri+Vue界面。"
-                "验证：shadows_and_reflections_change_the_image确认开关改变画面；"
+                "运行条件：第7页默认开启阴影与反射，可在面板修改阴影、反射或采样数参数，"
+                "参数变化后自动清除缓存并重算。预期：球体与棋盘地面发生遮挡、投射硬阴影，"
+                "镜面球产生递归反射，边缘经2×2超采样平滑。实际：视口以1005×717像素由Rust"
+                "渲染，截图显示完整Tauri+Vue界面；当前“重新渲染”按钮未绑定重算命令。验证："
+                "shadows_and_reflections_change_the_image确认开关改变画面；"
                 "render_is_deterministic确认同参数连续两次渲染像素完全一致；结果按页面缓存。"
             ),
         },
@@ -331,7 +337,7 @@ def build_content(report: ReportBuilder) -> None:
             after=1,
         ),
     )
-    report.code("代码2 二维共轭与三维复合变换（src/src-core/src/geometry/geom2d.rs、app.rs）", code3)
+    report.code("代码2 二维共轭与三维复合变换（src/src-core/src/geometry/geom2d.rs、src/src-core/src/app.rs）", code3)
     report.lead_body(
         "课程知识对应。",
         "本模块对应任务书第1—5项：直线、圆、三角形光栅化，二维基本变换、二维复合变换、"
@@ -341,8 +347,8 @@ def build_content(report: ReportBuilder) -> None:
         "正确性与性能。",
         "canvas单元测试覆盖直线八个卦限、水平/垂直/对角/反向退化线段、圆八向对称、"
         "负半径、超大半径和两种三角形绕序；Mat3测试检查右乘复合顺序与about中心不动；"
-        "App测试检查三维非均匀缩放与三轴独立镜像。每个像素只做常数次整数/浮点运算，"
-        "时间复杂度与图元覆盖像素数成正比，超大圆和超大直线有边界保护，不会空转。",
+        "App测试检查三维非均匀缩放与三轴独立镜像。直线和普通圆随长度/半径增长，"
+        "三角形按外接矩形扫描，超大圆兜底最多遍历整幅画布且对超大输入设有边界保护。",
     )
 
     # ----- 3.2
@@ -357,10 +363,12 @@ def build_content(report: ReportBuilder) -> None:
     )
     report.lead_body(
         "实现流程。",
-        "Rect::new先规范化反向矩形并检查非有限坐标。编码裁剪按左、右、下、上顺序循环，"
-        "设置32次迭代上限作为异常输入保护；参数裁剪对每个(p,q)处理p=0且q<0的平行拒绝，"
-        "p<0时更新下界t0，p>0时更新上界t1，最后取[t0,t1]∩[0,1]并代回端点。第3页"
-        "同时绘制两种算法的裁剪结果，验证两者一致。",
+        "Rect::new先规范化反向矩形并检查非有限坐标。编码裁剪最多迭代32次，每次选一个"
+        "窗外端点，按代码判定顺序先处理上边界，再处理下边界和右边界，最后处理左边界，"
+        "求与对应边界直线的交点并更新区域码；参数裁剪对每个(p,q)处理p=0且q<0的平行"
+        "拒绝，p<0时更新下界t0，p>0时更新上界t1，最后取[t0,t1]∩[0,1]并代回端点。"
+        "第3页通过面板在两种算法之间切换，对同一组线段和同一裁剪矩形分别显示结果；"
+        "两者一致性由单元测试中的随机线段比较验证。",
     )
     code2 = _join_snippets(
         _excerpt(
@@ -396,10 +404,11 @@ def build_content(report: ReportBuilder) -> None:
         "观察变换由look_at构造：以eye−target归一化得到相机后方轴，以世界up与后方轴叉乘"
         "得到右轴，再叉乘得到相机上轴，最后把相机位置平移到原点。透视投影矩阵把视锥映射"
         "到NDC，w分量等于−z_view，透视除法使远处顶点自然收缩；正交投影保持w=1，不产生"
-        "近大远小[8]。三角形成对处理时先用六个平面x±w、y±w、z±w做Sutherland–Hodgman"
+        "近大远小[8]。三角形逐个处理时先用六个平面x±w、y±w、z±w做Sutherland–Hodgman"
         "裁剪，再把凸多边形按扇形拆成三角形。屏幕空间属性不能直接线性插值，程序改用式"
-        "(3-1)的透视校正插值。消隐同时支持背面剔除与Z缓冲：有符号面积判断屏幕绕序，"
-        "NDC深度作为Z键；镜像矩阵行列式为负会翻转绕序，因此按开启镜像轴个数的奇偶决定"
+        "(3-1)的透视校正插值。消隐同时支持背面剔除与Z缓冲：在NDC空间（y向上）用有符号"
+        "面积判断绕序，正面积即逆时针正面；flip_winding对该判定取反后用于背面剔除，"
+        "NDC深度作为Z键。镜像矩阵行列式为负会翻转绕序，因此按开启镜像轴个数的奇偶决定"
         "是否翻转正面判定。",
     )
     report.formula(
@@ -413,12 +422,17 @@ def build_content(report: ReportBuilder) -> None:
         ),
         "3-1",
     )
+    report.body(
+        "式中，λ_i为屏幕空间重心权重（边函数值除以有向面积），a_i为待插值的顶点属性，"
+        "w_i为透视除法前裁剪空间坐标的w分量。"
+    )
     report.lead_body(
         "实现流程。",
         "模型顶点先由模型矩阵变换位置、法线矩阵变换法线，再乘观察和投影矩阵得到齐次裁剪"
         "坐标；若任一顶点越出裁剪体，逐平面裁剪并插值clip/world/normal/uv；随后用1/w做"
-        "透视除法并映射到视口坐标。光栅化器计算屏幕三角形有向面积，按flip_winding决定"
-        "正面，再做背面剔除；扫描像素时采用top-left规则覆盖边界，插值1/w和attribute/w，"
+        "透视除法并映射到视口坐标。光栅化器在NDC空间用有符号面积判断正面（flip_winding"
+        "取反），屏幕有向面积只用于判断投影是否退化，再做背面剔除；扫描像素时采用"
+        "top-left规则覆盖边界，插值1/w和attribute/w，"
         "逐像素比较Z缓冲，最后交给光照/纹理函数求色。",
     )
     code4 = _join_snippets(
@@ -466,15 +480,17 @@ def build_content(report: ReportBuilder) -> None:
     report.lead_body(
         "课程知识对应。",
         "本模块对应第4、5项三维基本/复合变换，第8—10项观察变换、四种投影与消隐；"
-        "涉及齐次坐标、视锥裁剪、透视除法、透视校正插值、背面剔除、Z缓冲与top-left规则。",
+        "涉及齐次坐标、视锥裁剪、透视除法、透视校正插值、NDC绕序判断、背面剔除与Z缓冲；"
+        "top-left规则属于光栅化共享边覆盖规则。",
     )
     report.lead_body(
         "正确性与性能。",
         "pipeline测试检查绕序背面剔除、镜像正面保留、相邻三角形共享边随绘制顺序不变、"
         "近平面裁剪、透视近平面可见部分、画家顺序反转、Z缓冲保留较近面、视口偏移、"
         "三种着色差异和裁剪后Flat纹理采样；App测试检查四种投影产生不同图像及三维"
-        "变换/镜像组合。裁剪与光栅化只遍历实际覆盖像素，Z缓冲为O(1)比较，深度与属性插值"
-        "使用稳定epsilon保护，异常/非有限输入直接跳过。",
+        "变换/镜像组合。裁剪在齐次坐标中按视锥平面求交，三角形光栅化在裁剪后的包围盒内"
+        "扫描，Z缓冲比较为常数时间；使用面积阈值与齐次w有限性检查防止退化，异常/非有限"
+        "输入直接跳过。",
     )
 
     # ----- 3.4
@@ -483,15 +499,18 @@ def build_content(report: ReportBuilder) -> None:
         "算法原理。",
         "OBJ解析支持v、vt、vn和四种面索引写法v、v/vt、v//vn、v/vt/vn，并把一基索引"
         "换算为零基，负索引相对当前数组末尾解析。为支持硬边和UV接缝，渲染顶点按"
-        "(position, texcoord, normal)三元组拆分；如果整个网格缺少pn/vn，法线按源位置"
-        "索引做面积加权累计后再赋给拆分顶点，避免UV接缝两侧出现光照断层。缺少vt时把"
+        "(position, texcoord, normal)三元组拆分；如果法线数组为空，或任一面的任一顶点"
+        "缺少vn，则整张网格回退生成法线：对每个扇形三角形计算叉积并按源位置索引累计"
+        "（面积加权），归一化后再赋给拆分后的渲染顶点，避免UV接缝两侧出现光照断层。"
+        "缺少vt时把"
         "x/z包围盒投影到[0,1]生成纹理坐标。PNG贴图解码为RGB像素后按UV环绕做双线性采样，"
         "v轴翻转以匹配OBJ纹理坐标方向。",
     )
     report.lead_body(
         "实现流程。",
-        "Mesh::from_obj逐行解析并验证面索引、共面性和凸性，解析失败或空面不替换当前模型；"
-        "Mesh::normalized以包围盒中心和最长轴直径归一化到[-1,1]；Blender脚本在建模阶段"
+        "Mesh::from_obj逐行解析并验证面索引、共面性和凸性，解析失败返回错误，空输入返回"
+        "空网格；App::load_model_from_obj在解析失败或结果不含三角形时返回错误并保留当前"
+        "模型。Mesh::normalized以包围盒中心和最长轴直径归一化到[-1,1]；Blender脚本在建模阶段"
         "完成倒角、UV投影、高模细分/位移及法线/AO/粗糙度/金属度/自发光PNG烘焙，导出"
         "OBJ与六张贴图；编译时通过include_str!和include_bytes!嵌入二进制，运行时不依赖"
         "assets目录。采样器对u、v取rem_euclid(1.0)，四个邻点取整和双线性混合。",
@@ -536,7 +555,8 @@ def build_content(report: ReportBuilder) -> None:
     report.lead_body(
         "算法原理。",
         "光照采用单方向光加环境项的Blinn–Phong模型，见式(3-2)：diffuse为max(N·L,0)，"
-        "halfway为L与视线V的半程向量，highlight为specular·max(N·H,0)^shininess[5,6]。"
+        "halfway为L与视线V的半程向量，highlight为specular·max(N·H,0)^shininess[5,6]，"
+        "当max(N·L,0)=0时高光项为0。"
         "Flat在三角形重心计算一次颜色，Gouraud在三个顶点计算颜色后做透视校正插值，Phong"
         "逐像素插值法线/世界坐标/UV再到每个像素计算光照。第4页近似metallic-roughness材质"
         "读取基色、法线、AO、粗糙度、金属度和自发光贴图：金属材质漫反射按(1−metallic)"
@@ -549,11 +569,11 @@ def build_content(report: ReportBuilder) -> None:
         + msub(mr("C"), mr("a"))
         + mr(" + ")
         + msub(mr("k"), mr("d"))
-        + mr("(N·L)")
+        + mr("max(N·L,0)")
         + msub(mr("C"), mr("d"))
         + mr(" + ")
         + msub(mr("k"), mr("s"))
-        + msup(mr("(N·H)"), mr("n"))
+        + msup(mr("max(N·H,0)"), mr("n"))
         + msub(mr("C"), mr("s")),
         "3-2",
     )
@@ -574,9 +594,9 @@ def build_content(report: ReportBuilder) -> None:
         ),
         _excerpt(
             "src/src-core/src/render/shade.rs",
-            "let roughness = roughness.clamp(0.04, 1.0);",
-            "let ambient_specular = specular.map(|value| value * light.ambient * ao * 3.0);",
-            after=0,
+            "let mut color = if let Some((roughness, metallic, emissive)) = pbr_maps {",
+            "+ highlight * light.color[channel]",
+            after=2,
         ),
     )
     report.code("代码7 Blinn–Phong与近似PBR材质计算（src/src-core/src/render/shade.rs）", code7)
@@ -602,9 +622,11 @@ def build_content(report: ReportBuilder) -> None:
         "算法原理。",
         "第7页采用Whitted风格光线跟踪[7]：从相机按像素视角发射主光线，与场景中的球体"
         "和棋盘地面求最近交点；命中后向光源发射阴影射线，若射线在到达光源前与物体相交"
-        "则该点只保留环境光；镜面交点按反射方向递归发射反射线，并按反射率混合颜色。"
+        "则该点的直接漫反射与高光被遮蔽，仅保留环境光，启用反射时仍叠加反射贡献；"
+        "镜面交点按反射方向递归发射反射线，并按反射率混合颜色。"
         "球体交点的二次方程参数由式(3-3)给出，其中O为光线起点相对球心的向量，D为单位"
-        "方向，r为半径；反射方向由式(3-4)计算。每个像素在2×2子像素网格上各发射主光线"
+        "方向向量，r为半径，b=O·D，c=O·O−r²，取大于EPSILON的最近正根；反射方向由"
+        "式(3-4)计算。默认每像素在2×2子像素网格上各发射主光线"
         "后取平均，作为规则超采样。",
     )
     report.formula(
@@ -618,7 +640,8 @@ def build_content(report: ReportBuilder) -> None:
         "采样偏移计算像素方向；trace函数统计光线数量，找到最近交点后计算环境/漫反射/"
         "高光；阴影射线起点和反射射线起点都在交点沿法线偏移EPSILON=1e-4，避免与自身"
         "相交；递归深度达到MAX_DEPTH=3时停止；最终颜色做gamma编码写入像素。页面按缓存"
-        "保存光追结果，只有首次进入、参数变化或点击“重新渲染”时重算。",
+        "保存光追结果，只有首次进入或参数变化时重算；当前“重新渲染”按钮发送noop，"
+        "不会清空缓存。",
     )
     code8 = _join_snippets(
         _excerpt(
@@ -649,9 +672,10 @@ def build_content(report: ReportBuilder) -> None:
     report.lead_body(
         "正确性与性能。",
         "raytrace测试覆盖球体正面求交、球体遮挡阴影射线、阴影/反射开关改变图像、"
-        "同参数渲染确定性，以及天空天顶比地平线更暗等性质；主光线、阴影射线和反射射线"
-        "分别计数并由渲染统计返回界面显示。场景固定为少量球体和一张解析棋盘平面，"
-        "2×2超采样和最大三次反射可控，结果按页面缓存，其他页面不承担光追开销。",
+        "同参数渲染确定性，以及天空天顶比地平线更暗等性质；主光线、阴影射线与反射光线"
+        "合计为一个总光线计数，与耗时一起返回界面显示。场景固定为少量球体和一张解析"
+        "棋盘平面；采样数可在1—4之间调节，默认每轴2采样；反射递归最大深度固定为"
+        "MAX_DEPTH=3，仅通过开关启用或禁用，结果按页面缓存，其他页面不承担光追开销。",
     )
 
     # ----- 3.7
@@ -670,7 +694,8 @@ def build_content(report: ReportBuilder) -> None:
         "dispatch_and_render在spawn_blocking中先执行命令再渲染当前页，把帧通过Channel"
         "发回Vue；save_png由Rust按路径重新渲染并写出PNG。帧头固定16字节，依次为魔数"
         "GLF2、u16宽、u16高、u8格式、u8页号、u16保留和u32 frame_id，之后跟RGBA8原始"
-        "像素；前端记录latestFrameId并丢弃过期帧。键盘映射把1—7映射为切页、P循环投影、"
+        "像素；前端用递增的nextFrameId生成请求帧号，并通过isStaleFrame判断并丢弃过期帧。"
+        "键盘映射把1—7映射为切页、P循环投影、"
         "Shift+1/2切换光追阴影/反射、Shift+5/6/7切换三轴镜像，输入框聚焦时暂停全局快捷键。",
     )
     code9 = _join_snippets(
@@ -688,12 +713,12 @@ def build_content(report: ReportBuilder) -> None:
         ),
         _excerpt(
             "src/ui/src/stores/scene.ts",
-            "  const frameId = ++nextFrameId;",
-            "      frameNumber.value = result.frameId;",
-            after=1,
+            "  async function run(command: Command, label = commandLabel(command)): Promise<boolean> {",
+            "      busy.value = false;",
+            after=2,
         ),
     )
-    report.code("代码9 Tauri帧通道与Vue旧帧过滤（src-tauri/src/lib.rs、ui/src/stores/scene.ts）", code9)
+    report.code("代码9 Tauri帧通道与Vue旧帧过滤（src/src-tauri/src/lib.rs、src/ui/src/stores/scene.ts）", code9)
     report.lead_body(
         "课程知识对应。",
         "本模块是程序实现与工程结构的支撑，不替代图形算法；涉及前后端职责边界、异步"
@@ -746,14 +771,15 @@ def build_content(report: ReportBuilder) -> None:
             ],
             [
                 "3",
-                "旧原生位图窗口在高DPI下文字发虚，F1—F7快捷键与输入框/浏览器功能键冲突；"
-                "原生PrintWindow截图在125%缩放下只得到左侧裁切图。",
-                "旧界面由CPU位图整体绘制，不适合高DPI缩放；全局功能键会抢占输入框；"
-                "PrintWindow取物理窗口尺寸与WebView2逻辑布局不一致。通过真实窗口截图与"
-                "键盘测试定位。",
+                "旧原生位图窗口采用固定1440×960位图画布与非响应式布局，扩展面板和输入控件"
+                "受限；原生PrintWindow截图在125% DPI缩放下只得到左侧裁切图。",
+                "旧窗口由CPU在固定物理像素画布上绘制，布局与位图字体按固定尺寸排布，"
+                "难以随界面扩展重排；迁移到WebView2后，全局F1—F7还存在与浏览器/输入框"
+                "快捷键冲突的风险。PrintWindow实测在125% DPI下返回1440×960且只包含左侧"
+                "内容，右侧面板被裁掉；CDP截图得到完整的1800×1200画面。",
                 "尝试把PrintWindow作为截图来源，结果右侧面板被裁掉；比较继续维护原生位图"
-                "窗口与迁移Tauri+Vue的维护成本后，选择迁移；对比保留F键与改用数字键，选择"
-                "数字键和组合键并在输入框聚焦时暂停快捷键。",
+                "窗口与迁移Tauri+Vue的维护成本后，选择迁移；规划阶段将原F1—F7切页改为"
+                "数字键1—7，重映射投影、光追和镜像快捷键，并在输入框聚焦时暂停全局快捷键。",
                 "迁移到Tauri 2 + Vue 3，拆分graphics-lab-core，Rust通过Channel回传RGBA帧；"
                 "截图改为WebView2 CDP捕获；补齐7项Vitest快捷键/旧帧/保存测试，完成七页"
                 "真实界面截图。",
@@ -763,7 +789,7 @@ def build_content(report: ReportBuilder) -> None:
                 "4",
                 "Windows GNU CI构建在链接阶段找不到graphics_lab_icon.o，pnpm锁文件在冻结"
                 "安装时无法通过。",
-                "build.rs对OUT_DIR图标对象调用canonicalize后得到Windows扩展路径\\?\前缀，"
+                "build.rs对OUT_DIR图标对象调用canonicalize后得到Windows扩展路径\\\\?\\前缀，"
                 "MinGW ld误判为相对路径；pnpm锁文件仍指向旧下载源。通过Actions日志、"
                 "build.rs和pnpm-lock.yaml差异定位。",
                 "检查是否图标对象不存在，确认windres已生成对象；改为不调用canonicalize，"
@@ -842,13 +868,14 @@ def build_content(report: ReportBuilder) -> None:
         [
             "计划功能完成度",
             "完成14项/计划14项",
-            "与表1-1功能清单一致；七个页面均可切换、调整参数并显示Rust渲染帧。",
+            "与表1-1功能清单一致；七个页面均可切换并显示Rust渲染帧；第2、3、4、7页可调整参数，第1、5、6页为固定展示。",
         ],
         [
             "未完成或已知缺陷",
             "任务书功能无缺项；保留4项实现边界",
             "OBJ仅支持三角化或平面凸多边形；无MTL多材质；光追仅硬阴影、固定递归深度，"
-            "无折射和景深；光栅页未做抗锯齿。",
+            "无折射和景深；光栅页未做抗锯齿；光追页“重新渲染”按钮当前为空操作"
+            "（修改参数仍可触发重算）。",
         ],
     ]
     report.add_table(
@@ -887,7 +914,7 @@ def build_content(report: ReportBuilder) -> None:
             "2026-12-08",
             "修复保存时序、OBJ缺失法线UV接缝与裁剪后Flat UV；新增6项回归测试",
             "保证同帧保存内容一致、模型接缝平滑和裁剪后纹理正确",
-            "表4-1、表5-2、代码5、代码6",
+            "代码审查文档、6项回归测试、表4-1、代码5、代码6",
         ],
         [
             "60e402c",
@@ -913,8 +940,9 @@ def build_content(report: ReportBuilder) -> None:
     )
     report.heading("5.4 工作量与质量自评", 2)
     report.body(
-        "对照任务书评分细则，投入最多的工作是核心图形管线和Tauri + Vue桌面迁移。核心"
-        "图形部分从零实现矩阵、裁剪、光栅化、透视校正、消隐、光照、纹理与光追，未使用"
+        "对照任务书作品分类与功能要求，在最终作品的实现工作中，投入最多的是Tauri + "
+        "Vue桌面迁移，其次为核心图形管线。核心图形部分从零实现矩阵、裁剪、光栅化、"
+        "透视校正、消隐、光照、纹理与光追，未使用"
         "现成数学库或图形引擎；迁移部分把原生位图窗口拆成Rust核心库、Tauri命令层和Vue"
         "界面层，并补齐前端测试和真实截图流程。"
     )
@@ -934,11 +962,17 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "本课程考查不允许组队。本人独立完成选题确认、需求拆分、程序实现、测试、截图和"
         "报告整理，未与同学组队或共享核心代码。前期自选题改为默认题目的沟通过程已如实"
-        "记录在5.1和5.3；AI辅助工具使用情况按第七节如实说明。各模块具体完成情况见表6-1。"
+        "记录在5.1和5.3；"
+        + (
+            "AI辅助工具使用情况已如实说明。"
+            if AI_DECLARATION_READY
+            else "AI辅助工具使用情况见第七节。"
+        )
+        + "各模块具体完成情况见表6-1。"
     )
     report.body(
         "表6-1中的模块投入时间按开发段主题归类计算并保留两位小数；"
-        "表5-1已按一位小数合计为25.0小时，累计投入以封面和表5-1合计为准。"
+        "累计投入以封面和表5-1合计为准。"
     )
     module_rows = []
     for row in facts["module_rows"]:
@@ -982,9 +1016,10 @@ def build_content(report: ReportBuilder) -> None:
 
     report.heading("7.2 参考资料与第三方资源", 2)
     report.body(
-        "以下按章节引用顺序列出课程资料、论文、书籍与第三方开源资源。第三方依赖均通过"
-        "Cargo或pnpm安装，未将第三方源码复制进仓库，也未修改其源码；模型与贴图为本项目"
-        "自建资源。"
+        "以下列出课程资料、论文、书籍、第三方开源资源、本项目自建资源及本人仓库。程序"
+        "运行与构建所用的第三方依赖通过Cargo或pnpm安装，未将第三方源码复制进仓库，也未"
+        "修改其源码；报告与资产生成脚本另使用本机Python库python-docx、PyMuPDF、Pillow，"
+        "不参与程序运行，模型与贴图为本项目自建资源。"
     )
     references = [
         "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027学年第一学期.",
@@ -994,15 +1029,16 @@ def build_content(report: ReportBuilder) -> None:
         "Phong B T. Illumination for computer generated pictures[J]. Communications of the ACM, 1975, 18(6): 311-317.",
         "Blinn J F. Models of light reflection for computer synthesized pictures[J]. ACM SIGGRAPH Computer Graphics, 1977, 11(2): 192-198.",
         "Whitted T. An improved illumination model for shaded display[J]. Communications of the ACM, 1980, 23(6): 343-349.",
-        "Foley J D, van Dam A, Feiner S K, Hughes J F. Computer Graphics: Principles and Practice[M]. 3rd ed. Addison-Wesley, 2013.",
+        "Hughes J F, van Dam A, McGuire M, Sklar D F, Foley J D, Feiner S K, Akeley K. Computer Graphics: Principles and Practice[M]. 3rd ed. Addison-Wesley, 2013.",
         "Rust Project. The Rust Programming Language[EB/OL]. https://www.rust-lang.org/，访问日期2026-12-19. 许可证：MIT OR Apache-2.0；用于Rust工具链与构建，未复制或修改源码。",
         "serde. Serialization framework for Rust[EB/OL]. https://serde.rs/，访问日期2026-12-19. 许可证：MIT OR Apache-2.0；使用文件：src/src-core/Cargo.toml、core/命令与快照序列化；未复制或修改源码。",
         "png crate 0.17.16. PNG encoder/decoder[EB/OL]. https://docs.rs/png/0.17.16/png/，访问日期2026-12-19. 许可证：MIT OR Apache-2.0；使用文件：src/src-core/src/render/texture.rs、canvas.rs；未复制或修改源码。",
         "Tauri Contributors. Tauri 2 Documentation[EB/OL]. https://tauri.app/，访问日期2026-12-19. 许可证：Apache-2.0 OR MIT；使用文件：src/src-tauri/**、src/package.json、src/ui/package.json；未复制或修改源码。",
-        "Tauri Plugins Workspace. Dialog Plugin[EB/OL]. https://github.com/tauri-apps/plugins-workspace，访问日期2026-12-19. 许可证：Apache-2.0 OR MIT；使用文件：src/src-tauri/src/lib.rs、src/ui/src/lib/backend.ts；系统保存对话框；未复制或修改源码。",
-        "Tauri JavaScript API/CLI[EB/OL]. https://tauri.app/，访问日期2026-12-19. 版本：@tauri-apps/api 2.13.0、@tauri-apps/plugin-dialog 2.9.0、@tauri-apps/cli 2.13.1；许可证：Apache-2.0 OR MIT；使用文件：src/ui/src/lib/backend.ts、src/package.json、src/ui/package.json；未复制或修改源码。",
+        "Tauri Plugins Workspace. Dialog Plugin[EB/OL]. https://github.com/tauri-apps/plugins-workspace，访问日期2026-12-19. 许可证：Apache-2.0 OR MIT；使用文件：src/src-tauri/src/lib.rs、src/src-tauri/Cargo.toml、src/ui/src/App.vue、src/ui/package.json；系统保存对话框；未复制或修改源码。",
+        "Tauri JavaScript API/CLI[EB/OL]. https://tauri.app/，访问日期2026-12-19. 版本：@tauri-apps/api 2.13.0、@tauri-apps/plugin-dialog 2.9.0、@tauri-apps/cli 2.13.1；许可证：Apache-2.0 OR MIT；使用文件：src/ui/src/lib/backend.ts、src/ui/src/App.vue、src/package.json、src/ui/package.json；未复制或修改源码。",
         "Vue.js. Vue 3 Documentation[EB/OL]. https://vuejs.org/，访问日期2026-12-19. 许可证：MIT；版本3.5.47；使用文件：src/ui/src/**；未复制或修改源码。",
         "Vite. Vite Documentation[EB/OL]. https://vite.dev/，访问日期2026-12-19. 许可证：MIT；版本8.4.3；使用文件：src/ui/vite.config.ts与前端构建脚本；未复制或修改源码。",
+        "@vitejs/plugin-vue 6.1.1. Vue plugin for Vite[EB/OL]. https://github.com/vitejs/vite-plugin-vue，访问日期2026-12-19. 作者：Evan You；许可证：MIT；使用文件：src/ui/vite.config.ts；未复制或修改源码。",
         "TypeScript. TypeScript Documentation[EB/OL]. https://www.typescriptlang.org/，访问日期2026-12-19. 许可证：Apache-2.0；版本5.9.3，配合vue-tsc 3.4.1（MIT）进行类型检查；使用文件：src/ui/tsconfig.json；未复制或修改源码。",
         "Vitest. Vitest Documentation[EB/OL]. https://vitest.dev/，访问日期2026-12-19. 许可证：MIT；版本5.1.2；使用文件：src/ui/src/stores/scene.test.ts；jsdom 31.3.0（MIT）提供测试DOM环境；未复制或修改源码。",
         "pnpm. Fast, disk space efficient package manager[EB/OL]. https://pnpm.io/，访问日期2026-12-19. 许可证：MIT；用于安装前端依赖和管理pnpm-lock.yaml；未复制或修改源码。",
@@ -1019,24 +1055,26 @@ def build_content(report: ReportBuilder) -> None:
     summary_paragraphs = [
         "这次课程设计把课堂上分散的图形学知识串成了一条可运行、可验证的管线。以前理解"
         "投影只是乘一个矩阵，实际实现后才意识到模型变换、观察变换、投影、齐次裁剪、透视"
-        "除法、背面剔除、深度测试和属性插值必须按严格顺序配合；任何一个环节的坐标系或"
-        "绕序理解错误，画面上都会表现为消失、翻转、纹理拉伸或闪烁。尤其是齐次裁剪，"
+        "除法、背面剔除、深度测试和属性插值必须按严格顺序配合；坐标系、绕序、裁剪或深度"
+        "处理上的错误，可能导致图元消失、翻转、纹理/光照异常或遮挡错误；本程序为静态"
+        "确定性渲染，不涉及时间意义上的闪烁。尤其是齐次裁剪，"
         "不仅裁剪坐标，还必须同步插值世界坐标、法线和UV，否则被近平面切开的三角形即使"
         "还在屏幕上，也会丢失正确的光照和纹理。",
-        "印象最深的一次问题定位是保存时序、OBJ法线接缝和裁剪后Flat纹理采样。前一个问题"
-        "让我认识到“输入处理、渲染、保存”也是状态一致性的一部分，最终把保存请求延后到"
-        "当前帧绘制完成；后两个问题让我理解了渲染顶点的拆分键和平面颜色取样位置会如何"
-        "影响边界结果。把它们写成回归测试后，问题从“看起来不对”变成了可以复现和比较的"
-        "像素差异；后来自动化测试和golden基线帮我守住了修复结果。",
+        "印象最深的一次集中修复涉及保存时序、OBJ法线接缝和裁剪后Flat纹理采样。前一个"
+        "问题让我认识到“输入处理、渲染、保存”也是状态一致性的一部分，最终把保存请求"
+        "延后到当前帧绘制完成；后两个问题让我理解了渲染顶点的拆分键和平面颜色取样位置"
+        "会如何影响边界结果。把它们写成回归测试后，问题从“看起来不对”变成了可复现的"
+        "数值或像素断言；后来自动化测试和golden基线帮我守住了修复结果。",
         "在工程实现上，我体会最深的是确定性和职责边界。程序不使用随机数和系统时间决定"
-        "画面，同一参数输出逐字节一致，所以可以直接对像素缓冲区做断言；Rust保存唯一状态"
+        "画面，在当前目标平台、构建和分辨率下同参数输出逐字节一致（由确定性单元测试与"
+        "golden基线验证），所以可以直接对像素缓冲区做断言；Rust保存唯一状态"
         "并完成所有图形算法，Vue只发送命令和显示RGBA帧，Tauri只做窗口、IPC和保存对话框，"
         "边界清晰后，无论换界面还是写测试都更容易定位问题。把旧的本地窗口迁移到Tauri + "
         "Vue虽然增加了工具链复杂度，但也让我熟悉了现代桌面应用的命令协议、Channel通信、"
         "前端测试和CI构建流程。",
         "当前作品仍有清楚的边界：OBJ只支持三角化或平面凸多边形，没有MTL多材质；光栅页"
         "没有抗锯齿，光线跟踪只有硬阴影和固定递归深度，尚未加入软阴影、折射、景深与"
-        "更完整的材质模型；CPU渲染在更高分辨率或更多物体时会遇到性能瓶颈，后续可以考虑"
+        "更完整的材质模型；CPU渲染在更高分辨率或更多物体时可能成为性能瓶颈，后续可以考虑"
         "BVH、空间划分、多线程或SIMD优化。若继续改进，我希望先完善模型材质和抗锯齿，"
         "再用基准数据评估优化效果。",
         "对课程和实践安排的建议是：可以在课堂中增加一次“从顶点到像素”的中间结果演示，"
@@ -1055,10 +1093,16 @@ def build_content(report: ReportBuilder) -> None:
     # =========================== 九、诚信声明 ===========================
 
     report.heading("九、诚信声明", 1)
+    ai_clause = (
+        "AI辅助工具使用情况已如实说明"
+        if AI_DECLARATION_READY
+        else "AI辅助工具使用情况见第七节"
+    )
     report.body(
         "本人郑重声明：本报告及所提交程序均为本人独立完成，所有运行结果、代码统计和"
-        "过程记录真实；引用的第三方代码、资料和资源均已注明来源，AI辅助工具使用情况"
-        "已如实说明。本人能够解释并演示全部核心实现，愿意接受代码走查。如有组队分工、"
+        "过程记录真实；引用的第三方代码、资料和资源均已注明来源，"
+        + ai_clause
+        + "。本人能够解释并演示全部核心实现，愿意接受代码走查。如有组队分工、"
         "抄袭、代做、伪造或隐瞒，愿按课程考核规定承担责任。"
     )
     report.right_body(

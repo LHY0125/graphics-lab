@@ -97,6 +97,14 @@ def _session_group(sessions: list[Session], start: dt.date, end: dt.date) -> flo
     return sum(session.hours for session in sessions if start <= session.date <= end)
 
 
+def _session_hours_for_commit(sessions: list[Session], prefix: str) -> float:
+    """返回包含指定提交的开发段时长。"""
+    for session in sessions:
+        if any(commit.sha.startswith(prefix) for commit in session.commits):
+            return session.hours
+    raise ValueError(f"找不到包含提交 {prefix} 的开发段")
+
+
 def build_facts() -> dict:
     commits = _read_commits()
     sessions = _group_sessions(commits)
@@ -173,9 +181,9 @@ def build_facts() -> dict:
         },
     ]
 
-    # 阶段显示值之和用于封面与 5.1 合计，确保一致。
+    # 阶段显示值之和用于封面、5.1 合计与第六章引用，统一显示口径。
     stage_sum = sum(round(row["hours"], 1) for row in stage_rows)
-    total_hours_text = _format_hours(total_hours, 1)
+    total_hours_text = _format_hours(stage_sum, 1)
 
     module_rows = [
         {
@@ -188,7 +196,7 @@ def build_facts() -> dict:
         {
             "name": "核心图形算法与渲染管线",
             "work": (
-                "实现基本图元、二维/三维变换、编译裁剪、齐次裁剪、光栅化、消隐、"
+                "实现基本图元、二维/三维变换、编码裁剪、齐次裁剪、光栅化、消隐、"
                 "OBJ 解析、光照、纹理和光线跟踪；用 Blender 生成模型与贴图。"
             ),
             "files": "src/src-core/src/{geometry,render,model,scene,core}；assets/blender/",
@@ -225,7 +233,7 @@ def build_facts() -> dict:
         "mirror": _format_hours(dec06, 1),
         "save_fix": _format_hours(dec08, 1),
         "tauri_migration": _format_hours(dec14_15, 1),
-        "windows_ci": _format_hours(dec19, 1),
+        "windows_ci": _format_hours(_session_hours_for_commit(sessions, "09983e4"), 1),
     }
 
     return {

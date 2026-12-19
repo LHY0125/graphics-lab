@@ -60,7 +60,7 @@ EXPECTED_TABLES = [
 ]
 EXPECTED_RESULT_HEADERS = ["对应功能", "运行结果与图名", "结果说明及验证"]
 EXPECTED_FORMULAS = [("3", index) for index in range(1, 5)]
-EXPECTED_REFERENCES = 22
+EXPECTED_REFERENCES = 23
 EXPECTED_LINKS = (
     "https://github.com/LHY0125/graphics-lab",
     "https://github.com/LHY0125/graphics-lab/commits/main/",
