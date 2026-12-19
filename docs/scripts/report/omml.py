@@ -29,9 +29,30 @@ def msqrt(expr: str) -> str:
     )
 
 
-def msum(expr: str, subscript: str) -> str:
+def msum(expr: str, subscript: str, superscript: str = "") -> str:
+    sup_xml = f"<m:sup>{superscript}</m:sup>" if superscript else "<m:sup/>"
     return (
         '<m:nary><m:naryPr><m:chr m:val="∑"/>'
         '<m:limLoc m:val="undOvr"/></m:naryPr>'
-        f"<m:sub>{subscript}</m:sub><m:sup/><m:e>{expr}</m:e></m:nary>"
+        f"<m:sub>{subscript}</m:sub>{sup_xml}<m:e>{expr}</m:e></m:nary>"
+    )
+
+
+def mmatrix(rows: list[list[str]]) -> str:
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError("矩阵行数或列数不一致")
+    col_count = len(rows[0])
+    body = "".join(
+        "<m:mr>" + "".join(f"<m:e>{cell}</m:e>" for cell in row) + "</m:mr>"
+        for row in rows
+    )
+    matrix = (
+        "<m:m><m:mPr><m:mcs><m:mc><m:mcPr>"
+        f'<m:count m:val="{col_count}"/><m:mcJc m:val="center"/>'
+        "</m:mcPr></m:mc></m:mcs></m:mPr>"
+        f"{body}</m:m>"
+    )
+    return (
+        '<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>'
+        f"<m:e>{matrix}</m:e></m:d>"
     )

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .builder import ROOT, ReportBuilder
 from .facts import AI_DECLARATION_READY, AUTHOR, STUDENT_ID
-from .omml import mfrac, mr, msqrt, msub, msum, msup
+from .omml import mfrac, mmatrix, mr, msqrt, msub, msum, msup
 
 
 def _excerpt(relative: str, start: str, end: str, after: int = 0) -> list[str]:
@@ -78,7 +78,7 @@ def build_content(report: ReportBuilder) -> None:
             ["8", "观察变换", "LookAt观察矩阵与相机坐标", "自编（Rust CPU）", "已完成", "图2-4、代码4"],
             ["9", "投影变换：正投影、透视投影（一点、两点、三点）", "投影矩阵与相机预设", "自编（Rust CPU）", "已完成", "图2-4、代码4"],
             ["10", "消隐（背面剔除法、Z缓存消隐）", "背面剔除、Z缓冲与top-left规则", "自编（Rust CPU）", "已完成", "图2-4、代码5"],
-            ["11", "光照（均匀着色、平滑着色、Phong着色）", "Flat / Gouraud / Phong着色", "自编（Rust CPU）", "已完成", "图2-5、代码7、式(3-2)"],
+            ["11", "光照（均匀着色、平滑着色、Phong着色）", "Flat / Gouraud / Phong着色", "自编（Rust CPU）", "已完成", "图2-5、代码7、式(3-9)"],
             ["12", "纹理映射（颜色纹理、几何纹理、环境纹理）", "程序化纹理与PNG纹理采样", "自编（Rust CPU）", "已完成", "图2-6、图2-4、代码6、代码7"],
             ["13", "光线跟踪", "球/平面求交与递归反射", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
             ["14", "阴影", "阴影射线与偏移", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
@@ -236,7 +236,7 @@ def build_content(report: ReportBuilder) -> None:
                 "面片颜色，Gouraud在顶点着色后插值，Phong逐像素插值法线并计算高光。"
                 "实际：三个球体亮度过渡与高光集中程度明显不同。验证：shading_modes_"
                 "produce_distinct_lighting测试逐像素区分三种模式；光照采用Blinn–Phong半程"
-                "向量实现，见式(3-2)。"
+                "向量实现，见式(3-9)。"
             ),
         },
         {
@@ -291,9 +291,50 @@ def build_content(report: ReportBuilder) -> None:
         "主轴、副轴增量，决定副轴是否前进，因此不需要浮点除法[2]。圆采用中点圆算法，"
         "只计算一个八分圆，再按x/y互换与正负号映射到八个对称点；半径特别大时改用逐像素"
         "距离判定，避免中点循环迭代次数超过画布像素数。三角形采用边函数：对屏幕点P，"
-        "三条有向边与P的叉积同号（或同为零）时P在三角形内，叉积值与有向面积同时给出"
-        "重心坐标[8]。二维变换使用3×3齐次矩阵，绕任意点p的变换通过共轭结构"
-        "T(p)·M·T(−p)实现，中心点保持不动。",
+        "三条有向边与P的叉积同号（或同为零）时P在三角形内，边函数由式(3-1)定义，"
+        "叉积值与有向面积同时给出重心坐标[8]。二维变换使用3×3齐次矩阵，绕任意点p的变换"
+        "通过共轭结构T(p)·M·T(−p)实现，中心点保持不动。",
+    )
+    report.formula(
+        msub(mr("E"), mr("ab"))
+        + mr("(")
+        + mr("P")
+        + mr(") = (")
+        + msub(mr("x"), mr("b"))
+        + mr(" − ")
+        + msub(mr("x"), mr("a"))
+        + mr(")(")
+        + msub(mr("y"), mr("P"))
+        + mr(" − ")
+        + msub(mr("y"), mr("a"))
+        + mr(") − (")
+        + msub(mr("y"), mr("b"))
+        + mr(" − ")
+        + msub(mr("y"), mr("a"))
+        + mr(")(")
+        + msub(mr("x"), mr("P"))
+        + mr(" − ")
+        + msub(mr("x"), mr("a"))
+        + mr(")"),
+        "3-1",
+    )
+    report.body(
+        "边函数值的比例给出重心权重；二维齐次点变换如式(3-2)所示，其中左上2×2块包含"
+        "旋转、缩放、错切与镜像，第三列为平移。"
+    )
+    report.formula(
+        mmatrix([[mr("x′")], [mr("y′")], [mr("1")]])
+        + mr(" = ")
+        + mmatrix(
+            [
+                [mr("a"), mr("c"), msub(mr("t"), mr("x"))],
+                [mr("b"), mr("d"), msub(mr("t"), mr("y"))],
+                [mr("0"), mr("0"), mr("1")],
+            ]
+        )
+        + mr("·")
+        + mmatrix([[mr("x")], [mr("y")], [mr("1")]]),
+        "3-2",
     )
     report.lead_body(
         "实现流程。",
@@ -359,9 +400,24 @@ def build_content(report: ReportBuilder) -> None:
         "Cohen–Sutherland算法用四位区域码表示端点相对窗口左、右、上、下的位置：两端"
         "编码按位与非零时整条线段在同一窗外侧，直接拒绝；按位或为零时全部在窗口内，"
         "直接接受；否则选择窗外端点，求它与对应边界直线的交点并替换端点后重新编码[3]。"
-        "Liang–Barsky算法把线段写成参数形式P(t)=P0+t(P1−P0)，将四条边界整理为"
-        "p·t≤q，用参数区间[t0,t1]收紧可见范围[4]。",
+        "Liang–Barsky算法把线段写成参数形式，并将四条边界整理为关于t的不等式，"
+        "见式(3-3)，用参数区间[t0,t1]收紧可见范围[4]。",
     )
+    report.formula(
+        mr("P(t) = ")
+        + msub(mr("P"), mr("0"))
+        + mr(" + t(")
+        + msub(mr("P"), mr("1"))
+        + mr(" − ")
+        + msub(mr("P"), mr("0"))
+        + mr("),    ")
+        + msub(mr("p"), mr("i"))
+        + mr("t ≤ ")
+        + msub(mr("q"), mr("i"))
+        + mr(",  i = 1, 2, 3, 4"),
+        "3-3",
+    )
+    report.body("式中，P0、P1为线段端点，t∈[0,1]为参数；p_i、q_i由四条边界分别构造。")
     report.lead_body(
         "实现流程。",
         "Rect::new先规范化反向矩形并检查非有限坐标。编码裁剪最多迭代32次，每次选一个"
@@ -405,12 +461,31 @@ def build_content(report: ReportBuilder) -> None:
         "观察变换由look_at构造：以eye−target归一化得到相机后方轴，以世界up与后方轴叉乘"
         "得到右轴，再叉乘得到相机上轴，最后把相机位置平移到原点。透视投影矩阵把视锥映射"
         "到NDC，w分量等于−z_view，透视除法使远处顶点自然收缩；正交投影保持w=1，不产生"
-        "近大远小[8]。三角形逐个处理时先用六个平面x±w、y±w、z±w做Sutherland–Hodgman"
-        "裁剪，再把凸多边形按扇形拆成三角形。屏幕空间属性不能直接线性插值，程序改用式"
-        "(3-1)的透视校正插值。消隐同时支持背面剔除与Z缓冲：在NDC空间（y向上）用有符号"
-        "面积判断绕序，正面积即逆时针正面；flip_winding对该判定取反后用于背面剔除，"
-        "NDC深度作为Z键。镜像矩阵行列式为负会翻转绕序，因此按开启镜像轴个数的奇偶决定"
-        "是否翻转正面判定。",
+        "近大远小[8]。设s=1/tan(fov/2)，n、F分别为近、远平面距离，aspect为宽高比，"
+        "透视投影矩阵如式(3-4)。三角形逐个处理时先用六个平面x±w、y±w、z±w做"
+        "Sutherland–Hodgman裁剪，再把凸多边形按扇形拆成三角形。屏幕空间属性不能直接"
+        "线性插值，程序改用式(3-5)的透视校正插值。消隐同时支持背面剔除与Z缓冲：在NDC"
+        "空间（y向上）用有符号面积判断绕序，有符号面积按式(3-6)计算，正面积即逆时针"
+        "正面；flip_winding对该判定取反后用于背面剔除，NDC深度作为Z键。镜像矩阵行列式"
+        "为负会翻转绕序，因此按开启镜像轴个数的奇偶决定是否翻转正面判定。",
+    )
+    report.formula(
+        msub(mr("M"), mr("persp"))
+        + mr(" = ")
+        + mmatrix(
+            [
+                [mfrac(mr("s"), mr("aspect")), mr("0"), mr("0"), mr("0")],
+                [mr("0"), mr("s"), mr("0"), mr("0")],
+                [
+                    mr("0"),
+                    mr("0"),
+                    mfrac(mr("n + F"), mr("n − F")),
+                    mfrac(mr("2nF"), mr("n − F")),
+                ],
+                [mr("0"), mr("0"), mr("−1"), mr("0")],
+            ]
+        ),
+        "3-4",
     )
     report.formula(
         mr("a = ")
@@ -421,11 +496,31 @@ def build_content(report: ReportBuilder) -> None:
             ),
             msum(mfrac(msub(mr("λ"), mr("i")), msub(mr("w"), mr("i"))), mr("i")),
         ),
-        "3-1",
+        "3-5",
     )
     report.body(
         "式中，λ_i为屏幕空间重心权重（边函数值除以有向面积），a_i为待插值的顶点属性，"
         "w_i为透视除法前裁剪空间坐标的w分量。"
+    )
+    report.formula(
+        msub(mr("A"), mr("ndc"))
+        + mr(" = ")
+        + mfrac(mr("1"), mr("2"))
+        + msum(
+            mr("(")
+            + msub(mr("x"), mr("i"))
+            + msub(mr("y"), mr("i+1"))
+            + mr(" − ")
+            + msub(mr("x"), mr("i+1"))
+            + msub(mr("y"), mr("i"))
+            + mr(")"),
+            mr("i=0"),
+            mr("n−1"),
+        ),
+        "3-6",
+    )
+    report.body(
+        "式中，顶点按多边形环序并取下标模n；flip_winding为真时对有符号面积取反后再判正面。"
     )
     report.lead_body(
         "实现流程。",
@@ -502,11 +597,19 @@ def build_content(report: ReportBuilder) -> None:
         "换算为零基，负索引相对当前数组末尾解析。为支持硬边和UV接缝，渲染顶点按"
         "(position, texcoord, normal)三元组拆分；如果法线数组为空，或任一面的任一顶点"
         "缺少vn，则整张网格回退生成法线：对每个扇形三角形计算叉积并按源位置索引累计"
-        "（面积加权），归一化后再赋给拆分后的渲染顶点，避免UV接缝两侧出现光照断层。"
-        "缺少vt时把"
+        "（面积加权），归一化后再赋给拆分后的渲染顶点，法线累计按式(3-7)，避免UV接缝"
+        "两侧出现光照断层。缺少vt时把"
         "x/z包围盒投影到[0,1]生成纹理坐标。PNG贴图解码为RGB像素后按UV环绕做双线性采样，"
         "v轴翻转以匹配OBJ纹理坐标方向。",
     )
+    report.formula(
+        msub(mr("N"), mr("v"))
+        + mr(" = normalize(")
+        + msum(msub(mr("A"), mr("f")) + msub(mr("n"), mr("f")), mr("f"))
+        + mr(")"),
+        "3-7",
+    )
+    report.body("式中，f遍历共享该源位置的三角形，A_f为三角形面积，n_f为单位面法线。")
     report.lead_body(
         "实现流程。",
         "Mesh::from_obj逐行解析并验证面索引、共面性和凸性，解析失败返回错误，空输入返回"
@@ -514,8 +617,20 @@ def build_content(report: ReportBuilder) -> None:
         "模型。Mesh::normalized以包围盒中心和最长轴直径归一化到[-1,1]；Blender脚本在建模阶段"
         "完成倒角、UV投影、高模细分/位移及法线/AO/粗糙度/金属度/自发光PNG烘焙，导出"
         "OBJ与六张贴图；编译时通过include_str!和include_bytes!嵌入二进制，运行时不依赖"
-        "assets目录。采样器对u、v取rem_euclid(1.0)，四个邻点取整和双线性混合。",
+        "assets目录。采样器对u、v取rem_euclid(1.0)，四个邻点取整并按式(3-8)做双线性混合。",
     )
+    report.formula(
+        mr("T(u,v) = (1−α)(1−β)")
+        + msub(mr("T"), mr("00"))
+        + mr(" + α(1−β)")
+        + msub(mr("T"), mr("10"))
+        + mr(" + (1−α)β")
+        + msub(mr("T"), mr("01"))
+        + mr(" + αβ")
+        + msub(mr("T"), mr("11")),
+        "3-8",
+    )
+    report.body("式中，α、β为相邻纹素之间的小数坐标，T_ij为四个邻点的纹理值。")
     code6 = _join_snippets(
         _excerpt(
             "src/src-core/src/model/mesh.rs",
@@ -555,7 +670,7 @@ def build_content(report: ReportBuilder) -> None:
     report.heading("3.5 光照与材质计算", 2)
     report.lead_body(
         "算法原理。",
-        "光照采用单方向光加环境项的Blinn–Phong模型，见式(3-2)：diffuse为max(N·L,0)，"
+        "光照采用单方向光加环境项的Blinn–Phong模型，见式(3-9)：diffuse为max(N·L,0)，"
         "halfway为L与视线V的半程向量，highlight为specular·max(N·H,0)^shininess[5,6]，"
         "当max(N·L,0)=0时高光项为0。"
         "Flat在三角形重心计算一次颜色，Gouraud在三个顶点计算颜色后做透视校正插值，Phong"
@@ -576,7 +691,7 @@ def build_content(report: ReportBuilder) -> None:
         + msub(mr("k"), mr("s"))
         + msup(mr("max(N·H,0)"), mr("n"))
         + msub(mr("C"), mr("s")),
-        "3-2",
+        "3-9",
     )
     report.lead_body(
         "实现流程。",
@@ -624,17 +739,27 @@ def build_content(report: ReportBuilder) -> None:
         "第7页采用Whitted风格光线跟踪[7]：从相机按像素视角发射主光线，与场景中的球体"
         "和棋盘地面求最近交点；命中后向光源发射阴影射线，若射线在到达光源前与物体相交"
         "则该点的直接漫反射与高光被遮蔽，仅保留环境光，启用反射时仍叠加反射贡献；"
-        "镜面交点按反射方向递归发射反射线，并按反射率混合颜色。"
-        "球体交点的二次方程参数由式(3-3)给出，其中O为光线起点相对球心的向量，D为单位"
+        "镜面交点按反射方向递归发射反射线，并按反射率混合局部颜色与反射颜色，如式(3-12)。"
+        "球体交点的二次方程参数由式(3-10)给出，其中O为光线起点相对球心的向量，D为单位"
         "方向向量，r为半径，b=O·D，c=O·O−r²，取大于EPSILON的最近正根；反射方向由"
-        "式(3-4)计算。默认每像素在2×2子像素网格上各发射主光线"
+        "式(3-11)计算。默认每像素在2×2子像素网格上各发射主光线"
         "后取平均，作为规则超采样。",
     )
     report.formula(
         mr("t = −b ± ") + msqrt(msup(mr("b"), mr("2")) + mr(" − c")),
-        "3-3",
+        "3-10",
     )
-    report.formula(mr("R = I − 2(I·N)N"), "3-4")
+    report.formula(mr("R = I − 2(I·N)N"), "3-11")
+    report.formula(
+        mr("C = (1 − ρ)")
+        + msub(mr("C"), mr("local"))
+        + mr(" + ρ")
+        + msub(mr("C"), mr("reflect")),
+        "3-12",
+    )
+    report.body(
+        "式中，ρ为交点反射率，C_local为局部光照颜色，C_reflect为递归追踪得到的反射颜色。"
+    )
     report.lead_body(
         "实现流程。",
         "渲染时构造eye、target、前向/右向/上向正交基，根据视场角tan(fov/2)、宽高比和"
