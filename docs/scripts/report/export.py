@@ -49,6 +49,7 @@ EXPECTED_FIGURES = [("1", 1), ("1", 2)] + [("2", index) for index in range(1, 8)
 EXPECTED_TABLES = [
     ("1", 1),
     ("1", 2),
+    ("2", 1),
     ("4", 1),
     ("5", 1),
     ("5", 2),
@@ -57,6 +58,7 @@ EXPECTED_TABLES = [
     ("7", 1),
     ("A", 1),
 ]
+EXPECTED_RESULT_HEADERS = ["对应功能", "运行结果与图名", "结果说明及验证"]
 EXPECTED_FORMULAS = [("3", index) for index in range(1, 5)]
 EXPECTED_REFERENCES = 22
 EXPECTED_LINKS = (
@@ -110,6 +112,22 @@ def _element_text(element) -> str:
     return "".join(node.text or "" for node in element.iter(qn("w:t")))
 
 
+def _all_document_paragraphs(doc):
+    """按文档顺序返回正文与表格单元格内的全部段落。"""
+    from docx.text.paragraph import Paragraph
+
+    for child in doc.element.body:
+        if child.tag == qn("w:p"):
+            yield Paragraph(child, doc)
+        elif child.tag == qn("w:tbl"):
+            for paragraph_element in child.findall(".//" + qn("w:p")):
+                yield Paragraph(paragraph_element, doc)
+
+
+def _has_drawing(paragraph_element) -> bool:
+    return bool(paragraph_element.xpath(".//w:drawing | .//w:pict | .//w:object"))
+
+
 def _validate_docx_report() -> None:
     doc = Document(str(OUT_DOCX))
     if len(doc.sections) != 1:
@@ -149,7 +167,7 @@ def _validate_docx_report() -> None:
     # 题注：五号宋体、单倍行距、居中，按章连续编号且无末尾标点
     figure_captions = []
     table_captions = []
-    for paragraph in doc.paragraphs:
+    for paragraph in _all_document_paragraphs(doc):
         match = CAPTION_PATTERN.match(paragraph.text.strip())
         if not match:
             continue
@@ -171,19 +189,34 @@ def _validate_docx_report() -> None:
     if table_captions != EXPECTED_TABLES:
         raise RuntimeError(f"表编号顺序异常：{table_captions}")
 
-    # 图题位于插图下方，表题位于表格上方
+    # 图题位于插图下方，表题位于表格上方；同时覆盖表格单元格内的结果截图
     placed_figures = []
-    for paragraph in doc.paragraphs:
-        if not paragraph._p.xpath(".//w:drawing | .//w:pict | .//w:object"):
-            continue
-        next_element = paragraph._p.getnext()
-        while next_element is not None and next_element.tag != qn("w:p"):
-            next_element = next_element.getnext()
-        if next_element is None:
-            continue
-        match = CAPTION_PATTERN.match(_element_text(next_element).strip())
-        if match and match.group(1) == "图":
-            placed_figures.append((match.group(2), int(match.group(3))))
+    for element in doc.element.body:
+        if element.tag == qn("w:p"):
+            if not _has_drawing(element):
+                continue
+            next_element = element.getnext()
+            while next_element is not None and next_element.tag != qn("w:p"):
+                next_element = next_element.getnext()
+            if next_element is None:
+                continue
+            match = CAPTION_PATTERN.match(_element_text(next_element).strip())
+            if match and match.group(1) == "图":
+                placed_figures.append((match.group(2), int(match.group(3))))
+        elif element.tag == qn("w:tbl"):
+            for row in element.findall(qn("w:tr")):
+                for cell in row.findall(qn("w:tc")):
+                    paragraphs = cell.findall(qn("w:p"))
+                    for index, paragraph_element in enumerate(paragraphs):
+                        if not _has_drawing(paragraph_element):
+                            continue
+                        if index + 1 >= len(paragraphs):
+                            continue
+                        match = CAPTION_PATTERN.match(
+                            _element_text(paragraphs[index + 1]).strip()
+                        )
+                        if match and match.group(1) == "图":
+                            placed_figures.append((match.group(2), int(match.group(3))))
     if placed_figures != EXPECTED_FIGURES:
         raise RuntimeError(f"插图下方图题不全或顺序错误：{placed_figures}")
 
@@ -208,6 +241,40 @@ def _validate_docx_report() -> None:
         placed_tables.append((match.group(2), int(match.group(3))))
     if placed_tables != EXPECTED_TABLES:
         raise RuntimeError(f"表格上方表题不全或顺序错误：{placed_tables}")
+
+    # 第二章结果展示必须是与模板一致的三列表格，逐行包含截图、图题和验证说明
+    result_tables = []
+    for table in doc.tables[1:]:
+        if not table.rows:
+            continue
+        headers = [_compact(cell.text) for cell in table.rows[0].cells]
+        if headers == [_compact(header) for header in EXPECTED_RESULT_HEADERS]:
+            result_tables.append(table)
+    if len(result_tables) != 1:
+        raise RuntimeError(f"第二章结果表数量异常：{len(result_tables)}")
+    result_table = result_tables[0]
+    if len(result_table.columns) != 3:
+        raise RuntimeError(f"第二章结果表列数异常：{len(result_table.columns)}")
+    if len(result_table.rows) != len(EXPECTED_FIGURES) - 1:
+        raise RuntimeError(f"第二章结果表行数异常：{len(result_table.rows)}")
+    for row_index, row in enumerate(result_table.rows[1:], start=1):
+        cells = row.cells
+        if not cells[0].text.strip() or not cells[2].text.strip():
+            raise RuntimeError(f"第二章结果表第{row_index}行缺少功能或说明")
+        cell_paragraphs = cells[1].paragraphs
+        drawing_indexes = [
+            index
+            for index, paragraph in enumerate(cell_paragraphs)
+            if _has_drawing(paragraph._p)
+        ]
+        if len(drawing_indexes) != 1:
+            raise RuntimeError(f"第二章结果表第{row_index}行截图数量异常")
+        caption_index = drawing_indexes[0] + 1
+        if caption_index >= len(cell_paragraphs):
+            raise RuntimeError(f"第二章结果表第{row_index}行缺少图题")
+        caption_match = CAPTION_PATTERN.match(cell_paragraphs[caption_index].text.strip())
+        if not caption_match or caption_match.group(1) != "图":
+            raise RuntimeError(f"第二章结果表第{row_index}行图题不在截图下方")
 
     # 表格中的文字：五号宋体、单倍行距
     for table_index, table in enumerate(doc.tables[1:], start=1):
@@ -327,20 +394,26 @@ def _validate_pdf(report: ReportBuilder) -> int:
     missing = [heading for heading in REQUIRED_HEADINGS if _compact(heading) not in full]
     if missing:
         raise RuntimeError(f"PDF缺少章节标题：{missing}")
+    for header in EXPECTED_RESULT_HEADERS:
+        if _compact(header) not in full:
+            raise RuntimeError(f"PDF缺少第二章结果表表头：{header}")
     for text in FORBIDDEN_TEXT:
         if _compact(text) in full:
             raise RuntimeError(f"PDF仍包含模板提示或占位符：{text}")
 
     cover = _compact(page_texts[0]) if page_texts else ""
+    facts = report.facts
+    first_date_text = facts["first_date"].strftime("%Y年%m月%d日")
+    end_date_text = facts["end_date"].strftime("%Y年%m月%d日")
     for expected in (
         "《计算机图形学》",
         "课程考查报告",
         "刘航宇",
         "VI类",
-        "6890",
-        "约25.0小时",
-        "2026年11月25日",
-        "2026年12月19日",
+        str(facts["code_stats"]["groups"]["total"]["effective_lines"]),
+        f"约{facts['total_hours_text']}小时",
+        first_date_text,
+        end_date_text,
     ):
         if _compact(expected) not in cover:
             raise RuntimeError(f"封面缺少或格式异常：{expected}")

@@ -164,9 +164,10 @@ def build_content(report: ReportBuilder) -> None:
 
     report.heading("二、程序结果展示", 1)
     report.body(
-        "本章按表1-1的功能清单展示最终程序的七页运行结果。截图均由运行中的Tauri 2 + "
-        "Vue 3窗口通过WebView2 CDP捕获，来源为当前提交的最终程序；每张图均给出功能点、"
-        "运行条件、截图图名、结果说明及验证方法，不以截图代替算法说明。"
+        "本章按表1-1的功能清单展示最终程序的七页运行结果，逐项汇总于表2-1。截图均由"
+        "运行中的Tauri 2 + Vue 3窗口通过WebView2 CDP捕获，来源为当前提交的最终程序；"
+        "每行分别给出对应功能、截图图名、运行条件、结果说明及验证方法，不以截图代替"
+        "算法说明。"
     )
     result_rows = [
         {
@@ -259,10 +260,13 @@ def build_content(report: ReportBuilder) -> None:
             ),
         },
     ]
-    for item in result_rows:
-        function = item["function"].replace("\n", "")
-        report.lead_body(f"{function}。", item["explanation"])
-        report.figure(item["image"], item["caption"], 12.0, note=item.get("note"))
+    report.add_result_table(
+        "表2-1 程序运行结果展示",
+        ["对应功能", "运行结果与图名", "结果说明及验证"],
+        result_rows,
+        [2.6, 6.4, 7.0],
+        image_width_cm=5.8,
+    )
 
     # =========================== 三、核心算法与程序实现 ===========================
 

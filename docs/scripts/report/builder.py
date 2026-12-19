@@ -456,6 +456,71 @@ class ReportBuilder:
                 self.set_cell_text(row.cells[index], value, align=align)
         return tbl
 
+    @staticmethod
+    def _result_figure_paragraph(paragraph, *, keep_with_next: bool = False) -> None:
+        _no_auto_space(paragraph)
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        paragraph.paragraph_format.first_line_indent = None
+        paragraph.paragraph_format.line_spacing = 1.0
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.keep_together = True
+        paragraph.paragraph_format.keep_with_next = keep_with_next
+
+    def add_result_table(
+        self,
+        caption_text: str,
+        headers: list[str],
+        rows: list[dict],
+        widths_cm: list[float],
+        *,
+        image_width_cm: float = 5.8,
+    ):
+        """生成模板第二章的三列结果表，截图与图题放在中间单元格内。"""
+        self.caption(caption_text, keep_with_next=True)
+        tbl = self._new_table(widths_cm)
+        header_row = tbl.add_row()
+        header_row._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+        for index, header in enumerate(headers):
+            self.set_cell_text(
+                header_row.cells[index],
+                header,
+                align=WD_ALIGN_PARAGRAPH.CENTER,
+                bold=True,
+                size=10.5,
+            )
+        for item in rows:
+            row = tbl.add_row()
+            row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+            function_cell, figure_cell, explanation_cell = row.cells
+            self.set_cell_text(function_cell, item["function"], align=WD_ALIGN_PARAGRAPH.LEFT)
+            self.set_cell_text(
+                explanation_cell,
+                item["explanation"],
+                align=WD_ALIGN_PARAGRAPH.LEFT,
+            )
+            for cell in (function_cell, explanation_cell):
+                cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+            path = ASSETS / item["image"]
+            if not path.exists():
+                raise FileNotFoundError(path)
+            figure_paragraph = figure_cell.paragraphs[0]
+            self._result_figure_paragraph(figure_paragraph, keep_with_next=True)
+            figure_paragraph.add_run().add_picture(str(path), width=Cm(image_width_cm))
+            caption_paragraph = figure_cell.add_paragraph()
+            self._result_figure_paragraph(caption_paragraph, keep_with_next=bool(item.get("note")))
+            caption_paragraph.paragraph_format.space_before = Pt(1)
+            caption_run = caption_paragraph.add_run(item["caption"])
+            _set_text_font(caption_run, "宋体", 10.5)
+            if item.get("note"):
+                note_paragraph = figure_cell.add_paragraph()
+                self._result_figure_paragraph(note_paragraph)
+                note_run = note_paragraph.add_run(_tight_cjk_spacing(item["note"]))
+                _set_text_font(note_run, "宋体", 10.5)
+            figure_cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        return tbl
+
     def code(self, caption_text: str, lines: list[str]):
         self.label(caption_text)
         add_code_block(self.doc, lines)
