@@ -133,8 +133,9 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "第三方依赖：Rust侧直接依赖serde、png、tauri、tauri-plugin-dialog和构建依赖"
         "tauri-build；前端直接依赖vue、@tauri-apps/api、@tauri-apps/plugin-dialog，"
-        "开发依赖TypeScript、Vite、Vitest、jsdom和@vitejs/plugin-vue等。全部图形算法为"
-        "本人手写，不使用图形库；第三方来源、版本、许可证和未修改源码的说明见7.2。"
+        "开发依赖TypeScript、Vite、Vitest、jsdom和@vitejs/plugin-vue等。图形算法由本人"
+        "在AI辅助下编写、修改并审核，不使用第三方图形库；AI工具使用见7.1，第三方来源、"
+        "版本、许可证和未修改源码的说明见7.2。"
     )
     report.body(
         "编译与运行步骤：在仓库根目录执行cargo test -p graphics-lab-core运行69项Rust"
@@ -860,8 +861,9 @@ def build_content(report: ReportBuilder) -> None:
         ],
         [
             "自写核心代码",
-            f"{total['effective_lines']} 行（约占100%）",
-            "全部运行时代码由本人编写；含Rust核心算法、Tauri后端、前端Vue/TypeScript和源码内测试。",
+            f"{total['effective_lines']} 行（不含第三方源码）",
+            "本人在AI辅助下编写、修改并审核，AI工具使用见7.1；含Rust核心算法、Tauri后端、"
+            "前端Vue/TypeScript和源码内测试。",
         ],
         [
             "第三方/开源代码",
@@ -944,7 +946,8 @@ def build_content(report: ReportBuilder) -> None:
     report.heading("5.4 工作量与质量自评", 2)
     report.body(
         "对照任务书作品分类与功能要求，在最终作品的实现工作中，投入最多的是Tauri + "
-        "Vue桌面迁移，其次为核心图形管线。核心图形部分从零实现矩阵、裁剪、光栅化、"
+        "Vue桌面迁移，其次为核心图形管线。核心图形部分在AI辅助下由本人实现并审核，"
+        "从零实现矩阵、裁剪、光栅化、"
         "透视校正、消隐、光照、纹理与光追，未使用"
         "现成数学库或图形引擎；迁移部分把原生位图窗口拆成Rust核心库、Tauri命令层和Vue"
         "界面层，并补齐前端测试和真实截图流程。"
