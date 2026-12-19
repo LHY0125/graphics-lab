@@ -240,7 +240,7 @@ class ReportBuilder:
         _fill_cover_cell(rows[5].cells[1], f"约{self.facts['total_hours_text']}小时")
         _fill_cover_cell(
             rows[5].cells[3],
-            "□ 无    √ 有（见第七节）" if AI_DECLARATION_READY else "□ 无    □ 有（见第七节）",
+            "□ 无    ☑ 有（见第七节）" if AI_DECLARATION_READY else "□ 无    □ 有（见第七节）",
         )
 
     def _strip_template_body(self) -> None:
