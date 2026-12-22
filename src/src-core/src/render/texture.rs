@@ -62,6 +62,7 @@ impl TextureImage {
     }
 
     /// 以重复方式按 UV 采样；v 轴翻转以匹配 OBJ 从下到上的纹理坐标。
+    /// 纹理处理分两类：程序化纹理和 PNG 贴图。程序化部分在 shade 里：颜色纹理就是按 8×8 网格的 uv 格子奇偶取两种颜色；几何纹理用正弦高度场求两个方向偏导，得到斜率后沿切线和副切线扰动法线；环境纹理先求视线关于法线的反射方向，用该方向查程序化天空和太阳亮斑。PNG 贴图由 TextureImage::from_png 解码，sample 用 rem_euclid 重复寻址，v 轴翻转后对四个相邻像素做双线性插值。PBR 分支还会采样粗糙度、金属度、自发光和 AO 贴图，法线贴图用三角形坐标和 UV 导数构造切线基，把切线空间法线转回世界空间。
     pub fn sample(&self, uv: [f64; 2]) -> [f64; 3] {
         if self.width == 0 || self.height == 0 || self.pixels.is_empty() {
             return [0.; 3];

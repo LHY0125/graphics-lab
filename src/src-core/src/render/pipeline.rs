@@ -131,6 +131,15 @@ impl Rasterizer {
     /// 关闭着色时三角形颜色由内置调色板按输入三角形编号循环分配；
     /// 开启着色时颜色来自 `options.material` / `options.texture` / `options.light`。
     /// 返回的统计中 `triangles` 按裁剪后的扇形三角形计数。
+    /// 实现思路：
+    /// Rasterizer 保存视口宽高和 depth: Vec<f64> 深度缓冲，初始化为 f64::INFINITY。
+    /// 对每个三角形：三个顶点用模型矩阵变到世界空间，用边的叉积算面法线；顶点法线用 normal_matrix 变换并归一化；用 mvp 把顶点变到齐次裁剪空间 [x, y, z, w]。
+    /// 齐次裁剪：如果三个顶点不满足六个平面 x±w、y±w、z±w 的内侧条件，就进入 Sutherland-Hodgman 裁剪。plane_distance 返回点在某个平面的有符号距离，>= 0 表示在内侧；边和平面相交时用 t = d_prev / (d_prev - d_cur) 求交点，lerp_vertex 同时插值 clip、world、normal、uv。裁剪后的凸多边形再用第 0 个顶点扇形拆成三角形。
+    /// 透视除法：检查 w 有限且大于阈值，然后 inverse_w = 1 / w，x/w、y/w、z/w 得到 NDC；屏幕坐标 sx = (nx * 0.5 + 0.5) * width、sy = (0.5 - ny * 0.5) * height，同时保留 inverse_w 给后面属性插值。
+    /// 背面剔除：算 NDC 下有向面积 area_ndc，逆时针为正面；如果变换里有奇数次镜像，用 flip_winding 把面积取反。backface_cull && front_area < 0 就跳过这个三角形。
+    /// 光栅化三角形：求包围盒后，对每个像素中心算三个边函数，除以总面积得到重心坐标权重。边界用 is_top_left 的 top-left 规则保证相邻三角形共享边只填一次、和绘制顺序无关。
+    /// 消隐：屏幕空间的深度 z 直接线性插值，因为透视除法后它对 x/y 是仿射的；开启 depth_test 时，z >= depth[index] 就丢弃，否则更新深度和颜色。
+    /// 透视校正插值：属性不能直接按屏幕重心坐标插值，代码先算 inverse_w = Σ λ_i / w_i，再算 attr = (Σ λ_i * attr_i / w_i) / inverse_w，这样远处纹理和法线不会扭曲。
     pub fn draw_mesh(
         &mut self,
         canvas: &mut Canvas,

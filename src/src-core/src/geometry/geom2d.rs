@@ -76,6 +76,13 @@ fn outcode(x: f64, y: f64, xmin: f64, ymin: f64, xmax: f64, ymax: f64) -> u8 {
 }
 
 /// Cohen–Sutherland 线段裁剪。相切、退化线段与反向线段均支持。
+/// 实现思路：
+/// rect_bounds 先把矩形规范化，并拒绝非有限值。
+/// outcode(x, y) 用 4 个二进制位表示点的位置：左、右、上、下各一位。
+/// 循环最多 32 次：
+/// 两个端点编码按位或为 0：整条线在矩形内，直接接受；
+/// 两个端点编码按位与不为 0：整条线在同一侧，直接拒绝；
+/// 否则选一个在矩形外的端点，按直线参数 t 求它和对应边界的交点，把端点“推”到矩形上，重新算编码再循环。
 pub fn clip_cohen_sutherland(rect: Rect, a: [f64; 2], b: [f64; 2]) -> Option<[[f64; 2]; 2]> {
     let (xmin, ymin, xmax, ymax) = rect_bounds(rect)?;
     if !a[0].is_finite() || !a[1].is_finite() || !b[0].is_finite() || !b[1].is_finite() {
@@ -130,6 +137,12 @@ pub fn clip_cohen_sutherland(rect: Rect, a: [f64; 2], b: [f64; 2]) -> Option<[[f
 }
 
 /// Liang–Barsky 线段裁剪，输出与 Cohen–Sutherland 一致。
+/// 实现思路：
+/// 线段写成参数方程 P(t) = a + t * (b - a)，初始区间 t0 = 0, t1 = 1。
+/// 四条边界写成 p_i * t <= q_i，代码循环处理 (-dx, x0-xmin)、(dx, xmax-x0)、(-dy, y0-ymin)、(dy, ymax-y0)。
+/// p == 0 时，如果 q < 0 说明线段平行且完全在外侧，直接拒绝。
+/// 否则算 r = q / p：p < 0 是从外进入，收紧下界 t0 = max(t0, r)；p > 0 是从内离开，收紧上界 t1 = min(t1, r)。如果 t0 > t1 就拒绝。
+/// 最后把 t0、t1 代回参数方程，得到裁剪后的两个端点。
 pub fn clip_liang_barsky(rect: Rect, a: [f64; 2], b: [f64; 2]) -> Option<[[f64; 2]; 2]> {
     let (xmin, ymin, xmax, ymax) = rect_bounds(rect)?;
     if !a[0].is_finite() || !a[1].is_finite() || !b[0].is_finite() || !b[1].is_finite() {

@@ -114,6 +114,7 @@ impl Canvas {
     ///
     /// 先把线段裁剪到画布内部，避免大坐标线段产生巨量无效迭代；
     /// 两端点原本就在画布内时裁剪不会改动坐标，因此保留原始 Bresenham 走样。
+    /// 实现思路：Rust 端 CoreSession 持有 App 作为唯一状态源；Vue 只发送 Command，Tauri 的 dispatch_and_render 把命令交给 Rust，在 spawn_blocking 中渲染，再由 render_frame 返回 Frame（16 字节头 + RGBA8 像素）；Vue 用 DataView 解析帧头，用 new ImageData(...) 和 putImageData 显示到 Canvas。前端用 frame_id 判断旧帧，防止旧结果覆盖新结果。
     pub fn line(&mut self, a: [i32; 2], b: [i32; 2], color: u32) {
         if self.width == 0 || self.height == 0 {
             return;
@@ -130,17 +131,22 @@ impl Canvas {
         };
 
         // 裁剪后的连续坐标四舍五入回整数像素；夹紧可消除浮点误差带来的半像素越界。
+        // 直线用的是 Bresenham 算法。Canvas::line 先做 Liang-Barsky 裁剪，把线段限制在画布内，再进入 Bresenham 的整数循环。核心是误差项 err = dx + dy，其中 dx 是横向差，dy 取负的纵向差。每一步先把当前像素写进 pixels[y * width + x]，再计算 e2 = 2 * err：如果 e2 >= dy 就更新误差并让 x 走一步，如果 e2 <= dx 就让 y 走一步；两个条件同时满足时走对角线。整个过程只用整数加减和比较，不调用浮点三角函数，靠 abs 和 sx/sy 符号支持全部八个象限。
         let mut x0 = clipped[0][0].round().clamp(0.0, max_x) as i64;
         let mut y0 = clipped[0][1].round().clamp(0.0, max_y) as i64;
         let x1 = clipped[1][0].round().clamp(0.0, max_x) as i64;
         let y1 = clipped[1][1].round().clamp(0.0, max_y) as i64;
 
+        // 初始化整数误差项：dx = abs(x1 - x0)，sx = ±1；dy = -abs(y1 - y0)，sy = ±1；err = dx + dy
         let dx = (x1 - x0).abs();
         let sx = if x0 < x1 { 1 } else { -1 };
         let dy = -(y1 - y0).abs();
         let sy = if y0 < y1 { 1 } else { -1 };
         // Bresenham 的误差项等价于“当前像素中心到理想直线的距离”的两倍：
         // 每走一步更新 err；e2 越过 dy 时走 x，越过 dx 时走 y。
+        // e2 >= dy 时，err += dy，x0 += sx
+        // e2 <= dx 时，err += dx，y0 += sy
+        // 两个条件都成立时同时走 x、y，形成斜线。
         let mut err = dx + dy;
 
         loop {
@@ -161,6 +167,13 @@ impl Canvas {
     }
 
     /// 中点圆算法，利用八向对称绘制整圆。
+    /// Canvas 用 width、height、pixels: Vec<u32> 保存像素，颜色是 0x00RRGGBB，坐标原点在左上角，y 轴向下。
+    /// 先把逻辑坐标经过 scaled_point 转成物理坐标；然后用 clip_liang_barsky 把线段裁到画布范围，防止超大坐标产生巨量无效循环。两端点本来就在画布内时，裁剪不会改动坐标。
+    /// 初始化整数误差项：dx = abs(x1 - x0)，sx = ±1；dy = -abs(y1 - y0)，sy = ±1；err = dx + dy。
+    /// e2 >= dy 时，err += dy，x0 += sx
+    /// e2 <= dx 时，err += dx，y0 += sy
+    /// 两个条件都成立时同时走 x、y，形成斜线
+    /// put 检查坐标越界后写入 pixels[y * width + x]。
     pub fn circle(&mut self, center: [i32; 2], r: i32, color: u32) {
         if r < 0 || self.width == 0 || self.height == 0 {
             return;
@@ -198,6 +211,7 @@ impl Canvas {
         }
 
         // 半径远大于画布像素数时，逐像素的距离判定比中点循环更有界。
+        // 圆用的是中点圆算法。它只计算八分之一圆弧，另外七个对称点通过交换 x、y 和加减号直接画出来。代码从 x = r, y = 0 开始，维护决策变量 err = 1 - r；每次循环往画布写 8 个对称点，然后 y 加一，根据 err 的符号决定要不要把 x 减一：err < 0 时只更新 err += 2y + 1，否则 x -= 1 后更新 err += 2(y - x) + 1。本质也是整数迭代，不用 sin/cos，也不用逐像素判断圆方程。
         let pixels = self.width as u128 * self.height as u128;
         if (r as u128) * 3 > pixels * 10 {
             self.circle_implicit(cx, cy, r, color);
@@ -249,6 +263,13 @@ impl Canvas {
     }
 
     /// 用边函数填充三角形（含边界），两种环绕方向都接受。
+    /// 三个顶点先转物理坐标，再转成 i128，防止坐标相乘溢出。
+    /// edge(a, b, p) = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)，它表示叉积，数值上等于三角形有向面积的两倍。
+    /// 先算 area = edge(p0, p1, p2)；面积为 0 就直接返回。
+    /// 求三角形包围盒并夹到画布范围内，只扫描包围盒里的像素。
+    /// 对每个像素 q，计算三条边的边函数：
+    /// e0 = edge(p1, p2, q)
+    /// 如果 area > 0，三个边函数都 >= 0 就在三角形内部；如果 area < 0，三个都 <= 0 就在内部。这样顺时针、逆时针两种顶点顺序都能填充。
     pub fn triangle(&mut self, points: [[i32; 2]; 3], color: u32) {
         if self.width == 0 || self.height == 0 {
             return;
@@ -273,6 +294,7 @@ impl Canvas {
             return;
         }
 
+        // 填充三角形用的是边函数，也叫叉积法或半平面法。edge(a, b, p) 算的是向量 b-a 和 p-a 的叉积，用 i128 避免整数溢出。先算整个三角形的有向面积 area = edge(p0, p1, p2)；然后只扫描三角形包围盒内的像素。对每个像素 q，分别算它相对三条边的边函数 e0、e1、e2：如果 area 为正，三个值全非负就在内部；如果 area 为负，三个值全非正就在内部。全部满足就写像素。3D 光栅化阶段继续复用同一个边函数，只是坐标变成 f64，并且用边函数除以总面积得到重心坐标。
         for y in y0..=y1 {
             let row = y as usize * self.width;
             for x in x0..=x1 {

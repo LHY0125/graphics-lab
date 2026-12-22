@@ -7,22 +7,22 @@
 窗口只负责显示本项目计算出的像素：Tauri 提供桌面外壳，Vue 负责面板与文字，
 Canvas 只调用 `putImageData` 上传 Rust 生成的 RGBA 帧。光栅化、裁剪、着色、
 纹理采样和光线跟踪全部为手写 Rust CPU 代码，不使用 WebGL/WebGPU、图形 API、
-游戏引擎或 GPU 管线。
+游戏引擎或 GPU 管线。Tauri 和 Vue 只负责窗口、控件，以及把 Rust 算出的 RGBA 像素帧用 `putImageData` 显示到 Canvas 上。
 
 ## 运行截图
 
 Tauri + Vue 七页真实界面（1800×1200 物理像素，对应 1440×960 逻辑窗口）：
 
 | 图元 | 二维变换 | 直线裁剪 |
-|:---:|:---:|:---:|
+| :---: | :---: | :---: |
 | <img src="docs/assets/tauri/1-primitives.png" width="300" alt="图元"> | <img src="docs/assets/tauri/2-transforms.png" width="300" alt="二维变换"> | <img src="docs/assets/tauri/3-clipping.png" width="300" alt="直线裁剪"> |
 
 | 三维模型 | 光照 | 纹理 |
-|:---:|:---:|:---:|
+| :---: | :---: | :---: |
 | <img src="docs/assets/tauri/4-model.png" width="300" alt="三维模型"> | <img src="docs/assets/tauri/5-lighting.png" width="300" alt="光照"> | <img src="docs/assets/tauri/6-textures.png" width="300" alt="纹理"> |
 
 | 光线跟踪 |
-|:---:|
+| :---: |
 | <img src="docs/assets/tauri/7-raytrace.png" width="360" alt="光线跟踪"> |
 
 截图由 `docs/qa/capture_ui.mjs` 通过 WebView2 CDP 从真实 Tauri 窗口捕获。
@@ -63,7 +63,7 @@ PNG，不依赖前端 Canvas 导出。
 ## 页面与要求对应
 
 | 页 | 内容 | 对应要求 |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Bresenham 直线、中点圆、边函数三角形 | 1 |
 | 2 | 平移/缩放/旋转/镜像/错切，绕任意中心复合 | 2、3 |
 | 3 | Cohen–Sutherland 与 Liang–Barsky 对照 | 6 |
@@ -102,7 +102,7 @@ blender -b -P assets/blender/make_model.py
 `include_str!`/`include_bytes!` 编译进可执行文件，运行时不需要外部资产。
 
 | 文件 | 用途 |
-|---|---|
+| --- | --- |
 | `assets/blender/make_model.py` | 可复现的 Blender 建模脚本 |
 | `assets/blender_model.blend` | Blender 源场景 |
 | `assets/blender_model.obj` | 运行时三角网格（含 `vt`/`vn`） |
