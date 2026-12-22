@@ -74,7 +74,7 @@ def _read_commits() -> list[Commit]:
 
 
 # 报告生成与文档修订类提交不计入开发工时。
-REPORT_COMMIT_PREFIXES = ("docs(report):", "fix(report):")
+REPORT_COMMIT_PREFIXES = ("docs(report):", "fix(report):", "chore(docs):")
 REPORT_COMMIT_SUBJECTS = (
     "docs: 按新版模板重构课程报告并归档旧版材料",
 )
