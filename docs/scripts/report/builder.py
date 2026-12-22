@@ -42,6 +42,29 @@ def _tight_cjk_spacing(text: str) -> str:
     return re.sub(pattern, "", text)
 
 
+_SUBSCRIPT = re.compile(r"_\{([^{}]+)\}")
+
+
+def _add_text_runs(paragraph, text: str, *, bold: bool | None = None):
+    """写入正文文字，并把 _{...} 片段排成 Word 数学下标。"""
+    text = _tight_cjk_spacing(text)
+    position = 0
+    for match in _SUBSCRIPT.finditer(text):
+        if match.start() > position:
+            run = paragraph.add_run(text[position:match.start()])
+            if bold is not None:
+                run.bold = bold
+        subscript = paragraph.add_run(match.group(1))
+        subscript.font.subscript = True
+        if bold is not None:
+            subscript.bold = bold
+        position = match.end()
+    if position < len(text):
+        run = paragraph.add_run(text[position:])
+        if bold is not None:
+            run.bold = bold
+
+
 def _no_auto_space(paragraph) -> None:
     ppr = paragraph._p.get_or_add_pPr()
     for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
@@ -278,7 +301,7 @@ class ReportBuilder:
         paragraph.paragraph_format.widow_control = True
         if indent:
             paragraph.paragraph_format.first_line_indent = Cm(0.85)
-        paragraph.add_run(_tight_cjk_spacing(text))
+        _add_text_runs(paragraph, text)
         return paragraph
 
     def body_with_link(
@@ -327,9 +350,8 @@ class ReportBuilder:
         paragraph.paragraph_format.widow_control = True
         if indent:
             paragraph.paragraph_format.first_line_indent = Cm(0.85)
-        run = paragraph.add_run(_tight_cjk_spacing(lead))
-        run.bold = True
-        paragraph.add_run(_tight_cjk_spacing(text))
+        _add_text_runs(paragraph, lead, bold=True)
+        _add_text_runs(paragraph, text)
         return paragraph
 
     def caption(self, text: str, keep_with_next: bool = False):

@@ -401,7 +401,7 @@ def build_content(report: ReportBuilder) -> None:
         "编码按位与非零时整条线段在同一窗外侧，直接拒绝；按位或为零时全部在窗口内，"
         "直接接受；否则选择窗外端点，求它与对应边界直线的交点并替换端点后重新编码[3]。"
         "Liang–Barsky算法把线段写成参数形式，并将四条边界整理为关于t的不等式，"
-        "见式(3-3)，用参数区间[t0,t1]收紧可见范围[4]。",
+        "见式(3-3)，用参数区间[t_{0},t_{1}]收紧可见范围[4]。",
     )
     report.formula(
         mr("P(t) = ")
@@ -417,13 +417,13 @@ def build_content(report: ReportBuilder) -> None:
         + mr(",  i = 1, 2, 3, 4"),
         "3-3",
     )
-    report.body("式中，P0、P1为线段端点，t∈[0,1]为参数；p_i、q_i由四条边界分别构造。")
+    report.body("式中，P_{0}、P_{1}为线段端点，t∈[0,1]为参数；p_{i}、q_{i}由四条边界分别构造。")
     report.lead_body(
         "实现流程。",
         "Rect::new先规范化反向矩形并检查非有限坐标。编码裁剪最多迭代32次，每次选一个"
         "窗外端点，按代码判定顺序先处理上边界，再处理下边界和右边界，最后处理左边界，"
         "求与对应边界直线的交点并更新区域码；参数裁剪对每个(p,q)处理p=0且q<0的平行"
-        "拒绝，p<0时更新下界t0，p>0时更新上界t1，最后取[t0,t1]∩[0,1]并代回端点。"
+        "拒绝，p<0时更新下界t_{0}，p>0时更新上界t_{1}，最后取[t_{0},t_{1}]∩[0,1]并代回端点。"
         "第3页通过面板在两种算法之间切换，对同一组线段和同一裁剪矩形分别显示结果；"
         "两者一致性由单元测试中的随机线段比较验证。",
     )
@@ -460,7 +460,7 @@ def build_content(report: ReportBuilder) -> None:
         "算法原理。",
         "观察变换由look_at构造：以eye−target归一化得到相机后方轴，以世界up与后方轴叉乘"
         "得到右轴，再叉乘得到相机上轴，最后把相机位置平移到原点。透视投影矩阵把视锥映射"
-        "到NDC，w分量等于−z_view，透视除法使远处顶点自然收缩；正交投影保持w=1，不产生"
+        "到NDC，w分量等于−z_{view}，透视除法使远处顶点自然收缩；正交投影保持w=1，不产生"
         "近大远小[8]。设s=1/tan(fov/2)，n、F分别为近、远平面距离，aspect为宽高比，"
         "透视投影矩阵如式(3-4)。三角形逐个处理时先用六个平面x±w、y±w、z±w做"
         "Sutherland–Hodgman裁剪，再把凸多边形按扇形拆成三角形。屏幕空间属性不能直接"
@@ -499,8 +499,8 @@ def build_content(report: ReportBuilder) -> None:
         "3-5",
     )
     report.body(
-        "式中，λ_i为屏幕空间重心权重（边函数值除以有向面积），a_i为待插值的顶点属性，"
-        "w_i为透视除法前裁剪空间坐标的w分量。"
+        "式中，λ_{i}为屏幕空间重心权重（边函数值除以有向面积），a_{i}为待插值的顶点属性，"
+        "w_{i}为透视除法前裁剪空间坐标的w分量。"
     )
     report.formula(
         msub(mr("A"), mr("ndc"))
@@ -520,7 +520,8 @@ def build_content(report: ReportBuilder) -> None:
         "3-6",
     )
     report.body(
-        "式中，顶点按多边形环序并取下标模n；flip_winding为真时对有符号面积取反后再判正面。"
+        "式中，x_{i}、y_{i}为顶点坐标，按多边形环序并取下标模n；flip_winding为真时对有符号"
+        "面积取反后再判正面。"
     )
     report.lead_body(
         "实现流程。",
@@ -609,7 +610,7 @@ def build_content(report: ReportBuilder) -> None:
         + mr(")"),
         "3-7",
     )
-    report.body("式中，f遍历共享该源位置的三角形，A_f为三角形面积，n_f为单位面法线。")
+    report.body("式中，f遍历共享该源位置的三角形，A_{f}为三角形面积，n_{f}为单位面法线。")
     report.lead_body(
         "实现流程。",
         "Mesh::from_obj逐行解析并验证面索引、共面性和凸性，解析失败返回错误，空输入返回"
@@ -630,7 +631,7 @@ def build_content(report: ReportBuilder) -> None:
         + msub(mr("T"), mr("11")),
         "3-8",
     )
-    report.body("式中，α、β为相邻纹素之间的小数坐标，T_ij为四个邻点的纹理值。")
+    report.body("式中，α、β为相邻纹素之间的小数坐标，T_{ij}为四个邻点的纹理值。")
     code6 = _join_snippets(
         _excerpt(
             "src/src-core/src/model/mesh.rs",
@@ -758,7 +759,7 @@ def build_content(report: ReportBuilder) -> None:
         "3-12",
     )
     report.body(
-        "式中，ρ为交点反射率，C_local为局部光照颜色，C_reflect为递归追踪得到的反射颜色。"
+        "式中，ρ为交点反射率，C_{local}为局部光照颜色，C_{reflect}为递归追踪得到的反射颜色。"
     )
     report.lead_body(
         "实现流程。",
