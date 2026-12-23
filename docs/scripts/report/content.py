@@ -1030,8 +1030,8 @@ def build_content(report: ReportBuilder) -> None:
         [
             [
                 row[0],
-                f"【现象】{row[1]}　【原因】{row[2]}　【尝试】{row[3]}　"
-                f"【解决】{row[4]}　【耗时】{row[5]}",
+                f"【现象】{row[1]}\n【原因】{row[2]}\n【尝试】{row[3]}\n"
+                f"【解决】{row[4]}\n【耗时】{row[5]}",
             ]
             for row in problem_rows
         ],
