@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::app::Projection;
+use crate::app::{Projection, RayMode};
 
 /// 前端命令；Rust 校验并修改唯一状态源。
 #[derive(Clone, Debug, Deserialize)]
@@ -50,6 +50,16 @@ pub enum Command {
         shadows: Option<bool>,
         reflections: Option<bool>,
         samples: Option<usize>,
+        mode: Option<RayMode>,
+        refraction: Option<bool>,
+        ior: Option<f64>,
+        transmission: Option<f64>,
+        #[serde(rename = "lightRadius")]
+        light_radius: Option<f64>,
+        #[serde(rename = "shadowSamples")]
+        shadow_samples: Option<usize>,
+        #[serde(rename = "pathDepth")]
+        path_depth: Option<usize>,
     },
     LoadObj {
         path: String,

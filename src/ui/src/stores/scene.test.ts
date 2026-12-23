@@ -11,6 +11,7 @@ describe("scene command mapping", () => {
     expect(commandLabel({ kind: "alignProjection" })).toBe("已对齐投影轴");
     expect(commandLabel({ kind: "setCamera", field: "yaw", value: 0.5 })).toBe("观察相机：yaw");
     expect(commandLabel({ kind: "loadObj", path: "C:/models/crate.obj" })).toBe("加载 OBJ：crate.obj");
+    expect(commandLabel({ kind: "setRay", mode: "pathTracing", ior: 1.5 })).toBe("更新光追参数");
   });
 
   it("saves a PNG through the backend", async () => {

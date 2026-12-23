@@ -116,7 +116,7 @@ export function createSceneStore(backend: RenderBackend) {
     return run({ kind: "setMirror3d", axis, value });
   }
 
-  function setRay(options: { shadows?: boolean; reflections?: boolean; samples?: number }) {
+  function setRay(options: Omit<Extract<Command, { kind: "setRay" }>, "kind">) {
     return run({ kind: "setRay", ...options });
   }
 

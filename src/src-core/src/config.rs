@@ -100,6 +100,92 @@ pub const OVERVIEW_PROJECTION_W_EPSILON: f64 = 1e-6;
 /// 多边形裁剪分母的最小阈值。
 pub const OVERVIEW_CLIP_EPSILON: f64 = 1e-12;
 
+/// 光线跟踪场景中的球体参数。
+#[derive(Clone, Copy, Debug)]
+pub struct RaySphereConfig {
+    pub center: [f64; 3],
+    pub radius: f64,
+    pub color: [f64; 3],
+    pub specular: f64,
+    pub shininess: f64,
+    pub reflectivity: f64,
+}
+
+/// 第7页固定三球场景的球体列表。
+pub const RAYTRACE_SPHERES: [RaySphereConfig; 3] = [
+    RaySphereConfig {
+        center: [-2.15, -0.35, -0.2],
+        radius: 0.65,
+        color: [0.86, 0.24, 0.17],
+        specular: 0.28,
+        shininess: 36.0,
+        reflectivity: 0.06,
+    },
+    RaySphereConfig {
+        center: [0.0, 0.0, 0.0],
+        radius: 0.95,
+        color: [0.07, 0.08, 0.09],
+        specular: 0.9,
+        shininess: 160.0,
+        reflectivity: 0.9,
+    },
+    RaySphereConfig {
+        center: [2.1, -0.3, 0.15],
+        radius: 0.7,
+        color: [0.12, 0.52, 0.5],
+        specular: 0.5,
+        shininess: 80.0,
+        reflectivity: 0.1,
+    },
+];
+
+/// 第7页相机位置、观察目标与透视 FOV。
+pub const RAYTRACE_EYE: [f64; 3] = [0.0, 1.2, 6.3];
+pub const RAYTRACE_TARGET: [f64; 3] = [0.0, -0.05, 0.0];
+pub const RAYTRACE_FOV_DEG: f64 = 42.0;
+/// 第7页棋盘地面的 y 坐标、棋盘尺度与棋盘颜色。
+pub const RAYTRACE_GROUND_Y: f64 = -1.0;
+pub const RAYTRACE_CHECKER_SCALE: f64 = 1.5;
+pub const RAYTRACE_GROUND_LIGHT: [f64; 3] = [0.82, 0.82, 0.76];
+pub const RAYTRACE_GROUND_DARK: [f64; 3] = [0.11, 0.13, 0.16];
+pub const RAYTRACE_GROUND_SPECULAR: f64 = 0.12;
+pub const RAYTRACE_GROUND_SHININESS: f64 = 24.0;
+pub const RAYTRACE_GROUND_REFLECTIVITY: f64 = 0.06;
+/// 第7页固定方向/点光源参数与面光源采样基向量。
+pub const RAYTRACE_LIGHT: [f64; 3] = [-3.8, 5.5, 3.5];
+pub const RAYTRACE_LIGHT_COLOR: [f64; 3] = [1.0, 0.96, 0.9];
+pub const RAYTRACE_LIGHT_U: [f64; 3] = [1.0, 0.0, 0.0];
+pub const RAYTRACE_LIGHT_V: [f64; 3] = [0.0, 0.0, 1.0];
+pub const RAYTRACE_AMBIENT: f64 = 0.16;
+/// 第7页天空渐变颜色。
+pub const RAYTRACE_SKY_HORIZON: [f64; 3] = [0.62, 0.72, 0.86];
+pub const RAYTRACE_SKY_ZENITH: [f64; 3] = [0.10, 0.24, 0.48];
+/// 玻璃球基础色与 Beer–Lambert 吸收系数。
+pub const RAYTRACE_GLASS_BASE_COLOR: [f64; 3] = [0.94, 0.97, 0.98];
+pub const RAYTRACE_GLASS_ABSORPTION: [f64; 3] = [0.08, 0.03, 0.02];
+/// 第7页递归、偏移与超采样默认值。
+pub const RAYTRACE_MAX_DEPTH: usize = 3;
+pub const RAYTRACE_EPSILON: f64 = 1e-4;
+pub const RAYTRACE_DEFAULT_SAMPLES: usize = 2;
+pub const RAYTRACE_DEFAULT_IOR: f64 = 1.5;
+pub const RAYTRACE_DEFAULT_TRANSMISSION: f64 = 1.0;
+pub const RAYTRACE_DEFAULT_LIGHT_RADIUS: f64 = 0.0;
+pub const RAYTRACE_DEFAULT_SHADOW_SAMPLES: usize = 1;
+pub const RAYTRACE_DEFAULT_PATH_DEPTH: usize = 4;
+/// 第7页可交互参数范围。
+pub const RAYTRACE_SAMPLES_MIN: usize = 1;
+pub const RAYTRACE_SAMPLES_MAX: usize = 4;
+pub const RAYTRACE_IOR_MIN: f64 = 1.0;
+pub const RAYTRACE_IOR_MAX: f64 = 2.5;
+pub const RAYTRACE_TRANSMISSION_MIN: f64 = 0.0;
+pub const RAYTRACE_TRANSMISSION_MAX: f64 = 1.0;
+pub const RAYTRACE_LIGHT_RADIUS_MIN: f64 = 0.0;
+pub const RAYTRACE_LIGHT_RADIUS_MAX: f64 = 1.0;
+pub const RAYTRACE_SHADOW_SAMPLES_MIN: usize = 1;
+pub const RAYTRACE_SHADOW_SAMPLES_MAX: usize = 16;
+pub const RAYTRACE_PATH_DEPTH_MIN: usize = 1;
+pub const RAYTRACE_PATH_DEPTH_MAX: usize = 6;
+
 /// `--shot` 输出的页面顺序与文件名词干。
 pub const SHOT_PAGES: [(&str, usize); 8] = [
     ("primitives", 0),

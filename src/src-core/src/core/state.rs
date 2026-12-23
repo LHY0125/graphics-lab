@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::app::Projection;
+use crate::app::{Projection, RayMode};
 
 /// 供 Vue 控件显示的只读状态；Rust 是唯一事实源。
 #[derive(Clone, Debug, Serialize)]
@@ -13,6 +13,13 @@ pub struct Snapshot {
     pub transform2d: Transform2d,
     pub transform3d: Transform3d,
     pub ray_samples: usize,
+    pub ray_mode: RayMode,
+    pub ray_refraction: bool,
+    pub ray_ior: f64,
+    pub ray_transmission: f64,
+    pub ray_light_radius: f64,
+    pub ray_shadow_samples: usize,
+    pub ray_path_depth: usize,
     pub stats: Stats,
 }
 

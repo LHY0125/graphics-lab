@@ -1,5 +1,6 @@
 export type Page = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type Projection = "onePoint" | "twoPoint" | "threePoint" | "orthographic";
+export type RayMode = "whitted" | "pathTracing";
 export type CameraField = "yaw" | "pitch" | "distance" | "fov";
 export type FlagName = "cull" | "depth" | "reverse" | "clipTest" | "shadows" | "reflections";
 export type Field2d =
@@ -65,6 +66,13 @@ export type Snapshot = {
     shear: number;
   };
   raySamples: number;
+  rayMode: RayMode;
+  rayRefraction: boolean;
+  rayIor: number;
+  rayTransmission: number;
+  rayLightRadius: number;
+  rayShadowSamples: number;
+  rayPathDepth: number;
   stats: Stats;
 };
 
@@ -81,7 +89,19 @@ export type Command =
   | { kind: "set3d"; field: Field3d; value: number }
   | { kind: "setMirror2d"; axis: 0 | 1; value: boolean }
   | { kind: "setMirror3d"; axis: 0 | 1 | 2; value: boolean }
-  | { kind: "setRay"; shadows?: boolean; reflections?: boolean; samples?: number }
+  | {
+      kind: "setRay";
+      shadows?: boolean;
+      reflections?: boolean;
+      samples?: number;
+      mode?: RayMode;
+      refraction?: boolean;
+      ior?: number;
+      transmission?: number;
+      lightRadius?: number;
+      shadowSamples?: number;
+      pathDepth?: number;
+    }
   | { kind: "loadObj"; path: string }
   | { kind: "resetPage" };
 
