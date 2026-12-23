@@ -32,6 +32,7 @@ class Commit:
     sha: str
     time: dt.datetime
     subject: str
+    files: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -55,33 +56,57 @@ def _read_commits() -> list[Commit]:
     output = subprocess.check_output(
         [
             "git",
+            "-c",
+            "core.quotepath=false",
             "log",
             "--reverse",
             "--date=iso-strict-local",
-            "--format=%H%x09%aI%x09%s",
+            "--format=@@%H%x09%aI%x09%s",
+            "--name-only",
         ],
         cwd=ROOT,
         text=True,
         encoding="utf-8",
     )
-    commits = []
+    entries: list[tuple[str, dt.datetime, str, list[str]]] = []
+    current: tuple[str, dt.datetime, str, list[str]] | None = None
     for line in output.splitlines():
-        if not line.strip():
-            continue
-        sha, timestamp, subject = line.split("\t", 2)
-        commits.append(Commit(sha=sha, time=dt.datetime.fromisoformat(timestamp), subject=subject))
-    return commits
+        if line.startswith("@@"):
+            sha, timestamp, subject = line[2:].split("\t", 2)
+            current = (sha, dt.datetime.fromisoformat(timestamp), subject, [])
+            entries.append(current)
+        elif line.strip() and current is not None:
+            current[3].append(line.strip())
+    return [
+        Commit(
+            sha=sha,
+            time=timestamp,
+            subject=subject,
+            files=tuple(files),
+        )
+        for sha, timestamp, subject, files in entries
+    ]
 
 
-# 报告生成与文档修订类提交不计入开发工时。
-REPORT_COMMIT_PREFIXES = ("docs(report):", "fix(report):", "chore(docs):")
-REPORT_COMMIT_SUBJECTS = (
-    "docs: 按新版模板重构课程报告并归档旧版材料",
+# 文档/报告类提交前缀；只有不修改源码、资产和构建配置时才从工时中排除。
+DOCUMENT_COMMIT_PREFIXES = ("docs:", "docs(", "fix(report):", "chore(docs):")
+CODE_OR_ASSET_PREFIXES = (
+    "src/",
+    "assets/",
+    "graphics-lab/src/",
+    "graphics-lab/assets/",
+    "Cargo.",
+    "graphics-lab/Cargo.",
+    ".github/",
 )
 
 
-def _is_report_commit(commit: Commit) -> bool:
-    return commit.subject.startswith(REPORT_COMMIT_PREFIXES) or commit.subject in REPORT_COMMIT_SUBJECTS
+def _is_documentation_commit(commit: Commit) -> bool:
+    if not commit.subject.startswith(DOCUMENT_COMMIT_PREFIXES):
+        return False
+    if any(path.startswith(CODE_OR_ASSET_PREFIXES) for path in commit.files):
+        return False
+    return True
 
 
 def _group_sessions(commits: list[Commit]) -> list[Session]:
@@ -118,11 +143,11 @@ def _session_hours_for_commit(sessions: list[Session], prefix: str) -> float:
 
 def build_facts() -> dict:
     all_commits = _read_commits()
-    commits = [commit for commit in all_commits if not _is_report_commit(commit)]
+    commits = [commit for commit in all_commits if not _is_documentation_commit(commit)]
     sessions = _group_sessions(commits)
     total_hours = sum(session.hours for session in sessions)
     first_date = sessions[0].date if sessions else dt.date.today()
-    end_date = dt.date.today()
+    end_date = sessions[-1].end.date() if sessions else dt.date.today()
     code_stats = collect_stats(ROOT)
 
     pre_hours = _session_group(sessions, first_date, dt.date(2026, 11, 29))
@@ -143,7 +168,7 @@ def build_facts() -> dict:
                 "“有点简单，再加点东西或换个复杂点的”以及“说明写详细一点”。"
                 "该阶段只保留于提交历史和本工时记录，不进入最终程序。"
             ),
-            "evidence": "Git 初始化至 11-29 提交、QQ聊天记录（2026-11-29）、5.3 开发日志",
+            "evidence": "Git 初始化至 11-29 开发提交、QQ聊天记录（2026-11-29）、5.3 开发日志",
             "hours": pre_hours,
             "hours_text": _format_hours(pre_hours, 1),
         },
@@ -162,12 +187,12 @@ def build_facts() -> dict:
         },
         {
             "period": "2026-12-07—12-08",
-            "task": "报告资源整理与边界缺陷修复",
+            "task": "边界缺陷修复与源码注释",
             "work": (
-                "整理离线报告脚本、截图与代码摘录；修复保存时序、OBJ 缺失法线 UV 接缝和"
-                "裁剪后 Flat 着色 UV 采样，新增回归测试与代码审查记录。"
+                "修复保存时序、OBJ 缺失法线 UV 接缝和裁剪后 Flat 着色 UV 采样，"
+                "补充源码教学注释与回归测试。"
             ),
-            "evidence": "提交 6e9a794、表4-1、代码5、代码6",
+            "evidence": "提交 6e9a794、cb4d310、表4-1、代码5、代码6",
             "hours": dec07_08,
             "hours_text": _format_hours(dec07_08, 1),
         },
@@ -176,7 +201,7 @@ def build_facts() -> dict:
             "task": "Tauri + Vue 迁移与交互完善",
             "work": (
                 "把原生位图窗口迁移为 Tauri 2 + Vue 3；拆分 graphics-lab-core，接入 "
-                "CoreSession、RGBA 帧 Channel、系统保存对话框、七页面板与键盘快捷键，"
+                "CoreSession、RGBA 帧 Channel、Vue dialog调用与Rust侧保存写盘、七页面板与键盘快捷键，"
                 "补充前端测试并清理旧界面。"
             ),
             "evidence": "图1-1、图2-1—图2-7、代码9、提交 60e402c",
@@ -201,7 +226,7 @@ def build_facts() -> dict:
                 "先补充核心算法实现思路注释；新增第8页图形真实感串联：引入 Poly Haven CC0 "
                 "花瓶模型并预处理 OBJ/线框笼/PBR 贴图，用同一模型与相机展示线框、Phong、PBR "
                 "纹理和地面投影阴影；再扩展第7页光追：Snell/Fresnel/吸收透明球、区域光软阴影、"
-                "Whitted/路径追踪双模式与确定性哈希采样，接入 SetRay/Snapshot/面板和测试。"
+                "Whitted/路径追踪双模式与确定性采样，接入 SetRay/Snapshot/面板和测试。"
             ),
             "evidence": "提交5c049e2、16d4018、fdd4efe、图2-7—图2-8、8-overview.png、overview golden、代码8",
             "hours": dec23,
@@ -245,7 +270,7 @@ def build_facts() -> dict:
             "name": "第7页光追扩展与第8页图形真实感（含同日算法注释）",
             "work": (
                 "扩展第7页光追：Snell 折射与 Fresnel 透明球、Beer–Lambert 吸收、区域光软阴影、"
-                "Whitted/路径追踪双模式、NEE/余弦半球采样与确定性哈希；同时补充算法注释、"
+                "Whitted/路径追踪双模式、区域光单点直接采样/余弦半球采样与确定性哈希；同时补充算法注释、"
                 "引入 Poly Haven Antique Ceramic Vase 01 实现第8页同一花瓶四阶段真实感展示。"
             ),
             "files": "render/raytrace.rs；config.rs；app.rs；core/{command,state,mod}.rs；src/ui/src/pages/RaytracePanel.vue；scene/overview.rs；assets/antique_vase*",
@@ -253,10 +278,9 @@ def build_facts() -> dict:
             "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、提交5c049e2、16d4018、fdd4efe",
         },
         {
-            "name": "文档、测试与发布验证",
+            "name": "源码注释、测试与发布验证",
             "work": (
-                "编写代码统计与报告生成脚本、运行 Rust/前端测试和八页 golden 回归，"
-                "配置 CI/release 并生成提交材料。"
+                "运行 Rust/前端测试和八页 golden 回归，配置 CI/release 并生成提交材料。"
             ),
             "files": "docs/scripts/**；docs/qa/**；.github/workflows/*.yml",
             "hours": _format_hours(

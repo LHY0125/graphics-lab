@@ -51,7 +51,7 @@ pnpm tauri build          # Windows 安装包/可执行文件
 - 直线裁剪：Cohen–Sutherland / Liang–Barsky。
 - 光照：Flat / Gouraud / Phong 三种固定对照。
 - 纹理：颜色棋盘、正弦凹凸、环境反射三种固定对照。
-- 光追：Whitted/路径追踪双模式、硬/软阴影、透明折射与递归反射、每轴 1—4 超采样、重新渲染。
+- 光追：Whitted/路径追踪双模式、硬/软阴影（软阴影需阴影采样数>1）、透明折射与递归反射、每轴 1—4 超采样、重新渲染。
 - 图形真实感：同一花瓶、同一相机，依次展示 Model 线框、Model+Shading、
   Model+Shading+Textures、Model+Shading+Textures+Shadow 四阶段。
 
@@ -59,7 +59,7 @@ pnpm tauri build          # Windows 安装包/可执行文件
 `Shift+5/6/7` 三轴镜像，`C/Z/R` 剔除/深度/反向绘制，`T` 裁剪算法，
 `S` 保存当前视口 PNG。输入框聚焦时全局快捷键暂停。
 
-`S` 或右上角“保存 PNG”会打开系统保存对话框，由 Rust 重新渲染当前页并写出
+`S` 或右上角“保存 PNG”会由 Vue 打开系统保存对话框，Rust 重新渲染当前页并写出
 PNG，不依赖前端 Canvas 导出。
 
 ## 页面与要求对应
@@ -127,7 +127,7 @@ src/
 │  ├─ src/geometry/          # 二维裁剪/仿射、三维矩阵/投影
 │  ├─ src/model/             # OBJ 读取、属性补全、球体
 │  └─ src/bin/shot.rs        # 八页视口 PPM 回归
-├─ src-tauri/                # Tauri 2 命令、Channel、保存对话框
+├─ src-tauri/                # Tauri 2 命令、Channel、dialog插件注册与PNG写盘
 └─ ui/                       # Vue 3 + Vite + TypeScript 界面
 ```
 

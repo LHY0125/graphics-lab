@@ -71,7 +71,7 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 | `src/src-core/src/geometry/` | `geom2d`（裁剪/仿射）、`geom3d`（矩阵/LookAt/投影） |
 | `src/src-core/src/model/` | OBJ 解析、属性补全、程序化球体 |
 | `src/src-core/src/bin/shot.rs` | `graphics-lab-shot --shot` 八页视口 PPM 回归 |
-| `src/src-tauri/` | Tauri 2 命令、Channel、保存对话框、窗口配置与 NSIS 打包 |
+| `src/src-tauri/` | Tauri 2 命令、Channel、dialog插件注册、PNG写盘、窗口配置与 NSIS 打包 |
 | `src/ui/` | Vue 3 界面、store、组件、八个页面面板、Vitest |
 | `assets/` | Blender OBJ/贴图、图标、资产生成脚本 |
 | `docs/qa/` | golden 基线、shot 比较/生成脚本、真实 UI 截图脚本 |
@@ -194,7 +194,7 @@ python docs/build_report.py
 ## Runtime/Tooling Preferences
 
 - **系统**：Windows 10/11；需要 WebView2 运行时。
-- **Rust**：`rustc 1.99.1`（本机记录）；`graphics-lab-core` 依赖 `serde`、`png`；Tauri 外壳依赖
+- **Rust**：`rustc 1.100.1`（本机记录）；`graphics-lab-core` 依赖 `serde`、`png`；Tauri 外壳依赖
   `tauri 2.13.1`、`tauri-plugin-dialog 2`；`tauri-build 2.8.1`。
 - **Node/前端**：Node 24、pnpm 12；Vue 3.5、Vite 8、TypeScript 5.9、Vitest 5 + jsdom；
   锁文件 `src/pnpm-lock.yaml`。
