@@ -221,14 +221,15 @@ def build_facts() -> dict:
         },
         {
             "period": "2026-12-23",
-            "task": "算法注释、第8页真实感与第7页光追扩展",
+            "task": "算法注释、第8页真实感、光追扩展与v0.3.0发布",
             "work": (
                 "先补充核心算法实现思路注释；新增第8页图形真实感串联：引入 Poly Haven CC0 "
                 "花瓶模型并预处理 OBJ/线框笼/PBR 贴图，用同一模型与相机展示线框、Phong、PBR "
                 "纹理和地面投影阴影；再扩展第7页光追：Snell/Fresnel/吸收透明球、区域光软阴影、"
-                "Whitted/路径追踪双模式与确定性采样，接入 SetRay/Snapshot/面板和测试。"
+                "Whitted/路径追踪双模式与确定性采样，接入 SetRay/Snapshot/面板和测试；随后通过"
+                "PR #1合并到main，升级并发布v0.3.0，添加GPL-3.0-or-later许可证与元数据声明。"
             ),
-            "evidence": "提交5c049e2、16d4018、fdd4efe、图2-7—图2-8、8-overview.png、overview golden、代码8",
+            "evidence": "提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、PR #1、v0.3.0、图2-7—图2-8、8-overview.png、overview golden、代码8、LICENSE",
             "hours": dec23,
             "hours_text": _format_hours(dec23, 1),
         },
@@ -267,15 +268,16 @@ def build_facts() -> dict:
             "evidence": "图1-1、图2-1—图2-8、代码9",
         },
         {
-            "name": "第7页光追扩展与第8页图形真实感（含同日算法注释）",
+            "name": "第8页真实感、第7页光追扩展、v0.3.0发布与许可证（同日）",
             "work": (
                 "扩展第7页光追：Snell 折射与 Fresnel 透明球、Beer–Lambert 吸收、区域光软阴影、"
                 "Whitted/路径追踪双模式、区域光单点直接采样/余弦半球采样与确定性哈希；同时补充算法注释、"
-                "引入 Poly Haven Antique Ceramic Vase 01 实现第8页同一花瓶四阶段真实感展示。"
+                "引入 Poly Haven Antique Ceramic Vase 01 实现第8页同一花瓶四阶段真实感展示；"
+                "合并PR #1、发布v0.3.0并添加GPL-3.0-or-later许可证。"
             ),
-            "files": "render/raytrace.rs；config.rs；app.rs；core/{command,state,mod}.rs；src/ui/src/pages/RaytracePanel.vue；scene/overview.rs；assets/antique_vase*",
+            "files": "render/raytrace.rs；config.rs；app.rs；core/{command,state,mod}.rs；src/ui/src/pages/RaytracePanel.vue；scene/overview.rs；assets/antique_vase*；LICENSE；Cargo.toml、package.json",
             "hours": _format_hours(dec23, 2),
-            "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、提交5c049e2、16d4018、fdd4efe",
+            "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、PR #1、v0.3.0、提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、LICENSE",
         },
         {
             "name": "源码注释、测试与发布验证",

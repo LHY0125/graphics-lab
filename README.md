@@ -151,7 +151,9 @@ pnpm tauri build                         # release 安装包
 GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 `windows-latest` 上运行
 前端单测/构建、Rust 核心测试、库 Clippy、Tauri 编译检查与八页 golden 对比。
 推送 `v*` tag（或手动触发）会运行 `.github/workflows/release.yml`，编译 Tauri
-release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文件。
+release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文件。当前最新发布为
+[`v0.3.0`](https://github.com/LHY0125/graphics-lab/releases/tag/v0.3.0)，包含
+`graphics-lab-tauri.exe` 与 `Graphics.Lab_0.3.0_x64-setup.exe`。
 
 ## 文档与报告
 
@@ -170,3 +172,13 @@ release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文
 注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级。本实现在第7页
 扩展了透明/折射、软阴影与路径追踪/全局光照（默认仍为 Whitted + 硬阴影基线）；
 光栅化页面尚未加入抗锯齿，模型管线仍未支持 MTL 多材质，也尚未实现景深、运动模糊与 BVH。
+
+## 许可证
+
+本项目原创源代码、构建配置与项目文档采用 [GPL-3.0-or-later](LICENSE) 许可证。
+
+- `docs/《计算机图形学》课程考查任务书.docx`、`docs/计算机图形学考查报告模板（最终）.docx`
+  等课程提供材料不在本项目许可证覆盖范围内。
+- `assets/blender/antique_ceramic_vase_01.blend` 等 Poly Haven Antique Ceramic Vase 01
+  资源遵循 CC0 1.0，来源与修改记录见 `assets/blender/ANTIQUE_CERAMIC_VASE_01.txt`。
+- Cargo/pnpm 第三方依赖继续遵循各自许可证，详见依赖包与课程报告 7.2。

@@ -229,8 +229,9 @@ python docs/build_report.py
 - **CI**：`.github/workflows/ci.yml` 在 GitHub Actions 的 `windows-latest` 上使用
   GNU Rust 工具链和 MSYS2 MinGW，执行前端单测/构建、核心测试、库 Clippy、Tauri
   编译检查和八页 golden 对比。
-- **发布**：推送 `v*` tag（或手动触发）运行 `.github/workflows/release.yml`；
-  使用 GNU Rust + NSIS 编译 release，上传 NSIS 安装包和可执行文件到 GitHub Release。
+- **发布**：当前最新版本为 `v0.3.0`（`553451c`）；推送 `v*` tag（或手动触发）运行
+  `.github/workflows/release.yml`，使用 GNU Rust + NSIS 编译 release，上传 NSIS 安装包
+  和可执行文件到 GitHub Release。
 - **无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；Tauri IPC、保存对话框和
   部分 `scene`/`core` 路径仍是手工验证。
 
@@ -248,3 +249,6 @@ python docs/build_report.py
 - 当前开发/审查以 `main` 的 Tauri + Vue 实现为准；`feature/tauri-vue-ui` 是已合并并
   删除的迁移开发分支，不再作为代码来源。
 - 提交信息用中文 Conventional Commits（`feat:`、`fix:`、`refactor:`、`chore:`）。
+- 项目原创代码、构建配置与文档采用 `GPL-3.0-or-later`（根目录 `LICENSE`）；
+  课程任务书/报告模板等课程提供材料、Poly Haven CC0 资源及第三方依赖不纳入该项许可，
+  保持各自原有授权与来源声明。

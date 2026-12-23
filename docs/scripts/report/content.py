@@ -1115,7 +1115,8 @@ def build_content(report: ReportBuilder) -> None:
         "下表按Git提交历史列出关键版本和事件。前期旧黑洞渲染器尝试只作为选题探索记录，"
         "没有并入最终图形学程序；图形学主线从v0.1.0开始形成完整七页和PBR模型，"
         "随后完成边界修复、Tauri + Vue迁移和v0.2.0 CI发布，并新增第8页图形真实感"
-        "串联，再扩展第7页光追的折射、软阴影与路径追踪。完整提交记录见GitHub提交历史（",
+        "串联，再扩展第7页光追的折射、软阴影与路径追踪。相关开发分支已通过PR #1合并到"
+        "main并发布v0.3.0，随后补充GPL-3.0-or-later许可证。完整提交记录见GitHub提交历史（",
         "https://github.com/LHY0125/graphics-lab/commits/main/",
         "Commits · LHY0125/graphics-lab",
         "）。",
@@ -1164,18 +1165,32 @@ def build_content(report: ReportBuilder) -> None:
             "源码注释、README",
         ],
         [
-            "16d4018 / feat/page8-realism",
+            "16d4018",
             "2026-12-23",
             "引入Poly Haven CC0花瓶资产，新增第8页图形真实感串联：线框、Phong、PBR纹理与地面投影阴影四阶段",
             "将原有图元、变换、投影、消隐、光照、纹理与阴影知识点串联到同一模型展示页",
             "图2-8、8-overview.png、golden/overview.png",
         ],
         [
-            "fdd4efe / feat/page8-realism",
+            "fdd4efe",
             "2026-12-23",
             "实现第7页光追扩展：Snell折射/Fresnel/吸收透明球、区域光软阴影、Whitted/路径追踪与全局光照",
             "默认Whitted硬阴影基线保持不变，扩展参数经SetRay/Snapshot/面板接入并清缓存重算",
             "代码8、SetRay/UI、86项Rust测试、真实UI与八页golden",
+        ],
+        [
+            "v0.3.0 / 553451c",
+            "2026-12-23",
+            "通过PR #1合并到main，新增第8页图形真实感与第7页光追扩展；升级版本并发布GitHub Release",
+            "GitHub Actions自动构建并发布NSIS安装包与release可执行文件",
+            "PR #1、合并提交c53e029、tag v0.3.0、Release资产graphics-lab-tauri.exe与Graphics.Lab_0.3.0_x64-setup.exe",
+        ],
+        [
+            "c8f58ff",
+            "2026-12-23",
+            "添加GNU GPL v3许可证全文，并在Rust与前端包元数据声明GPL-3.0-or-later",
+            "明确项目开源授权范围及课程材料、第三方资源边界",
+            "LICENSE、Cargo.toml、package.json、README",
         ],
     ]
     report.add_table(
@@ -1278,13 +1293,15 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "以下列出课程资料、论文、书籍、第三方开源资源、本项目自建资源及本人仓库。程序"
         "运行与构建所用的第三方依赖通过Cargo或pnpm安装，未将第三方源码复制进仓库，也未"
-        "修改其源码；原有第4页科技箱体模型与贴图为本项目自建资源，第8页花瓶采用"
-        "Poly Haven的Antique Ceramic Vase 01开源CC0资产，来源与修改见[10]。本人仓库"
-        "见[2]，程序运行与构建依赖、Blender工具与自建模型见[11]—[24]。"
+        "修改其源码；本项目原创源码、构建配置与项目文档采用GPL-3.0-or-later许可证（根目录"
+        "LICENSE），课程任务书、报告模板等课程提供材料及第三方资源不纳入该许可。原有第4页"
+        "科技箱体模型与贴图为本项目自建资源，第8页花瓶采用Poly Haven的Antique Ceramic "
+        "Vase 01开源CC0资产，来源与修改见[10]。本人仓库见[2]，程序运行与构建依赖、Blender"
+        "工具与自建模型见[11]—[24]。"
     )
     references = [
         "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027学年第一学期.",
-        "刘航宇. 小型图形绘制程序（Graphics Lab）源代码仓库[EB/OL]. https://github.com/LHY0125/graphics-lab，访问日期2026-12-19. 本项目自行编写并提交的课程源码、测试与CI配置；未复制第三方源码，未声明对外复用许可证。",
+        "刘航宇. 小型图形绘制程序（Graphics Lab）源代码仓库[EB/OL]. https://github.com/LHY0125/graphics-lab，访问日期2026-12-19. 本项目自行编写并提交的课程源码、测试、CI配置与项目文档；许可证：GPL-3.0-or-later（根目录LICENSE；课程任务书、报告模板等课程提供材料除外）；未复制第三方源码。",
         "Bresenham J E. Algorithm for computer control of a digital plotter[J]. IBM Systems Journal, 1965, 4(1): 25-30.",
         "Hughes J F, van Dam A, McGuire M, Sklar D F, Foley J D, Feiner S K, Akeley K. Computer Graphics: Principles and Practice[M]. 3rd ed. Addison-Wesley, 2013.",
         "Newman W M, Sproull R F. Principles of Interactive Computer Graphics[M]. McGraw-Hill, 1973: 124, 252.",
