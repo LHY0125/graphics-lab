@@ -40,6 +40,10 @@ watch(
 onMounted(() => {
   const canvas = canvasRef.value;
   if (!canvas) return;
+  if (props.frame) {
+    draw(props.frame);
+    return;
+  }
   context = canvas.getContext("2d", { alpha: false });
   if (context) context.imageSmoothingEnabled = false;
 });
@@ -48,7 +52,7 @@ onMounted(() => {
 <template>
   <div class="stage" aria-label="Rust 渲染视口">
     <div class="viewport-wrap">
-      <canvas ref="canvasRef" width="1005" height="726"></canvas>
+      <canvas ref="canvasRef"></canvas>
       <div v-if="props.page === OVERVIEW_PAGE" class="overview-labels" aria-hidden="true">
         <span
           v-for="(label, index) in OVERVIEW_LABELS"

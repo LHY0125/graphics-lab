@@ -1,4 +1,4 @@
-//! 跨场景复用的布局、视口与回归输出配置。
+//! 跨场景复用的布局、视口、第8页展示参数与回归输出配置。
 //!
 //! 这些值决定渲染尺寸和截图裁剪，修改时必须同步更新 golden 基线。
 
@@ -56,6 +56,49 @@ pub const OVERVIEW_CELL_Y: [i32; 2] = [
     VIEWPORT_TOP as i32 + OVERVIEW_PADDING,
     VIEWPORT_TOP as i32 + OVERVIEW_PADDING + OVERVIEW_CELL_HEIGHT + OVERVIEW_GAP,
 ];
+
+/// 第8页面板背景色。
+pub const OVERVIEW_PANEL_BG: u32 = 0x000C111A;
+/// 第8页场景背景色。
+pub const OVERVIEW_SCENE_BG: u32 = 0x000A0E16;
+/// 第8页地面颜色。
+pub const OVERVIEW_GROUND_COLOR: u32 = 0x002D3743;
+/// 第8页硬阴影颜色。
+pub const OVERVIEW_SHADOW_COLOR: u32 = 0x00101820;
+/// 第8页线框颜色。
+pub const OVERVIEW_WIREFRAME_COLOR: u32 = 0x0078D7FF;
+/// 第8页相机观察目标点。
+pub const OVERVIEW_CAMERA_TARGET: [f64; 3] = [0.0, 0.0, 0.0];
+/// 第8页相机到模型原点的距离。
+pub const OVERVIEW_CAMERA_DISTANCE: f64 = 4.6;
+/// 第8页相机水平角（弧度）。
+pub const OVERVIEW_CAMERA_YAW: f64 = 0.52;
+/// 第8页相机俯仰角（弧度）。
+pub const OVERVIEW_CAMERA_PITCH: f64 = 0.18;
+/// 第8页透视投影视场角（度）。
+pub const OVERVIEW_CAMERA_FOV_DEG: f64 = 32.0;
+/// 第8页透视投影近平面。
+pub const OVERVIEW_PROJECTION_NEAR: f64 = 0.1;
+/// 第8页透视投影远平面。
+pub const OVERVIEW_PROJECTION_FAR: f64 = 100.0;
+/// 第8页地面所在高度的 y 坐标。
+pub const OVERVIEW_GROUND_Y: f64 = -1.02;
+/// 第8页地面正方形半边长。
+pub const OVERVIEW_GROUND_HALF_EXTENT: f64 = 2.4;
+/// 第8页灰色素模材质基色。
+pub const OVERVIEW_MATERIAL_BASE: [f64; 3] = [0.78, 0.76, 0.72];
+/// 第8页灰色素模材质镜面系数。
+pub const OVERVIEW_MATERIAL_SPECULAR: f64 = 0.44;
+/// 第8页灰色素模材质高光指数。
+pub const OVERVIEW_MATERIAL_SHININESS: f64 = 56.0;
+/// 阴影投影方向与地面高度差的最小阈值。
+pub const OVERVIEW_SHADOW_DIRECTION_EPSILON: f64 = 1e-6;
+/// 模型顶点与地面高度的最小差值。
+pub const OVERVIEW_GROUND_EPSILON: f64 = 1e-4;
+/// 透视投影齐次 w 分量的最小阈值。
+pub const OVERVIEW_PROJECTION_W_EPSILON: f64 = 1e-6;
+/// 多边形裁剪分母的最小阈值。
+pub const OVERVIEW_CLIP_EPSILON: f64 = 1e-12;
 
 /// `--shot` 输出的页面顺序与文件名词干。
 pub const SHOT_PAGES: [(&str, usize); 8] = [

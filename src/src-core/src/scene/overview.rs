@@ -7,27 +7,20 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::config::{
-    OVERVIEW_CELL_HEIGHT, OVERVIEW_CELL_WIDTH, OVERVIEW_CELL_X, OVERVIEW_CELL_Y,
-    OVERVIEW_SCENE_HEIGHT, UI_SCALE,
+    OVERVIEW_CAMERA_DISTANCE, OVERVIEW_CAMERA_FOV_DEG, OVERVIEW_CAMERA_PITCH,
+    OVERVIEW_CAMERA_TARGET, OVERVIEW_CAMERA_YAW, OVERVIEW_CELL_HEIGHT, OVERVIEW_CELL_WIDTH,
+    OVERVIEW_CELL_X, OVERVIEW_CELL_Y, OVERVIEW_CLIP_EPSILON, OVERVIEW_GROUND_COLOR,
+    OVERVIEW_GROUND_EPSILON, OVERVIEW_GROUND_HALF_EXTENT, OVERVIEW_GROUND_Y,
+    OVERVIEW_MATERIAL_BASE, OVERVIEW_MATERIAL_SHININESS, OVERVIEW_MATERIAL_SPECULAR,
+    OVERVIEW_PANEL_BG, OVERVIEW_PROJECTION_FAR, OVERVIEW_PROJECTION_NEAR,
+    OVERVIEW_PROJECTION_W_EPSILON, OVERVIEW_SCENE_BG, OVERVIEW_SCENE_HEIGHT, OVERVIEW_SHADOW_COLOR,
+    OVERVIEW_SHADOW_DIRECTION_EPSILON, OVERVIEW_WIREFRAME_COLOR, UI_SCALE,
 };
 use crate::geometry::geom2d::{clip_liang_barsky, Rect};
 use crate::geometry::geom3d::Mat4;
 use crate::model::mesh::Mesh;
 use crate::render::pipeline::{self, DrawOptions};
 use crate::render::shade::{Light, Material, Shading, Texture};
-
-const PANEL_BG: u32 = 0x000C111A;
-const SCENE_BG: u32 = 0x000A0E16;
-const GROUND_COLOR: u32 = 0x002D3743;
-const SHADOW_COLOR: u32 = 0x00101820;
-const WIREFRAME_COLOR: u32 = 0x0078D7FF;
-const GROUND_Y: f64 = -1.02;
-const CAMERA_DISTANCE: f64 = 4.6;
-const CAMERA_YAW: f64 = 0.52;
-const CAMERA_PITCH: f64 = 0.18;
-const CAMERA_FOV_DEG: f64 = 32.0;
-const PROJECTION_NEAR: f64 = 0.1;
-const PROJECTION_FAR: f64 = 100.0;
 
 struct MeshDraw<'a> {
     mesh: &'a Mesh,
@@ -60,12 +53,12 @@ pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
     for (index, panel) in panels.iter().enumerate() {
         draw_panel_frame(canvas, panel);
         let aspect = panel.phys_w as f64 / panel.phys_h as f64;
-        let view = Mat4::look_at(eye, [0.0, 0.0, 0.0]);
+        let view = Mat4::look_at(eye, OVERVIEW_CAMERA_TARGET);
         let projection = Mat4::perspective(
-            CAMERA_FOV_DEG.to_radians(),
+            OVERVIEW_CAMERA_FOV_DEG.to_radians(),
             aspect,
-            PROJECTION_NEAR,
-            PROJECTION_FAR,
+            OVERVIEW_PROJECTION_NEAR,
+            OVERVIEW_PROJECTION_FAR,
         );
         let view_projection = projection * view;
         let light = Light::default();
@@ -82,9 +75,9 @@ pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
                     light,
                     texture: Texture::None,
                     material: Material {
-                        base: [0.78, 0.76, 0.72],
-                        specular: 0.44,
-                        shininess: 56.0,
+                        base: OVERVIEW_MATERIAL_BASE,
+                        specular: OVERVIEW_MATERIAL_SPECULAR,
+                        shininess: OVERVIEW_MATERIAL_SHININESS,
                     },
                 },
             ),
@@ -144,11 +137,11 @@ fn layout_panels(canvas: &Canvas) -> [Panel; 4] {
 }
 
 fn camera_eye() -> [f64; 3] {
-    let cos_pitch = CAMERA_PITCH.cos();
+    let cos_pitch = OVERVIEW_CAMERA_PITCH.cos();
     [
-        CAMERA_DISTANCE * cos_pitch * CAMERA_YAW.sin(),
-        CAMERA_DISTANCE * CAMERA_PITCH.sin(),
-        CAMERA_DISTANCE * cos_pitch * CAMERA_YAW.cos(),
+        OVERVIEW_CAMERA_DISTANCE * cos_pitch * OVERVIEW_CAMERA_YAW.sin(),
+        OVERVIEW_CAMERA_DISTANCE * OVERVIEW_CAMERA_PITCH.sin(),
+        OVERVIEW_CAMERA_DISTANCE * cos_pitch * OVERVIEW_CAMERA_YAW.cos(),
     ]
 }
 
@@ -158,14 +151,14 @@ fn draw_panel_frame(canvas: &mut Canvas, panel: &Panel) {
         panel.cell_y,
         OVERVIEW_CELL_WIDTH as usize,
         OVERVIEW_CELL_HEIGHT as usize,
-        PANEL_BG,
+        OVERVIEW_PANEL_BG,
     );
     canvas.fill_rect(
         panel.cell_x,
         panel.cell_y,
         OVERVIEW_CELL_WIDTH as usize,
         OVERVIEW_SCENE_HEIGHT as usize,
-        SCENE_BG,
+        OVERVIEW_SCENE_BG,
     );
     let left = panel.cell_x;
     let top = panel.cell_y;
@@ -207,7 +200,7 @@ fn draw_wireframe(canvas: &mut Canvas, mesh: &Mesh, view_projection: Mat4, panel
         canvas.line(
             [clipped[0][0].round() as i32, clipped[0][1].round() as i32],
             [clipped[1][0].round() as i32, clipped[1][1].round() as i32],
-            WIREFRAME_COLOR,
+            OVERVIEW_WIREFRAME_COLOR,
         );
     }
 }
@@ -228,8 +221,8 @@ fn draw_mesh(canvas: &mut Canvas, draw: MeshDraw) {
         flip_winding: false,
         depth_test: true,
         reverse_order: false,
-        near: PROJECTION_NEAR,
-        far: PROJECTION_FAR,
+        near: OVERVIEW_PROJECTION_NEAR,
+        far: OVERVIEW_PROJECTION_FAR,
         shading: Shading::Phong,
         texture,
         material,
@@ -256,30 +249,37 @@ fn draw_shadow_scene(
     light: Light,
 ) {
     // 地面先画，阴影和模型再依次覆盖，保证前后关系稳定。
+    let ground_extent = OVERVIEW_GROUND_HALF_EXTENT;
     let ground = [
-        [-2.4, GROUND_Y, 2.4],
-        [2.4, GROUND_Y, 2.4],
-        [2.4, GROUND_Y, -2.4],
-        [-2.4, GROUND_Y, -2.4],
+        [-ground_extent, OVERVIEW_GROUND_Y, ground_extent],
+        [ground_extent, OVERVIEW_GROUND_Y, ground_extent],
+        [ground_extent, OVERVIEW_GROUND_Y, -ground_extent],
+        [-ground_extent, OVERVIEW_GROUND_Y, -ground_extent],
     ];
-    fill_world_polygon(canvas, view_projection, panel, &ground, GROUND_COLOR);
+    fill_world_polygon(
+        canvas,
+        view_projection,
+        panel,
+        &ground,
+        OVERVIEW_GROUND_COLOR,
+    );
 
     let direction = light.direction;
-    if direction[1].abs() > 1e-6 {
+    if direction[1].abs() > OVERVIEW_SHADOW_DIRECTION_EPSILON {
         for [a, b, c] in &mesh.triangles {
             let mut shadow = [[0.0; 2]; 3];
             let mut valid = true;
             for (slot, index) in shadow.iter_mut().zip([*a, *b, *c]) {
                 let vertex = mesh.vertices[index];
                 let world = Mat4::IDENTITY.apply([vertex[0], vertex[1], vertex[2], 1.0]);
-                if world[1] <= GROUND_Y + 1e-4 {
+                if world[1] <= OVERVIEW_GROUND_Y + OVERVIEW_GROUND_EPSILON {
                     valid = false;
                     break;
                 }
-                let t = (world[1] - GROUND_Y) / direction[1];
+                let t = (world[1] - OVERVIEW_GROUND_Y) / direction[1];
                 let projected_world = [
                     world[0] - direction[0] * t,
-                    GROUND_Y,
+                    OVERVIEW_GROUND_Y,
                     world[2] - direction[2] * t,
                 ];
                 let Some(point) = project_point(view_projection, projected_world, panel) else {
@@ -289,7 +289,11 @@ fn draw_shadow_scene(
                 *slot = point;
             }
             if valid {
-                fill_polygon(canvas, &clip_polygon_to_panel(&shadow, panel), SHADOW_COLOR);
+                fill_polygon(
+                    canvas,
+                    &clip_polygon_to_panel(&shadow, panel),
+                    OVERVIEW_SHADOW_COLOR,
+                );
             }
         }
     }
@@ -310,7 +314,7 @@ fn draw_shadow_scene(
 
 fn project_point(view_projection: Mat4, point: [f64; 3], panel: &Panel) -> Option<[f64; 2]> {
     let clip = view_projection.apply([point[0], point[1], point[2], 1.0]);
-    if !clip[3].is_finite() || clip[3] <= 1e-6 {
+    if !clip[3].is_finite() || clip[3] <= OVERVIEW_PROJECTION_W_EPSILON {
         return None;
     }
     let ndc = [clip[0] / clip[3], clip[1] / clip[3], clip[2] / clip[3]];
@@ -384,7 +388,7 @@ fn clip_polygon_plane(
         }
         if current_inside != next_inside {
             let denominator = next[axis] - current[axis];
-            if denominator.abs() > 1e-12 {
+            if denominator.abs() > OVERVIEW_CLIP_EPSILON {
                 let t = (bound - current[axis]) / denominator;
                 let other = 1 - axis;
                 let mut intersection = current;
@@ -430,7 +434,7 @@ mod tests {
         for y in top..top + panel.phys_h {
             for x in left..left + panel.phys_w {
                 let pixel = canvas.pixels[y * canvas.width + x];
-                if pixel != SCENE_BG && pixel != PANEL_BG && pixel != COLOR_BG {
+                if pixel != OVERVIEW_SCENE_BG && pixel != OVERVIEW_PANEL_BG && pixel != COLOR_BG {
                     changed += 1;
                 }
                 hash ^= pixel as u64;
