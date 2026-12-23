@@ -231,7 +231,8 @@ python docs/build_report.py
   编译检查和八页 golden 对比。
 - **发布**：当前最新版本为 `v0.3.0`（`553451c`）；推送 `v*` tag（或手动触发）运行
   `.github/workflows/release.yml`，使用 GNU Rust + NSIS 编译 release，上传 NSIS 安装包
-  和可执行文件到 GitHub Release。
+  和可执行文件到 GitHub Release，并补充便携版 `graphics-lab-windows-x64-portable.zip`
+  （内含 `graphics-lab-tauri.exe` 与 `WebView2Loader.dll`）。
 - **无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；Tauri IPC、保存对话框和
   部分 `scene`/`core` 路径仍是手工验证。
 

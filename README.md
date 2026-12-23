@@ -153,7 +153,8 @@ GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 `windows-latest`
 推送 `v*` tag（或手动触发）会运行 `.github/workflows/release.yml`，编译 Tauri
 release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文件。当前最新发布为
 [`v0.3.0`](https://github.com/LHY0125/graphics-lab/releases/tag/v0.3.0)，包含
-`graphics-lab-tauri.exe` 与 `Graphics.Lab_0.3.0_x64-setup.exe`。
+`Graphics.Lab_0.3.0_x64-setup.exe`、`graphics-lab-tauri.exe` 与便携版
+`graphics-lab-windows-x64-portable.zip`（解压后包含可执行文件和 `WebView2Loader.dll`）。
 
 ## 文档与报告
 

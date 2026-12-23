@@ -229,7 +229,7 @@ def build_facts() -> dict:
                 "Whitted/路径追踪双模式与确定性采样，接入 SetRay/Snapshot/面板和测试；随后通过"
                 "PR #1合并到main，升级并发布v0.3.0，添加GPL-3.0-or-later许可证与元数据声明。"
             ),
-            "evidence": "提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、PR #1、v0.3.0、图2-7—图2-8、8-overview.png、overview golden、代码8、LICENSE",
+            "evidence": "提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、PR #1、v0.3.0、图2-7—图2-8、8-overview.png、overview golden、代码8、LICENSE、便携版ZIP",
             "hours": dec23,
             "hours_text": _format_hours(dec23, 1),
         },
@@ -277,7 +277,7 @@ def build_facts() -> dict:
             ),
             "files": "render/raytrace.rs；config.rs；app.rs；core/{command,state,mod}.rs；src/ui/src/pages/RaytracePanel.vue；scene/overview.rs；assets/antique_vase*；LICENSE；Cargo.toml、package.json",
             "hours": _format_hours(dec23, 2),
-            "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、PR #1、v0.3.0、提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、LICENSE",
+            "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、PR #1、v0.3.0、提交5c049e2、16d4018、fdd4efe、553451c、c8f58ff、LICENSE、便携版ZIP",
         },
         {
             "name": "源码注释、测试与发布验证",

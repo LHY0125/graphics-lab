@@ -1181,9 +1181,9 @@ def build_content(report: ReportBuilder) -> None:
         [
             "v0.3.0 / 553451c",
             "2026-12-23",
-            "通过PR #1合并到main，新增第8页图形真实感与第7页光追扩展；升级版本并发布GitHub Release",
-            "GitHub Actions自动构建并发布NSIS安装包与release可执行文件",
-            "PR #1、合并提交c53e029、tag v0.3.0、Release资产graphics-lab-tauri.exe与Graphics.Lab_0.3.0_x64-setup.exe",
+            "通过PR #1合并到main，新增第8页图形真实感与第7页光追扩展；升级版本并发布GitHub Release，并补充便携版",
+            "GitHub Actions自动构建NSIS安装包与release可执行文件，Release提供免安装便携版ZIP",
+            "PR #1、合并提交c53e029、tag v0.3.0、Release资产Graphics.Lab_0.3.0_x64-setup.exe、graphics-lab-tauri.exe与graphics-lab-windows-x64-portable.zip",
         ],
         [
             "c8f58ff",
