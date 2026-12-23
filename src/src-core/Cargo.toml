@@ -1,6 +1,7 @@
 [package]
 name = "graphics-lab-core"
 version = "0.3.0"
+license = "GPL-3.0-or-later"
 edition = "2021"
 build = "build.rs"
 description = "自编 CPU 光栅化图形绘制实验台核心库"
