@@ -196,14 +196,14 @@ def build_facts() -> dict:
         },
         {
             "period": "2026-12-23",
-            "task": "算法注释补充与第8页图形真实感扩展",
+            "task": "算法注释、第8页真实感与第7页光追扩展",
             "work": (
-                "先补充核心算法实现思路注释；再在原有七页之外新增图形真实感串联页："
-                "引入 Poly Haven CC0 花瓶模型并预处理 OBJ/线框笼/PBR 贴图，"
-                "用同一模型与相机展示线框、Phong 着色、PBR 纹理和地面投影阴影四阶段；"
-                "接入页签、标签、面板、快捷键与八页 golden 回归。"
+                "先补充核心算法实现思路注释；新增第8页图形真实感串联：引入 Poly Haven CC0 "
+                "花瓶模型并预处理 OBJ/线框笼/PBR 贴图，用同一模型与相机展示线框、Phong、PBR "
+                "纹理和地面投影阴影；再扩展第7页光追：Snell/Fresnel/吸收透明球、区域光软阴影、"
+                "Whitted/路径追踪双模式与确定性哈希采样，接入 SetRay/Snapshot/面板和测试。"
             ),
-            "evidence": "提交5c049e2、16d4018、图2-8、8-overview.png、overview golden",
+            "evidence": "提交5c049e2、16d4018、fdd4efe、图2-7—图2-8、8-overview.png、overview golden、代码8",
             "hours": dec23,
             "hours_text": _format_hours(dec23, 1),
         },
@@ -242,15 +242,15 @@ def build_facts() -> dict:
             "evidence": "图1-1、图2-1—图2-8、代码9",
         },
         {
-            "name": "第8页图形真实感综合展示（含同日算法注释）",
+            "name": "第7页光追扩展与第8页图形真实感（含同日算法注释）",
             "work": (
-                "补充核心算法注释；引入 Poly Haven Antique Ceramic Vase 01（CC0）并"
-                "预处理；实现同一花瓶、同一相机四阶段渲染，加入页签、标签、知识链路"
-                "说明与回归。"
+                "扩展第7页光追：Snell 折射与 Fresnel 透明球、Beer–Lambert 吸收、区域光软阴影、"
+                "Whitted/路径追踪双模式、NEE/余弦半球采样与确定性哈希；同时补充算法注释、"
+                "引入 Poly Haven Antique Ceramic Vase 01 实现第8页同一花瓶四阶段真实感展示。"
             ),
-            "files": "assets/antique_vase*；assets/blender/prepare_vase.py；scene/overview.rs；OverviewPanel.vue；app/几何/渲染注释",
+            "files": "render/raytrace.rs；config.rs；app.rs；core/{command,state,mod}.rs；src/ui/src/pages/RaytracePanel.vue；scene/overview.rs；assets/antique_vase*",
             "hours": _format_hours(dec23, 2),
-            "evidence": "图2-8、8-overview.png、golden/overview.png、提交5c049e2、16d4018",
+            "evidence": "图2-7、图2-8、8-overview.png、代码8、SetRay/UI、提交5c049e2、16d4018、fdd4efe",
         },
         {
             "name": "文档、测试与发布验证",

@@ -51,7 +51,7 @@ pnpm tauri build          # Windows 安装包/可执行文件
 - 直线裁剪：Cohen–Sutherland / Liang–Barsky。
 - 光照：Flat / Gouraud / Phong 三种固定对照。
 - 纹理：颜色棋盘、正弦凹凸、环境反射三种固定对照。
-- 光追：硬阴影、递归反射、2×2 超采样（每像素 4 条样本）、重新渲染。
+- 光追：Whitted/路径追踪双模式、硬/软阴影、透明折射与递归反射、每轴 1—4 超采样、重新渲染。
 - 图形真实感：同一花瓶、同一相机，依次展示 Model 线框、Model+Shading、
   Model+Shading+Textures、Model+Shading+Textures+Shadow 四阶段。
 
@@ -72,7 +72,7 @@ PNG，不依赖前端 Canvas 导出。
 | 4 | Blender 模型（OBJ + 基色/法线/AO/粗糙度/金属度/自发光）、四种投影、消隐 | 4、5、7、8、9、10 |
 | 5 | 同一球体的 Flat / Gouraud / Phong 三种着色 | 11 |
 | 6 | 颜色棋盘、正弦高度场凹凸、环境反射三种纹理 | 12 |
-| 7 | Whitted 光线跟踪、硬阴影、三次递归反射、2×2 超采样 | 13、14 |
+| 7 | 光线跟踪：Whitted/路径追踪、硬/软阴影、透明折射、全局光照与超采样 | 13、14（扩展） |
 | 8 | 同一 Poly Haven 花瓶的四阶段图形真实感串联：线框 → Phong → PBR → 地面投影阴影 | 综合展示 |
 
 ## 无窗口回归
@@ -137,7 +137,7 @@ Rust 是唯一状态源：Vue 只发送 `Command`、显示 `Snapshot` 和 RGBA �
 ## 构建与测试
 
 ```powershell
-cargo test -p graphics-lab-core          # 73 项 Rust 单元测试
+cargo test -p graphics-lab-core          # 86 项 Rust 单元测试
 cargo clippy -p graphics-lab-core --all-targets -- -D warnings
 cargo fmt --all --check
 cargo check -p graphics-lab-tauri
@@ -162,9 +162,11 @@ release 并创建 GitHub Release，附带 NSIS 安装包与 release 可执行文
   嵌入 SVG 流程图、更新页码并导出 PDF；依赖 python-docx、Pillow、PyMuPDF、pywin32 与本机 Word。
 - `docs/scripts/count_code.py`：分开统计 Rust 端与前端 GUI 端有效代码行数。
 - `docs/archive/report-old/`：旧版报告模板、旧报告 DOCX/PDF、代码插入文档与旧生成脚本归档。
+- `docs/光追扩展实现报告.md`：折射/透明、软阴影、全局光照/路径追踪的实现方案与落地记录。
 - `docs/assets/tauri/`：八页 Tauri + Vue 真实界面截图，是报告 UI 图的唯一来源。
 - `docs/assets/report/`：报告流程图源文件（`.drawio`）与导出的
   `.drawio.svg`；旧报告截图已删除，UI 截图统一使用 `docs/assets/tauri/`。
 
-注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级；本实现未包含
-折射、软阴影等扩展。
+注：任务书的「成绩上限」指该类最好成绩，完成质量不足仍会降级。本实现在第7页
+扩展了透明/折射、软阴影与路径追踪/全局光照（默认仍为 Whitted + 硬阴影基线）；
+光栅化页面尚未加入抗锯齿，模型管线仍未支持 MTL 多材质，也尚未实现景深、运动模糊与 BVH。

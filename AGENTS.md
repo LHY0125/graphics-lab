@@ -40,7 +40,8 @@ Vue PageTabs / Panel / keyboard
   依次展示线框、Phong 着色、PBR 纹理与地面投影阴影。
 - `Command` 是 `kind` 标记的 camelCase JSON；当前有 SetPage、SetFlag、Set2d/3d、
   SetMirror2d/3d、SetRay、SetCamera、LoadObj、ResetPage、AlignProjection 等变体；
-  ResetPage 只重置当前页。
+  SetRay 除 shadows/reflections/samples 外还支持 mode/refraction/ior/transmission/
+  lightRadius/shadowSamples/pathDepth；ResetPage 只重置当前页。
 - `Frame` 头为 `GLF2` + `u16 width` + `u16 height` + `u8 format` + `u8 page` +
   `u16 reserved` + `u32 frame_id`（小端，共 16 字节），后接 RGBA8。
 - `dispatch_and_render` 在 `spawn_blocking` 中执行；前端用 `frame_id` 丢弃过期帧，
@@ -86,7 +87,7 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 所有 `pnpm` 命令从 `src/` 执行；`cargo` 命令从仓库根执行。
 
 ```powershell
-# Rust 核心测试：73 项
+# Rust 核心测试：86 项
 cargo test -p graphics-lab-core
 
 # 格式、静态检查、Tauri 编译检查
@@ -154,7 +155,7 @@ python docs/build_report.py
   `src/ui/src/stores/scene.ts`。
 - 键盘映射集中在 `src/ui/src/lib/keyboard.ts`；输入框/textarea/select/
   contenteditable 聚焦时禁用全局快捷键。
-- 数字键 `1`–`7` 切页；`P` 切投影；`Shift+1/2` 光追开关；
+- 数字键 `1`–`8` 切页；`P` 切投影；`Shift+1/2` 光追开关；
   `Shift+5/6/7` 三轴镜像；`S` 保存 PNG。
 - 不在组件模板里写十六进制颜色或魔法间距；用 CSS 变量。
 
@@ -168,7 +169,7 @@ python docs/build_report.py
 | `src/src-core/src/core/frame.rs` | 16 字节帧协议与 `RenderResult` |
 | `src/src-core/src/scene/mod.rs` | `render`/`render_viewport`、视口裁切、网格/相机辅助 |
 | `src/src-core/src/render/pipeline.rs` | 齐次裁剪、透视校正、剔除、Z 缓冲、着色 |
-| `src/src-core/src/render/raytrace.rs` | 球体/平面求交、阴影、递归反射、超采样 |
+| `src/src-core/src/render/raytrace.rs` | 球体/平面求交、硬/软阴影、递归反射、折射/透明、路径追踪、确定性采样 |
 | `src/src-tauri/src/lib.rs` | `snapshot`、`dispatch`、`save_png`、`dispatch_and_render` |
 | `src/src-tauri/tauri.conf.json` | 窗口、`frontendDist`、NSIS 与能力配置 |
 | `src/ui/src/App.vue` | 页签、视口、面板、键盘、保存入口 |
@@ -204,7 +205,7 @@ python docs/build_report.py
 
 ## Testing & QA
 
-- **Rust**：`cargo test -p graphics-lab-core`，当前 **73 项**内联单元测试。
+- **Rust**：`cargo test -p graphics-lab-core`，当前 **86 项**内联单元测试。
   覆盖矩阵/裁剪/光栅化/OBJ/着色/纹理/光追/场景/PNG 写盘。
 - **Vue**：`pnpm --dir ui run test:unit`，当前 **8 项**；覆盖命令映射、旧帧丢弃、
   快捷键、输入框保护和 PNG 保存调用。
