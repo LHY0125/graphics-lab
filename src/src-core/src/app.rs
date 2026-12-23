@@ -8,7 +8,7 @@ use crate::model::mesh::Mesh;
 use crate::render::pipeline::Rasterizer;
 use crate::render::raytrace;
 
-use crate::config::{RT_VIEWPORT_HEIGHT, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+use crate::config::{RAYTRACE_PAGE, RT_VIEWPORT_HEIGHT, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 
 const DEFAULT_ANGLE_2D: f64 = 0.48;
 const DEFAULT_PIVOT_2D: [f64; 2] = [210., 240.];
@@ -136,7 +136,7 @@ impl App {
 
     /// F7 首次进入或参数变化后重算光追缓存，避免重复追踪同一张图。
     pub(crate) fn ensure_raytrace(&mut self) {
-        if self.mode == 6 && self.rt_image.is_none() {
+        if self.mode == RAYTRACE_PAGE && self.rt_image.is_none() {
             let (image, stats) = raytrace::render(
                 VIEWPORT_WIDTH,
                 RT_VIEWPORT_HEIGHT,
@@ -355,7 +355,7 @@ mod tests {
     fn every_demonstration_page_renders_a_nonblank_image() {
         let mut app = App::new();
         app.rt_samples = 1;
-        for mode in 0..8 {
+        for mode in 0..crate::config::PAGE_COUNT {
             app.mode = mode;
             let canvas = scene::render_viewport(&mut app, mode);
             assert!(canvas.pixels.iter().any(|&p| p != scene::COLOR_BG));

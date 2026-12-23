@@ -33,6 +33,30 @@ pub const GRID_HEIGHT: usize = 478;
 pub const RT_WIDTH: usize = PANEL_WIDTH;
 pub const RT_HEIGHT: usize = GRID_HEIGHT;
 
+/// 第8页四格面板的逻辑内边距。
+pub const OVERVIEW_PADDING: i32 = 4;
+/// 第8页四格面板之间的逻辑间距。
+pub const OVERVIEW_GAP: i32 = 8;
+/// 第8页单个面板单元格的逻辑宽度。
+pub const OVERVIEW_CELL_WIDTH: i32 = (PANEL_WIDTH as i32 - OVERVIEW_PADDING * 2 - OVERVIEW_GAP) / 2;
+/// 第8页单个面板单元格的逻辑高度。
+pub const OVERVIEW_CELL_HEIGHT: i32 =
+    (PANEL_HEIGHT as i32 - OVERVIEW_PADDING * 2 - OVERVIEW_GAP) / 2;
+/// 第8页单元格底部阶段标签区的逻辑高度。
+pub const OVERVIEW_LABEL_HEIGHT: i32 = 22;
+/// 第8页单元格中三维场景区域的逻辑高度。
+pub const OVERVIEW_SCENE_HEIGHT: i32 = OVERVIEW_CELL_HEIGHT - OVERVIEW_LABEL_HEIGHT;
+/// 第8页四格面板在逻辑画布中的左上角 x。
+pub const OVERVIEW_CELL_X: [i32; 2] = [
+    VIEWPORT_LEFT as i32 + OVERVIEW_PADDING,
+    VIEWPORT_LEFT as i32 + OVERVIEW_PADDING + OVERVIEW_CELL_WIDTH + OVERVIEW_GAP,
+];
+/// 第8页四格面板在逻辑画布中的左上角 y。
+pub const OVERVIEW_CELL_Y: [i32; 2] = [
+    VIEWPORT_TOP as i32 + OVERVIEW_PADDING,
+    VIEWPORT_TOP as i32 + OVERVIEW_PADDING + OVERVIEW_CELL_HEIGHT + OVERVIEW_GAP,
+];
+
 /// `--shot` 输出的页面顺序与文件名词干。
 pub const SHOT_PAGES: [(&str, usize); 8] = [
     ("primitives", 0),
@@ -44,3 +68,10 @@ pub const SHOT_PAGES: [(&str, usize); 8] = [
     ("raytrace", 6),
     ("overview", 7),
 ];
+
+/// 页面总数，由 `--shot` 页面清单派生。
+pub const PAGE_COUNT: usize = SHOT_PAGES.len();
+/// 光追页的内部页面编号。
+pub const RAYTRACE_PAGE: usize = 6;
+/// 第8页图形真实感页的内部页面编号。
+pub const OVERVIEW_PAGE: usize = 7;

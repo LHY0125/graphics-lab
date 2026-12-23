@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 
-const OVERVIEW_LABELS = [
-  "Model",
-  "Model + Shading",
-  "Model + Shading + Textures",
-  "Model + Shading + Textures + Shadow",
-] as const;
+import { OVERVIEW_LABELS, OVERVIEW_PAGE } from "../config/pages";
 
 const props = defineProps<{ frame: ArrayBuffer | null; page: number }>();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -54,7 +49,7 @@ onMounted(() => {
   <div class="stage" aria-label="Rust 渲染视口">
     <div class="viewport-wrap">
       <canvas ref="canvasRef" width="1005" height="726"></canvas>
-      <div v-if="props.page === 7" class="overview-labels" aria-hidden="true">
+      <div v-if="props.page === OVERVIEW_PAGE" class="overview-labels" aria-hidden="true">
         <span
           v-for="(label, index) in OVERVIEW_LABELS"
           :key="label"

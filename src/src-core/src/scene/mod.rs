@@ -5,8 +5,8 @@
 
 use crate::app::App;
 use crate::config::{
-    GRID_HEIGHT, MODEL_VIEWPORT_TOP, PANEL_HEIGHT, PANEL_WIDTH, UI_SCALE, VIEWPORT_LEFT,
-    VIEWPORT_TOP,
+    GRID_HEIGHT, MODEL_VIEWPORT_TOP, OVERVIEW_PAGE, PANEL_HEIGHT, PANEL_WIDTH, RAYTRACE_PAGE,
+    UI_SCALE, VIEWPORT_LEFT, VIEWPORT_TOP,
 };
 use crate::geometry::geom3d::Mat4;
 use crate::render::canvas::Canvas;
@@ -39,8 +39,8 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas) {
         3 => model_page::draw(app, canvas),
         4 => lighting::draw(app, canvas),
         5 => textures::draw(app, canvas),
-        6 => raytrace_page::draw(app, canvas),
-        7 => overview::draw(app, canvas),
+        RAYTRACE_PAGE => raytrace_page::draw(app, canvas),
+        OVERVIEW_PAGE => overview::draw(app, canvas),
         _ => raytrace_page::draw(app, canvas),
     }
 }
@@ -74,7 +74,7 @@ fn viewport_rect(page: usize) -> (usize, usize, usize, usize) {
             PANEL_WIDTH as f64,
             PANEL_HEIGHT as f64,
         ),
-        6 => (
+        RAYTRACE_PAGE => (
             VIEWPORT_LEFT,
             VIEWPORT_TOP,
             PANEL_WIDTH as f64,

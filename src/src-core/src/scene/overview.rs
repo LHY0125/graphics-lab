@@ -6,18 +6,16 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::config::UI_SCALE;
+use crate::config::{
+    OVERVIEW_CELL_HEIGHT, OVERVIEW_CELL_WIDTH, OVERVIEW_CELL_X, OVERVIEW_CELL_Y,
+    OVERVIEW_SCENE_HEIGHT, UI_SCALE,
+};
 use crate::geometry::geom2d::{clip_liang_barsky, Rect};
 use crate::geometry::geom3d::Mat4;
 use crate::model::mesh::Mesh;
 use crate::render::pipeline::{self, DrawOptions};
 use crate::render::shade::{Light, Material, Shading, Texture};
 
-const CELL_X: [i32; 2] = [36, 371];
-const CELL_Y: [i32; 2] = [88, 330];
-const CELL_WIDTH: i32 = 327;
-const CELL_HEIGHT: i32 = 234;
-const SCENE_HEIGHT: i32 = 212;
 const PANEL_BG: u32 = 0x000C111A;
 const SCENE_BG: u32 = 0x000A0E16;
 const GROUND_COLOR: u32 = 0x002D3743;
@@ -28,6 +26,8 @@ const CAMERA_DISTANCE: f64 = 4.6;
 const CAMERA_YAW: f64 = 0.52;
 const CAMERA_PITCH: f64 = 0.18;
 const CAMERA_FOV_DEG: f64 = 32.0;
+const PROJECTION_NEAR: f64 = 0.1;
+const PROJECTION_FAR: f64 = 100.0;
 
 struct MeshDraw<'a> {
     mesh: &'a Mesh,
@@ -61,7 +61,12 @@ pub(super) fn draw(app: &mut App, canvas: &mut Canvas) {
         draw_panel_frame(canvas, panel);
         let aspect = panel.phys_w as f64 / panel.phys_h as f64;
         let view = Mat4::look_at(eye, [0.0, 0.0, 0.0]);
-        let projection = Mat4::perspective(CAMERA_FOV_DEG.to_radians(), aspect, 0.1, 100.0);
+        let projection = Mat4::perspective(
+            CAMERA_FOV_DEG.to_radians(),
+            aspect,
+            PROJECTION_NEAR,
+            PROJECTION_FAR,
+        );
         let view_projection = projection * view;
         let light = Light::default();
 
@@ -115,10 +120,11 @@ fn layout_panels(canvas: &Canvas) -> [Panel; 4] {
         scene_h: 0.0,
     }; 4];
     for (index, panel) in panels.iter_mut().enumerate() {
-        let cell_x = CELL_X[index % 2];
-        let cell_y = CELL_Y[index / 2];
+        let cell_x = OVERVIEW_CELL_X[index % 2];
+        let cell_y = OVERVIEW_CELL_Y[index / 2];
         let (left, top) = canvas.physical_point(cell_x, cell_y);
-        let (right, bottom) = canvas.physical_point(cell_x + CELL_WIDTH, cell_y + SCENE_HEIGHT);
+        let (right, bottom) =
+            canvas.physical_point(cell_x + OVERVIEW_CELL_WIDTH, cell_y + OVERVIEW_SCENE_HEIGHT);
         let phys_w = (right - left).max(1) as usize;
         let phys_h = (bottom - top).max(1) as usize;
         *panel = Panel {
@@ -150,22 +156,22 @@ fn draw_panel_frame(canvas: &mut Canvas, panel: &Panel) {
     canvas.fill_rect(
         panel.cell_x,
         panel.cell_y,
-        CELL_WIDTH as usize,
-        CELL_HEIGHT as usize,
+        OVERVIEW_CELL_WIDTH as usize,
+        OVERVIEW_CELL_HEIGHT as usize,
         PANEL_BG,
     );
     canvas.fill_rect(
         panel.cell_x,
         panel.cell_y,
-        CELL_WIDTH as usize,
-        SCENE_HEIGHT as usize,
+        OVERVIEW_CELL_WIDTH as usize,
+        OVERVIEW_SCENE_HEIGHT as usize,
         SCENE_BG,
     );
     let left = panel.cell_x;
     let top = panel.cell_y;
-    let right = left + CELL_WIDTH - 1;
-    let bottom = top + CELL_HEIGHT - 1;
-    let scene_bottom = top + SCENE_HEIGHT;
+    let right = left + OVERVIEW_CELL_WIDTH - 1;
+    let bottom = top + OVERVIEW_CELL_HEIGHT - 1;
+    let scene_bottom = top + OVERVIEW_SCENE_HEIGHT;
     canvas.line([left, top], [right, top], COLOR_GRID);
     canvas.line([left, top], [left, bottom], COLOR_GRID);
     canvas.line([right, top], [right, bottom], COLOR_GRID);
@@ -222,8 +228,8 @@ fn draw_mesh(canvas: &mut Canvas, draw: MeshDraw) {
         flip_winding: false,
         depth_test: true,
         reverse_order: false,
-        near: 0.1,
-        far: 100.0,
+        near: PROJECTION_NEAR,
+        far: PROJECTION_FAR,
         shading: Shading::Phong,
         texture,
         material,
@@ -437,7 +443,7 @@ mod tests {
     #[test]
     fn overview_renders_four_nonblank_panels() {
         let mut app = App::new();
-        let canvas = scene::render_viewport(&mut app, 7);
+        let canvas = scene::render_viewport(&mut app, crate::config::OVERVIEW_PAGE);
         let counts: Vec<usize> = (0..4).map(|i| panel_checksum(&canvas, i).0).collect();
         assert!(
             counts.iter().all(|&count| count > 500),
@@ -448,7 +454,7 @@ mod tests {
     #[test]
     fn overview_stages_are_visually_distinct() {
         let mut app = App::new();
-        let canvas = scene::render_viewport(&mut app, 7);
+        let canvas = scene::render_viewport(&mut app, crate::config::OVERVIEW_PAGE);
         let hashes: Vec<u64> = (0..4).map(|i| panel_checksum(&canvas, i).1).collect();
         for first in 0..4 {
             for second in first + 1..4 {
@@ -464,8 +470,8 @@ mod tests {
     fn overview_render_is_deterministic() {
         let mut first_app = App::new();
         let mut second_app = App::new();
-        let first = scene::render_viewport(&mut first_app, 7);
-        let second = scene::render_viewport(&mut second_app, 7);
+        let first = scene::render_viewport(&mut first_app, crate::config::OVERVIEW_PAGE);
+        let second = scene::render_viewport(&mut second_app, crate::config::OVERVIEW_PAGE);
         assert_eq!(first.pixels, second.pixels);
     }
 }

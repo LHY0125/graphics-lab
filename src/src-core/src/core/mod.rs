@@ -14,6 +14,7 @@ use crate::app::{
     App, CAMERA_DISTANCE_MAX, CAMERA_DISTANCE_MIN, CAMERA_FOV_MAX, CAMERA_FOV_MIN,
     CAMERA_PITCH_LIMIT, CAMERA_YAW_LIMIT,
 };
+use crate::config::{PAGE_COUNT, RAYTRACE_PAGE};
 use crate::scene;
 
 /// Rust 侧唯一状态源；所有页面、变换和渲染缓存都在这里。
@@ -37,7 +38,7 @@ impl CoreSession {
 
     pub fn snapshot(&self) -> Snapshot {
         let app = &self.app;
-        let stats = if app.mode == 6 {
+        let stats = if app.mode == RAYTRACE_PAGE {
             app.rt_stats
                 .map(|stats| Stats {
                     rays: stats.rays,
@@ -90,7 +91,7 @@ impl CoreSession {
         match command {
             Command::Noop => {}
             Command::SetPage { page } => {
-                if page > 7 {
+                if page as usize >= PAGE_COUNT {
                     return Err(format!("页面编号无效: {page}"));
                 }
                 self.app.set_mode(page as usize);
