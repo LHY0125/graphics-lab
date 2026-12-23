@@ -41,7 +41,7 @@ await call("Page.enable");
 await call("Runtime.enable");
 await waitIdle();
 fs.mkdirSync(outDir, { recursive: true });
-const names = ["primitives", "transforms", "clipping", "model", "lighting", "textures", "raytrace"];
+const names = ["primitives", "transforms", "clipping", "model", "lighting", "textures", "raytrace", "overview"];
 for (let index = 0; index < names.length; index++) {
   await evaluate(`document.querySelectorAll(".tabs button")[${index}].click()`);
   await waitIdle();

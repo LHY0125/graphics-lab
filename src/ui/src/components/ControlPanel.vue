@@ -10,6 +10,7 @@ import ModelPanel from "../pages/ModelPanel.vue";
 import LightingPanel from "../pages/LightingPanel.vue";
 import TexturePanel from "../pages/TexturePanel.vue";
 import RaytracePanel from "../pages/RaytracePanel.vue";
+import OverviewPanel from "../pages/OverviewPanel.vue";
 
 const PANELS: Record<number, Component> = {
   0: PrimitivesPanel,
@@ -19,6 +20,7 @@ const PANELS: Record<number, Component> = {
   4: LightingPanel,
   5: TexturePanel,
   6: RaytracePanel,
+  7: OverviewPanel,
 };
 
 const props = defineProps<{ snapshot: Snapshot | null; disabled: boolean }>();

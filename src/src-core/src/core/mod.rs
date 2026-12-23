@@ -90,7 +90,7 @@ impl CoreSession {
         match command {
             Command::Noop => {}
             Command::SetPage { page } => {
-                if page > 6 {
+                if page > 7 {
                     return Err(format!("页面编号无效: {page}"));
                 }
                 self.app.set_mode(page as usize);

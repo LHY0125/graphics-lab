@@ -164,6 +164,59 @@ h3 {
   box-shadow: 0 22px 60px rgb(0 0 0 / 32%);
 }
 
+.viewport-wrap {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  line-height: 0;
+}
+
+.overview-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overview-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.overview-phase-0 {
+  top: 44.63%;
+  left: 0.6%;
+  width: 48.8%;
+  height: 4.55%;
+}
+
+.overview-phase-1 {
+  top: 44.63%;
+  left: 50.6%;
+  width: 48.8%;
+  height: 4.55%;
+}
+
+.overview-phase-2 {
+  top: 94.63%;
+  left: 0.6%;
+  width: 48.8%;
+  height: 4.55%;
+}
+
+.overview-phase-3 {
+  top: 94.63%;
+  left: 50.6%;
+  width: 48.8%;
+  height: 4.55%;
+}
+
 .stage-page {
   position: absolute;
   top: 10px;

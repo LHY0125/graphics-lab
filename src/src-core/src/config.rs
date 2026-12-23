@@ -34,7 +34,7 @@ pub const RT_WIDTH: usize = PANEL_WIDTH;
 pub const RT_HEIGHT: usize = GRID_HEIGHT;
 
 /// `--shot` 输出的页面顺序与文件名词干。
-pub const SHOT_PAGES: [(&str, usize); 7] = [
+pub const SHOT_PAGES: [(&str, usize); 8] = [
     ("primitives", 0),
     ("transforms", 1),
     ("clipping", 2),
@@ -42,4 +42,5 @@ pub const SHOT_PAGES: [(&str, usize); 7] = [
     ("lighting", 4),
     ("textures", 5),
     ("raytrace", 6),
+    ("overview", 7),
 ];

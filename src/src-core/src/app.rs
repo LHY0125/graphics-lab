@@ -37,6 +37,10 @@ pub enum Projection {
 pub struct App {
     pub(crate) rasterizer: Rasterizer,
     pub(crate) model: Mesh,
+    /// 第8页图形真实感展示使用的独立花瓶模型。
+    pub(crate) vase_model: Mesh,
+    /// 第8页线框阶段使用的稀疏线框笼，坐标已与 vase_model 对齐。
+    pub(crate) vase_wireframe: Mesh,
     pub(crate) sphere: Mesh,
     pub(crate) mode: usize,
     pub(crate) projection: Projection,
@@ -77,7 +81,7 @@ pub struct App {
 
 impl App {
     /// 创建渲染状态：加载内嵌 Blender 模型，建立固定光栅化器，
-    /// 并写入七页演示的默认相机、变换和光追参数。
+    /// 并写入八页演示的默认相机、变换和光追参数。
     pub fn new() -> Self {
         Self {
             rasterizer: Rasterizer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
@@ -87,6 +91,17 @@ impl App {
             )))
             .expect("嵌入的 Blender OBJ 必须有效")
             .normalized(),
+            vase_model: Mesh::from_obj(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/antique_vase.obj"
+            )))
+            .expect("嵌入的 Poly Haven 花瓶 OBJ 必须有效")
+            .normalized(),
+            vase_wireframe: Mesh::from_obj(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/antique_vase_wireframe.obj"
+            )))
+            .expect("嵌入的花瓶线框 OBJ 必须有效"),
             sphere: Mesh::sphere(40, 24),
             mode: 0,
             projection: Projection::OnePoint,
@@ -340,7 +355,7 @@ mod tests {
     fn every_demonstration_page_renders_a_nonblank_image() {
         let mut app = App::new();
         app.rt_samples = 1;
-        for mode in 0..7 {
+        for mode in 0..8 {
             app.mode = mode;
             let canvas = scene::render_viewport(&mut app, mode);
             assert!(canvas.pixels.iter().any(|&p| p != scene::COLOR_BG));

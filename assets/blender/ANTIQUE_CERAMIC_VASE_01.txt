@@ -1,0 +1,20 @@
+Antique Ceramic Vase 01
+
+来源：Poly Haven
+页面：https://polyhaven.com/a/antique_ceramic_vase_01
+作者：James Ray Cock
+许可证：CC0 1.0（https://polyhaven.com/license）
+下载分辨率：1K（Blend + PNG 贴图）
+下载日期：2026-12-23
+
+原始对象：单个网格 antique_ceramic_vase_01，4706 顶点、4704 四边形（9408 三角面），UVMap 完整，尺寸约 0.255×0.255×0.44 m。
+
+项目修改：
+- 仅保留花瓶主体，应用旋转/缩放并三角化；
+- 导出为 assets/antique_vase.obj（含 UV 与法线）；
+- 从同一网格减面并沿用完整模型包围盒归一化，另外导出 assets/antique_vase_wireframe.obj，仅用于第8页线框阶段；
+- 贴图重命名为 assets/antique_vase_base.png、antique_vase_normal.png、antique_vase_ao.png、antique_vase_roughness.png、antique_vase_metallic.png；
+- 不修改贴图像素内容；Rust 运行时加载时按项目 PBR 约定采样；
+- 未使用 mask01/mask02/mask03 贴图。
+
+可复现导出：blender -b -P assets/blender/prepare_vase.py

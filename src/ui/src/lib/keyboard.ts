@@ -32,7 +32,7 @@ export function commandForKey(
       value: snapshot ? !snapshot.transform3d.mirror[axis] : true,
     };
   }
-  if (/^[1-7]$/.test(key)) {
+  if (/^[1-8]$/.test(key)) {
     return { kind: "setPage", page: (Number(key) - 1) as Page };
   }
   if (key === "p" || key === "P") {

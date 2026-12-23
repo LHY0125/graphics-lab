@@ -14,6 +14,7 @@ use crate::render::canvas::Canvas;
 mod clipping;
 mod lighting;
 mod model_page;
+mod overview;
 mod primitives;
 mod raytrace_page;
 mod textures;
@@ -38,6 +39,8 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas) {
         3 => model_page::draw(app, canvas),
         4 => lighting::draw(app, canvas),
         5 => textures::draw(app, canvas),
+        6 => raytrace_page::draw(app, canvas),
+        7 => overview::draw(app, canvas),
         _ => raytrace_page::draw(app, canvas),
     }
 }
@@ -62,7 +65,7 @@ pub fn render_viewport(app: &mut App, page: usize) -> Canvas {
     canvas.crop(left, top, width, height)
 }
 
-/// 旧 UI 七页视口的物理像素矩形（x, y, width, height）。
+/// 现有八页视口的物理像素矩形（x, y, width, height）。
 fn viewport_rect(page: usize) -> (usize, usize, usize, usize) {
     let (left, top, logical_w, logical_h) = match page {
         3 => (
