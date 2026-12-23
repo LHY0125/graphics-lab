@@ -36,7 +36,7 @@ Vue PageTabs / Panel / keyboard
 - **Rust 是唯一状态源**：页面、投影、二维/三维变换、裁剪算法、消隐开关和光追缓存都在
   `App`/`CoreSession`；Vue 只保存用于控件的 `Snapshot`，不复制矩阵或算法参数。
 - 页面 ID 为 `0..=7`，界面标签为 `1..=8`；`App::mode` 与 `Snapshot.page` 使用 0 基。
-- 第8页为教师追加的固定图形真实感四阶段展示：同一 Poly Haven CC0 花瓶模型、同一相机，
+- 第8页为固定的图形真实感四阶段展示：同一 Poly Haven CC0 花瓶模型、同一相机，
   依次展示线框、Phong 着色、PBR 纹理与地面投影阴影。
 - `Command` 是 `kind` 标记的 camelCase JSON；当前有 SetPage、SetFlag、Set2d/3d、
   SetMirror2d/3d、SetRay、SetCamera、LoadObj、ResetPage、AlignProjection 等变体；

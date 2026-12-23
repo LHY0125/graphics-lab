@@ -57,10 +57,10 @@ def build_content(report: ReportBuilder) -> None:
         "图形API、游戏引擎或GPU渲染管线。"
     )
     report.body(
-        "程序以七个可交互页面组织任务书14项要求：第1页图元光栅化，第2页二维变换，"
+        "程序以七个任务页面组织任务书14项要求：第1页图元光栅化，第2页二维变换，"
         "第3页直线裁剪，第4页三维模型与消隐，第5页光照与着色，第6页纹理映射，"
-        "第7页光线跟踪与阴影。按教师追加要求新增第8页图形真实感串联：同一花瓶模型按"
-        "线框、Phong着色、PBR纹理和地面投影阴影四阶段并列展示。八页均可通过页签或"
+        "第7页光线跟踪与阴影。另设第8页图形真实感串联：同一花瓶模型按线框、Phong着色、"
+        "PBR纹理和地面投影阴影四阶段并列展示。八页均可通过页签或"
         "数字键1—8切换；第2、3、4页可在右侧面板调整参数，第7页可调整阴影、反射与"
         "采样数，参数变化后由Rust重新渲染；第1、5、6页和第8页为展示页。功能清单见表1-1，"
         "证据编号指向第二章运行结果图、第三章关键代码或正文算法说明。"
@@ -83,7 +83,7 @@ def build_content(report: ReportBuilder) -> None:
             ["12", "纹理映射（颜色纹理、几何纹理、环境纹理）", "程序化纹理与PNG纹理采样", "自编（Rust CPU）", "已完成", "图2-6、图2-4、代码6、代码7"],
             ["13", "光线跟踪", "球/平面求交与递归反射", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
             ["14", "阴影", "阴影射线与偏移", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
-            ["追加", "图形真实感串联展示（教师追加）", "同一模型四阶段：线框、光照、纹理、阴影", "自编（Rust CPU）", "已完成", "图2-8、第8页面板"],
+            ["展示", "图形真实感串联", "同一模型四阶段：线框、光照、纹理、阴影", "自编（Rust CPU）", "已完成", "图2-8、表2-1"],
         ],
         [0.9, 3.0, 3.2, 3.5, 2.0, 3.4],
         center_columns={0, 3, 4, 5},
@@ -269,7 +269,7 @@ def build_content(report: ReportBuilder) -> None:
             ),
         },
         {
-            "function": "教师追加 图形真实感串联",
+            "function": "图形真实感串联",
             "image": "tauri/8-overview.png",
             "caption": "图2-8 第8页图形真实感串联",
             "note": "（同一花瓶：Model→Shading→Textures→Shadow）",
@@ -876,30 +876,6 @@ def build_content(report: ReportBuilder) -> None:
         "不依赖高DPI下会裁切的PrintWindow。",
     )
 
-    report.heading("3.8 图形真实感串联（教师追加）", 2)
-    report.body(
-        "第8页使用同一花瓶模型的四阶段并列展示图形真实感，模型为Poly Haven的"
-        "Antique Ceramic Vase 01[24]，经Blender 5.3导出为三角化OBJ与PBR贴图。"
-        "四格共享同一相机、投影、模型姿态和方向光，仅按渲染阶段增加效果。"
-    )
-    report.lead_body(
-        "实现流程。",
-        "Scene::overview在1005×726视口内划分2×2面板，统一使用固定look_at视角和"
-        "透视投影。第1格用由同一模型导出的206三角面稀疏线框笼，将顶点经模型、"
-        "观察、投影矩阵变换并做近平面保护后逐边投影，经Liang–Barsky裁到面板内绘制"
-        "（接入模型读取、变换、投影、裁剪和直线图元）；第2格调用pipeline::draw_mesh，"
-        "以中性灰材质、Phong着色、背面剔除和Z缓冲绘制实体；第3格在同一光照下切换"
-        "Texture::VasePbr，采样基色、法线、AO、粗糙度和金属度贴图；第4格再添加地面"
-        "平面，按Light::default的方向将同一网格投影到地面平面，经同一投影矩阵光栅化"
-        "为硬阴影后绘制模型。Vue在Viewport.vue叠加四个阶段标签，OverviewPanel.vue"
-        "列出四阶段与知识链对应，不改变Rust唯一状态源和Canvas putImageData显示边界。"
-    )
-    report.body(
-        "原始花瓶约9.4K三角面，仅作离线资产预处理；线框笼减面后按完整模型包围盒"
-        "中心与最大距离归一化，保证四格轮廓对齐。测试覆盖四格非空、画面互异、重复"
-        "渲染一致及五张PBR贴图解码，并通过八页golden与真实界面截图检查。"
-    )
-
     # =========================== 四、程序设计所遇问题及解决 ===========================
 
     report.heading("四、程序设计所遇问题及解决", 1)
@@ -1060,8 +1036,8 @@ def build_content(report: ReportBuilder) -> None:
     report.body_with_link(
         "下表按Git提交历史列出关键版本和事件。前期旧黑洞渲染器尝试只作为选题探索记录，"
         "没有并入最终图形学程序；图形学主线从v0.1.0开始形成完整七页和PBR模型，"
-        "随后完成边界修复、Tauri + Vue迁移和v0.2.0 CI发布，并按教师追加要求新增第8页"
-        "图形真实感串联。完整提交记录见GitHub提交历史（",
+        "随后完成边界修复、Tauri + Vue迁移和v0.2.0 CI发布，并新增第8页图形真实感"
+        "串联。完整提交记录见GitHub提交历史（",
         "https://github.com/LHY0125/graphics-lab/commits/main/",
         "Commits · LHY0125/graphics-lab",
         "）。",
@@ -1217,7 +1193,7 @@ def build_content(report: ReportBuilder) -> None:
         "以下列出课程资料、论文、书籍、第三方开源资源、本项目自建资源及本人仓库。程序"
         "运行与构建所用的第三方依赖通过Cargo或pnpm安装，未将第三方源码复制进仓库，也未"
         "修改其源码；原有第4页科技箱体模型与贴图为本项目自建资源，第8页花瓶采用"
-        "Poly Haven的Antique Ceramic Vase 01开源CC0资产，来源与修改见[24]。"
+        "Poly Haven的Antique Ceramic Vase 01开源CC0资产，来源与修改见[23]。"
     )
     references = [
         "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027学年第一学期.",
@@ -1242,8 +1218,8 @@ def build_content(report: ReportBuilder) -> None:
         "pnpm. Fast, disk space efficient package manager[EB/OL]. https://pnpm.io/，访问日期2026-12-19. 许可证：MIT；用于安装前端依赖和管理pnpm-lock.yaml；未复制或修改源码。",
         "Blender Foundation. Blender Documentation[EB/OL]. https://docs.blender.org/，访问日期2026-12-19. Blender 5.3（GPL-3.0-or-later）仅作为离线建模与贴图烘焙工具，调用本人编写的assets/blender/make_model.py与prepare_vase.py生成/处理资源；程序运行时不链接Blender源码，未复制或修改Blender源码。",
         "原有第4页自制模型与贴图资源：assets/blender_model.obj及assets/blender_model_*.png由assets/blender/make_model.py在Blender 5.3中生成；未从网络下载第三方模型或纹理，不涉及第三方模型/纹理许可。",
-        "刘航宇. 小型图形绘制程序（Graphics Lab）源代码仓库[EB/OL]. https://github.com/LHY0125/graphics-lab，访问日期2026-12-19. 本项目自行编写并提交的课程源码、测试与CI配置；未复制第三方源码，未声明对外复用许可证。",
         "James Ray Cock. Antique Ceramic Vase 01[EB/OL]. https://polyhaven.com/a/antique_ceramic_vase_01，访问日期2026-12-23. 许可证：CC0 1.0；使用文件：assets/antique_vase.obj、assets/antique_vase_*.png、assets/blender/prepare_vase.py；修改：仅保留花瓶主体、三角化、减面导出线框笼、贴图重命名；未复制或修改源代码。",
+        "刘航宇. 小型图形绘制程序（Graphics Lab）源代码仓库[EB/OL]. https://github.com/LHY0125/graphics-lab，访问日期2026-12-19. 本项目自行编写并提交的课程源码、测试与CI配置；未复制第三方源码，未声明对外复用许可证。",
     ]
     for index, reference in enumerate(references, start=1):
         report.reference(index, reference)
