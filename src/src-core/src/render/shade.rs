@@ -8,7 +8,7 @@
 
 use crate::geometry::geom3d::{cross, dot, unit};
 use crate::render::texture::TextureImage;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 /// 着色方式。`Off` 保留旧的调色板纯色填充。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,6 +31,50 @@ pub enum Texture {
     Environment,
     /// 基色 + 法线 + AO + 粗糙度 + 金属度，近似 metallic-roughness。
     Pbr,
+    /// 第8页花瓶专用的基色/法线/AO/粗糙度/金属度贴图。
+    VasePbr,
+}
+
+/// 一组 PBR 贴图；自发光可以缺省。
+struct PbrSet {
+    base: &'static TextureImage,
+    normal: &'static TextureImage,
+    ao: &'static TextureImage,
+    roughness: &'static TextureImage,
+    metallic: &'static TextureImage,
+    emissive: Option<&'static TextureImage>,
+}
+
+fn legacy_pbr_set() -> &'static PbrSet {
+    static SET: LazyLock<PbrSet> = LazyLock::new(|| PbrSet {
+        base: image_texture(),
+        normal: normal_texture(),
+        ao: ao_texture(),
+        roughness: roughness_texture(),
+        metallic: metallic_texture(),
+        emissive: Some(emissive_texture()),
+    });
+    &SET
+}
+
+fn vase_pbr_set() -> &'static PbrSet {
+    static SET: LazyLock<PbrSet> = LazyLock::new(|| PbrSet {
+        base: vase_base_texture(),
+        normal: vase_normal_texture(),
+        ao: vase_ao_texture(),
+        roughness: vase_roughness_texture(),
+        metallic: vase_metallic_texture(),
+        emissive: None,
+    });
+    &SET
+}
+
+fn pbr_set(texture: Texture) -> Option<&'static PbrSet> {
+    match texture {
+        Texture::Pbr => Some(legacy_pbr_set()),
+        Texture::VasePbr => Some(vase_pbr_set()),
+        _ => None,
+    }
 }
 
 /// Blinn–Phong/PBR 共用材质参数。
@@ -104,13 +148,15 @@ pub(crate) fn surface(
     // 颜色/图片纹理替换基色；凹凸纹理只改法线；环境纹理在最后单独处理。
     if texture == Texture::Color {
         base = checker(uv);
-    } else if texture == Texture::Pbr {
-        base = image_texture().sample(uv);
-        ao = ao_texture().sample(uv)[0];
+    } else if let Some(maps) = pbr_set(texture) {
+        base = maps.base.sample(uv);
+        ao = maps.ao.sample(uv)[0];
         pbr_maps = Some((
-            roughness_texture().sample(uv)[0],
-            metallic_texture().sample(uv)[0],
-            emissive_texture().sample(uv),
+            maps.roughness.sample(uv)[0],
+            maps.metallic.sample(uv)[0],
+            maps.emissive
+                .map(|image| image.sample(uv))
+                .unwrap_or([0.0; 3]),
         ));
     }
     if texture == Texture::Bump {
@@ -205,6 +251,7 @@ pub(crate) fn normal_map_normal(
     tangent: [f64; 3],
     bitangent: [f64; 3],
     uv: [f64; 2],
+    texture: Texture,
 ) -> [f64; 3] {
     let normal = normalize_or(normal, [0., 1., 0.]);
     let tangent = normalize_or(
@@ -229,7 +276,10 @@ pub(crate) fn normal_map_normal(
         ],
         cross(normal, tangent),
     );
-    let sample = normal_texture().sample(uv);
+    let sample = pbr_set(texture)
+        .map(|maps| maps.normal)
+        .unwrap_or_else(normal_texture)
+        .sample(uv);
     let local = [
         sample[0] * 2.0 - 1.0,
         sample[1] * 2.0 - 1.0,
@@ -279,6 +329,66 @@ fn emissive_texture() -> &'static TextureImage {
         )))
         .expect("嵌入的 Blender 自发光 PNG 必须可解码")
     })
+}
+
+/// 第8页花瓶基色贴图。
+fn vase_base_texture() -> &'static TextureImage {
+    static IMAGE: LazyLock<TextureImage> = LazyLock::new(|| {
+        TextureImage::from_png(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/antique_vase_base.png"
+        )))
+        .expect("嵌入的花瓶基色 PNG 必须可解码")
+    });
+    &IMAGE
+}
+
+/// 第8页花瓶法线贴图。
+fn vase_normal_texture() -> &'static TextureImage {
+    static IMAGE: LazyLock<TextureImage> = LazyLock::new(|| {
+        TextureImage::from_png(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/antique_vase_normal.png"
+        )))
+        .expect("嵌入的花瓶法线 PNG 必须可解码")
+    });
+    &IMAGE
+}
+
+/// 第8页花瓶 AO 贴图。
+fn vase_ao_texture() -> &'static TextureImage {
+    static IMAGE: LazyLock<TextureImage> = LazyLock::new(|| {
+        TextureImage::from_png(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/antique_vase_ao.png"
+        )))
+        .expect("嵌入的花瓶 AO PNG 必须可解码")
+    });
+    &IMAGE
+}
+
+/// 第8页花瓶粗糙度贴图。
+fn vase_roughness_texture() -> &'static TextureImage {
+    static IMAGE: LazyLock<TextureImage> = LazyLock::new(|| {
+        TextureImage::from_png(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/antique_vase_roughness.png"
+        )))
+        .expect("嵌入的花瓶粗糙度 PNG 必须可解码")
+    });
+    &IMAGE
+}
+
+/// 第8页花瓶金属度贴图。
+fn vase_metallic_texture() -> &'static TextureImage {
+    static IMAGE: LazyLock<TextureImage> = LazyLock::new(|| {
+        TextureImage::from_png(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/antique_vase_metallic.png"
+        )))
+        .expect("嵌入的花瓶金属度 PNG 必须可解码")
+    });
+    &IMAGE
 }
 
 /// Blender 环境光遮蔽贴图；只使用灰度通道。
@@ -408,7 +518,13 @@ mod tests {
     #[test]
     fn normal_map_perturbs_normal_and_keeps_unit_length() {
         let normal = [0.0, 0.0, 1.0];
-        let perturbed = normal_map_normal(normal, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.01, 0.01]);
+        let perturbed = normal_map_normal(
+            normal,
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.01, 0.01],
+            Texture::Pbr,
+        );
         assert_ne!(perturbed, normal);
         assert!((perturbed.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
     }
@@ -427,6 +543,22 @@ mod tests {
         let ground = environment([0., -1., 0.]);
         assert!(sun[0] > ground[0] + 0.5);
         assert!(sun.iter().all(|value| value.is_finite()));
+    }
+
+    #[test]
+    fn vase_pbr_maps_decode() {
+        let maps = vase_pbr_set();
+        for image in [
+            maps.base,
+            maps.normal,
+            maps.ao,
+            maps.roughness,
+            maps.metallic,
+        ] {
+            assert_eq!((image.width, image.height), (1024, 1024));
+            assert!(image.pixels.iter().any(|pixel| *pixel != image.pixels[0]));
+        }
+        assert!(maps.emissive.is_none());
     }
 
     #[test]

@@ -45,7 +45,7 @@ FORBIDDEN_TEXT = [
 ]
 
 CAPTION_PATTERN = re.compile(r"^(图|表)([0-9]+|[A-Z])-([0-9]+) (.+)$")
-EXPECTED_FIGURES = [("1", 1), ("1", 2)] + [("2", index) for index in range(1, 8)]
+EXPECTED_FIGURES = [("1", 1), ("1", 2)] + [("2", index) for index in range(1, 9)]
 EXPECTED_TABLES = [
     ("1", 1),
     ("1", 2),
@@ -59,8 +59,8 @@ EXPECTED_TABLES = [
     ("A", 1),
 ]
 EXPECTED_RESULT_HEADERS = ["对应功能", "运行结果与图名", "结果说明及验证"]
-EXPECTED_FORMULAS = [("3", index) for index in range(1, 13)]
-EXPECTED_REFERENCES = 23
+EXPECTED_FORMULAS = [("3", index) for index in range(1, 16)]
+EXPECTED_REFERENCES = 24
 EXPECTED_LINKS = (
     "https://github.com/LHY0125/graphics-lab",
     "https://github.com/LHY0125/graphics-lab/commits/main/",

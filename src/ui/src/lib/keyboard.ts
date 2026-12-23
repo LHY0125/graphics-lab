@@ -1,4 +1,5 @@
 import type { Command, Field3d, Page, Projection, Snapshot } from "../types";
+import { PAGE_COUNT } from "../config/pages";
 
 /// 输入框聚焦时，数字键和方向键不应触发渲染快捷键。
 export function isEditableTarget(target: EventTarget | null): boolean {
@@ -32,8 +33,14 @@ export function commandForKey(
       value: snapshot ? !snapshot.transform3d.mirror[axis] : true,
     };
   }
-  if (/^[1-7]$/.test(key)) {
-    return { kind: "setPage", page: (Number(key) - 1) as Page };
+  const pageNumber = Number(key);
+  if (
+    key.length === 1 &&
+    Number.isInteger(pageNumber) &&
+    pageNumber >= 1 &&
+    pageNumber <= PAGE_COUNT
+  ) {
+    return { kind: "setPage", page: (pageNumber - 1) as Page };
   }
   if (key === "p" || key === "P") {
     return snapshot ? { kind: "setProjection", projection: nextProjection(snapshot.projection) } : null;

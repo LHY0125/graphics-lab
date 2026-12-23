@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commandForPage, commandLabel, createSceneStore, isStaleFrame } from "./scene";
 import { commandForKey, isEditableTarget } from "../lib/keyboard";
+import { PAGES, PAGE_META } from "../config/pages";
 
 describe("scene command mapping", () => {
   it("maps page numbers to setPage commands", () => {
@@ -10,6 +11,7 @@ describe("scene command mapping", () => {
     expect(commandLabel({ kind: "alignProjection" })).toBe("已对齐投影轴");
     expect(commandLabel({ kind: "setCamera", field: "yaw", value: 0.5 })).toBe("观察相机：yaw");
     expect(commandLabel({ kind: "loadObj", path: "C:/models/crate.obj" })).toBe("加载 OBJ：crate.obj");
+    expect(commandLabel({ kind: "setRay", mode: "pathTracing", ior: 1.5 })).toBe("更新光追参数");
   });
 
   it("saves a PNG through the backend", async () => {
@@ -40,6 +42,12 @@ describe("scene command mapping", () => {
   it("maps numeric keys to pages", () => {
     expect(commandForKey("3", 0)).toEqual({ kind: "setPage", page: 2 });
     expect(commandForKey("7", 3)).toEqual({ kind: "setPage", page: 6 });
+    expect(commandForKey("8", 0)).toEqual({ kind: "setPage", page: 7 });
+  });
+
+  it("exposes the eighth realism page", () => {
+    expect(PAGES).toHaveLength(8);
+    expect(PAGE_META[7].title).toBe("图形真实感");
   });
 
   it("maps page-specific arrow keys to transforms", () => {

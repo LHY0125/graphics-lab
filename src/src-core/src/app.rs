@@ -8,14 +8,17 @@ use crate::model::mesh::Mesh;
 use crate::render::pipeline::Rasterizer;
 use crate::render::raytrace;
 
-use crate::config::{RT_VIEWPORT_HEIGHT, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+use crate::config::{
+    RAYTRACE_DEFAULT_IOR, RAYTRACE_DEFAULT_LIGHT_RADIUS, RAYTRACE_DEFAULT_PATH_DEPTH,
+    RAYTRACE_DEFAULT_SAMPLES, RAYTRACE_DEFAULT_SHADOW_SAMPLES, RAYTRACE_DEFAULT_TRANSMISSION,
+    RAYTRACE_PAGE, RT_VIEWPORT_HEIGHT, VIEWPORT_HEIGHT, VIEWPORT_WIDTH,
+};
 
 const DEFAULT_ANGLE_2D: f64 = 0.48;
 const DEFAULT_PIVOT_2D: [f64; 2] = [210., 240.];
 const DEFAULT_SHEAR_2D: [f64; 2] = [0.24, 0.0];
 const DEFAULT_ROTATION_3D: [f64; 3] = [0.18, -0.52, 0.0];
 const TWO_POINT_ROTATION_3D: [f64; 3] = [0.0, -0.52, 0.0];
-const DEFAULT_RT_SAMPLES: usize = 2;
 const DEFAULT_CAMERA_FOV: f64 = 50.0;
 pub(crate) const CAMERA_YAW_LIMIT: f64 = std::f64::consts::PI;
 pub(crate) const CAMERA_PITCH_LIMIT: f64 = 80.0 * std::f64::consts::PI / 180.0;
@@ -34,9 +37,21 @@ pub enum Projection {
     Orthographic,
 }
 
+/// 第7页光追渲染模式。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RayMode {
+    Whitted,
+    PathTracing,
+}
+
 pub struct App {
     pub(crate) rasterizer: Rasterizer,
     pub(crate) model: Mesh,
+    /// 第8页图形真实感展示使用的独立花瓶模型。
+    pub(crate) vase_model: Mesh,
+    /// 第8页线框阶段使用的稀疏线框笼，坐标已与 vase_model 对齐。
+    pub(crate) vase_wireframe: Mesh,
     pub(crate) sphere: Mesh,
     pub(crate) mode: usize,
     pub(crate) projection: Projection,
@@ -54,6 +69,13 @@ pub struct App {
     pub(crate) rt_image: Option<Vec<u32>>,
     pub(crate) rt_stats: Option<raytrace::Stats>,
     pub(crate) rt_samples: usize,
+    pub(crate) rt_mode: RayMode,
+    pub(crate) rt_refraction: bool,
+    pub(crate) rt_ior: f64,
+    pub(crate) rt_transmission: f64,
+    pub(crate) rt_light_radius: f64,
+    pub(crate) rt_shadow_samples: usize,
+    pub(crate) rt_path_depth: usize,
     // 二维变换：旋转角、变换中心、平移、缩放、错切与镜像。
     pub(crate) angle: f64,
     pub(crate) pivot: [f64; 2],
@@ -77,7 +99,7 @@ pub struct App {
 
 impl App {
     /// 创建渲染状态：加载内嵌 Blender 模型，建立固定光栅化器，
-    /// 并写入七页演示的默认相机、变换和光追参数。
+    /// 并写入八页演示的默认相机、变换和光追参数。
     pub fn new() -> Self {
         Self {
             rasterizer: Rasterizer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
@@ -87,6 +109,17 @@ impl App {
             )))
             .expect("嵌入的 Blender OBJ 必须有效")
             .normalized(),
+            vase_model: Mesh::from_obj(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/antique_vase.obj"
+            )))
+            .expect("嵌入的 Poly Haven 花瓶 OBJ 必须有效")
+            .normalized(),
+            vase_wireframe: Mesh::from_obj(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/antique_vase_wireframe.obj"
+            )))
+            .expect("嵌入的花瓶线框 OBJ 必须有效"),
             sphere: Mesh::sphere(40, 24),
             mode: 0,
             projection: Projection::OnePoint,
@@ -101,7 +134,14 @@ impl App {
             rt_reflections: true,
             rt_image: None,
             rt_stats: None,
-            rt_samples: DEFAULT_RT_SAMPLES,
+            rt_samples: RAYTRACE_DEFAULT_SAMPLES,
+            rt_mode: RayMode::Whitted,
+            rt_refraction: false,
+            rt_ior: RAYTRACE_DEFAULT_IOR,
+            rt_transmission: RAYTRACE_DEFAULT_TRANSMISSION,
+            rt_light_radius: RAYTRACE_DEFAULT_LIGHT_RADIUS,
+            rt_shadow_samples: RAYTRACE_DEFAULT_SHADOW_SAMPLES,
+            rt_path_depth: RAYTRACE_DEFAULT_PATH_DEPTH,
             angle: DEFAULT_ANGLE_2D,
             pivot: DEFAULT_PIVOT_2D,
             shift: [0., 0.],
@@ -121,14 +161,20 @@ impl App {
 
     /// F7 首次进入或参数变化后重算光追缓存，避免重复追踪同一张图。
     pub(crate) fn ensure_raytrace(&mut self) {
-        if self.mode == 6 && self.rt_image.is_none() {
-            let (image, stats) = raytrace::render(
-                VIEWPORT_WIDTH,
-                RT_VIEWPORT_HEIGHT,
-                self.rt_shadows,
-                self.rt_reflections,
-                self.rt_samples,
-            );
+        if self.mode == RAYTRACE_PAGE && self.rt_image.is_none() {
+            let settings = raytrace::RenderSettings {
+                mode: self.rt_mode,
+                shadows: self.rt_shadows,
+                reflections: self.rt_reflections,
+                samples: self.rt_samples,
+                refraction: self.rt_refraction,
+                ior: self.rt_ior,
+                transmission: self.rt_transmission,
+                light_radius: self.rt_light_radius,
+                shadow_samples: self.rt_shadow_samples,
+                path_depth: self.rt_path_depth,
+            };
+            let (image, stats) = raytrace::render(VIEWPORT_WIDTH, RT_VIEWPORT_HEIGHT, settings);
             self.rt_image = Some(image);
             self.rt_stats = Some(stats);
         }
@@ -246,7 +292,14 @@ impl App {
                 self.rt_reflections = true;
                 self.rt_image = None;
                 self.rt_stats = None;
-                self.rt_samples = DEFAULT_RT_SAMPLES;
+                self.rt_samples = RAYTRACE_DEFAULT_SAMPLES;
+                self.rt_mode = RayMode::Whitted;
+                self.rt_refraction = false;
+                self.rt_ior = RAYTRACE_DEFAULT_IOR;
+                self.rt_transmission = RAYTRACE_DEFAULT_TRANSMISSION;
+                self.rt_light_radius = RAYTRACE_DEFAULT_LIGHT_RADIUS;
+                self.rt_shadow_samples = RAYTRACE_DEFAULT_SHADOW_SAMPLES;
+                self.rt_path_depth = RAYTRACE_DEFAULT_PATH_DEPTH;
             }
             _ => {}
         }
@@ -340,7 +393,7 @@ mod tests {
     fn every_demonstration_page_renders_a_nonblank_image() {
         let mut app = App::new();
         app.rt_samples = 1;
-        for mode in 0..7 {
+        for mode in 0..crate::config::PAGE_COUNT {
             app.mode = mode;
             let canvas = scene::render_viewport(&mut app, mode);
             assert!(canvas.pixels.iter().any(|&p| p != scene::COLOR_BG));
@@ -521,6 +574,13 @@ mod tests {
         app.rt_shadows = false;
         app.rt_reflections = false;
         app.rt_samples = 4;
+        app.rt_mode = RayMode::PathTracing;
+        app.rt_refraction = true;
+        app.rt_ior = 1.8;
+        app.rt_transmission = 0.6;
+        app.rt_light_radius = 0.4;
+        app.rt_shadow_samples = 8;
+        app.rt_path_depth = 6;
         app.rt_image = Some(vec![1]);
         app.rt_stats = Some(raytrace::Stats {
             rays: 3,
@@ -530,7 +590,14 @@ mod tests {
         assert_eq!(app.mode, 6);
         assert!(app.rt_shadows);
         assert!(app.rt_reflections);
-        assert_eq!(app.rt_samples, DEFAULT_RT_SAMPLES);
+        assert_eq!(app.rt_samples, RAYTRACE_DEFAULT_SAMPLES);
+        assert_eq!(app.rt_mode, RayMode::Whitted);
+        assert!(!app.rt_refraction);
+        assert_eq!(app.rt_ior, RAYTRACE_DEFAULT_IOR);
+        assert_eq!(app.rt_transmission, RAYTRACE_DEFAULT_TRANSMISSION);
+        assert_eq!(app.rt_light_radius, RAYTRACE_DEFAULT_LIGHT_RADIUS);
+        assert_eq!(app.rt_shadow_samples, RAYTRACE_DEFAULT_SHADOW_SAMPLES);
+        assert_eq!(app.rt_path_depth, RAYTRACE_DEFAULT_PATH_DEPTH);
         assert!(app.rt_image.is_none());
         assert!(app.rt_stats.is_none());
     }

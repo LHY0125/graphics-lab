@@ -1,4 +1,4 @@
-"""从当前七页 --shot 视口 PPM 生成 golden 基线。
+"""从当前八页 --shot 视口 PPM 生成 golden 基线。
 
 用法：
     python docs/qa/make_golden.py --source target/phase6-shot --out docs/qa/golden --viewport
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-# 旧七页 1440×960 全画面中的视口物理矩形（左、上、宽、高）。
+# 旧版 1440×960 全画面中的视口物理矩形（左、上、宽、高）。
 CROPS = {
     "primitives": (48, 126, 1005, 726),
     "transforms": (48, 126, 1005, 726),
@@ -21,6 +21,7 @@ CROPS = {
     "lighting": (48, 126, 1005, 726),
     "textures": (48, 126, 1005, 726),
     "raytrace": (48, 126, 1005, 717),
+    "overview": (48, 126, 1005, 726),
 }
 
 

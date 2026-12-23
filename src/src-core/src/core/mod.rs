@@ -14,6 +14,12 @@ use crate::app::{
     App, CAMERA_DISTANCE_MAX, CAMERA_DISTANCE_MIN, CAMERA_FOV_MAX, CAMERA_FOV_MIN,
     CAMERA_PITCH_LIMIT, CAMERA_YAW_LIMIT,
 };
+use crate::config::{
+    PAGE_COUNT, RAYTRACE_IOR_MAX, RAYTRACE_IOR_MIN, RAYTRACE_LIGHT_RADIUS_MAX,
+    RAYTRACE_LIGHT_RADIUS_MIN, RAYTRACE_PAGE, RAYTRACE_PATH_DEPTH_MAX, RAYTRACE_PATH_DEPTH_MIN,
+    RAYTRACE_SAMPLES_MAX, RAYTRACE_SAMPLES_MIN, RAYTRACE_SHADOW_SAMPLES_MAX,
+    RAYTRACE_SHADOW_SAMPLES_MIN, RAYTRACE_TRANSMISSION_MAX, RAYTRACE_TRANSMISSION_MIN,
+};
 use crate::scene;
 
 /// Rust 侧唯一状态源；所有页面、变换和渲染缓存都在这里。
@@ -37,7 +43,7 @@ impl CoreSession {
 
     pub fn snapshot(&self) -> Snapshot {
         let app = &self.app;
-        let stats = if app.mode == 6 {
+        let stats = if app.mode == RAYTRACE_PAGE {
             app.rt_stats
                 .map(|stats| Stats {
                     rays: stats.rays,
@@ -81,6 +87,13 @@ impl CoreSession {
                 shear: app.shear3,
             },
             ray_samples: app.rt_samples,
+            ray_mode: app.rt_mode,
+            ray_refraction: app.rt_refraction,
+            ray_ior: app.rt_ior,
+            ray_transmission: app.rt_transmission,
+            ray_light_radius: app.rt_light_radius,
+            ray_shadow_samples: app.rt_shadow_samples,
+            ray_path_depth: app.rt_path_depth,
             stats,
         }
     }
@@ -90,7 +103,7 @@ impl CoreSession {
         match command {
             Command::Noop => {}
             Command::SetPage { page } => {
-                if page > 6 {
+                if page as usize >= PAGE_COUNT {
                     return Err(format!("页面编号无效: {page}"));
                 }
                 self.app.set_mode(page as usize);
@@ -126,10 +139,12 @@ impl CoreSession {
                 Flag::Shadows => {
                     self.app.rt_shadows = value;
                     self.app.rt_image = None;
+                    self.app.rt_stats = None;
                 }
                 Flag::Reflections => {
                     self.app.rt_reflections = value;
                     self.app.rt_image = None;
+                    self.app.rt_stats = None;
                 }
             },
             Command::Nudge2d { field, delta } => {
@@ -236,19 +251,65 @@ impl CoreSession {
                 shadows,
                 reflections,
                 samples,
+                mode,
+                refraction,
+                ior,
+                transmission,
+                light_radius,
+                shadow_samples,
+                path_depth,
             } => {
+                if let Some(value) = ior {
+                    if !value.is_finite() {
+                        return Err("光追折射率必须是有限数".to_string());
+                    }
+                }
+                if let Some(value) = transmission {
+                    if !value.is_finite() {
+                        return Err("光追透射率必须是有限数".to_string());
+                    }
+                }
+                if let Some(value) = light_radius {
+                    if !value.is_finite() {
+                        return Err("光源半径必须是有限数".to_string());
+                    }
+                }
                 if let Some(value) = shadows {
                     self.app.rt_shadows = value;
-                    self.app.rt_image = None;
                 }
                 if let Some(value) = reflections {
                     self.app.rt_reflections = value;
-                    self.app.rt_image = None;
                 }
                 if let Some(value) = samples {
-                    self.app.rt_samples = value.clamp(1, 4);
-                    self.app.rt_image = None;
+                    self.app.rt_samples = value.clamp(RAYTRACE_SAMPLES_MIN, RAYTRACE_SAMPLES_MAX);
                 }
+                if let Some(value) = mode {
+                    self.app.rt_mode = value;
+                }
+                if let Some(value) = refraction {
+                    self.app.rt_refraction = value;
+                }
+                if let Some(value) = ior {
+                    self.app.rt_ior = value.clamp(RAYTRACE_IOR_MIN, RAYTRACE_IOR_MAX);
+                }
+                if let Some(value) = transmission {
+                    self.app.rt_transmission =
+                        value.clamp(RAYTRACE_TRANSMISSION_MIN, RAYTRACE_TRANSMISSION_MAX);
+                }
+                if let Some(value) = light_radius {
+                    self.app.rt_light_radius =
+                        value.clamp(RAYTRACE_LIGHT_RADIUS_MIN, RAYTRACE_LIGHT_RADIUS_MAX);
+                }
+                if let Some(value) = shadow_samples {
+                    self.app.rt_shadow_samples =
+                        value.clamp(RAYTRACE_SHADOW_SAMPLES_MIN, RAYTRACE_SHADOW_SAMPLES_MAX);
+                }
+                if let Some(value) = path_depth {
+                    self.app.rt_path_depth =
+                        value.clamp(RAYTRACE_PATH_DEPTH_MIN, RAYTRACE_PATH_DEPTH_MAX);
+                }
+                self.app.rt_image = None;
+                self.app.rt_stats = None;
             }
             Command::LoadObj { path } => {
                 let source = std::fs::read_to_string(&path)
@@ -295,5 +356,71 @@ impl CoreSession {
 impl Default for CoreSession {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::RayMode;
+    use crate::config::RAYTRACE_DEFAULT_IOR;
+    use crate::render::raytrace;
+
+    #[test]
+    fn set_ray_applies_extended_parameters_and_invalidates_cache() {
+        let mut session = CoreSession::new();
+        session.app.rt_image = Some(vec![1]);
+        session.app.rt_stats = Some(raytrace::Stats {
+            rays: 1,
+            milliseconds: 1.0,
+        });
+        let snapshot = session
+            .dispatch(Command::SetRay {
+                shadows: Some(false),
+                reflections: Some(false),
+                samples: Some(99),
+                mode: Some(RayMode::PathTracing),
+                refraction: Some(true),
+                ior: Some(1.7),
+                transmission: Some(1.5),
+                light_radius: Some(2.0),
+                shadow_samples: Some(99),
+                path_depth: Some(99),
+            })
+            .expect("有效光追参数应可应用");
+        assert!(!snapshot.flags.shadows);
+        assert!(!snapshot.flags.reflections);
+        assert_eq!(snapshot.ray_samples, RAYTRACE_SAMPLES_MAX);
+        assert_eq!(snapshot.ray_mode, RayMode::PathTracing);
+        assert!(snapshot.ray_refraction);
+        assert_eq!(snapshot.ray_ior, 1.7);
+        assert_eq!(snapshot.ray_transmission, RAYTRACE_TRANSMISSION_MAX);
+        assert_eq!(snapshot.ray_light_radius, RAYTRACE_LIGHT_RADIUS_MAX);
+        assert_eq!(snapshot.ray_shadow_samples, RAYTRACE_SHADOW_SAMPLES_MAX);
+        assert_eq!(snapshot.ray_path_depth, RAYTRACE_PATH_DEPTH_MAX);
+        assert!(session.app.rt_image.is_none());
+        assert!(session.app.rt_stats.is_none());
+    }
+
+    #[test]
+    fn set_ray_rejects_non_finite_values() {
+        let mut session = CoreSession::new();
+        let error = session
+            .dispatch(Command::SetRay {
+                shadows: None,
+                reflections: None,
+                samples: None,
+                mode: None,
+                refraction: None,
+                ior: Some(f64::NAN),
+                transmission: None,
+                light_radius: None,
+                shadow_samples: None,
+                path_depth: None,
+            })
+            .unwrap_err();
+        assert!(error.contains("折射率"));
+        assert_eq!(session.snapshot().ray_ior, RAYTRACE_DEFAULT_IOR);
+        assert_eq!(session.snapshot().ray_mode, RayMode::Whitted);
     }
 }

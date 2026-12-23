@@ -504,8 +504,8 @@ mod tests {
     fn line_offscreen_is_clipped_and_bounded() {
         let mut c = Canvas::new(20, 10);
         c.line([-1_000_000, 0], [1_000_000, 0], 5);
-        for x in 0..20 {
-            assert_eq!(c.pixels[x], 5);
+        for pixel in c.pixels.iter().take(20) {
+            assert_eq!(*pixel, 5);
         }
         assert_eq!(count(&c, 5), 20);
 

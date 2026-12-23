@@ -4,7 +4,7 @@ use graphics_lab_core::app::App;
 use graphics_lab_core::config::SHOT_PAGES;
 use graphics_lab_core::scene;
 
-/// 无窗口回归模式：输出七页视口 PPM，供算法回归与像素基线比较。
+/// 无窗口回归模式：输出八页视口 PPM，供算法回归与像素基线比较。
 fn shoot(out_dir: &Path) {
     std::fs::create_dir_all(out_dir).expect("无法创建输出目录");
     let mut app = App::new();
