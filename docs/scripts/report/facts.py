@@ -131,6 +131,7 @@ def build_facts() -> dict:
     dec08 = _session_group(sessions, dt.date(2026, 12, 8), dt.date(2026, 12, 8))
     dec14_15 = _session_group(sessions, dt.date(2026, 12, 14), dt.date(2026, 12, 15))
     dec19 = _session_group(sessions, dt.date(2026, 12, 19), dt.date(2026, 12, 19))
+    dec23 = _session_group(sessions, dt.date(2026, 12, 23), dt.date(2026, 12, 23))
 
     stage_rows = [
         {
@@ -193,6 +194,19 @@ def build_facts() -> dict:
             "hours": dec19,
             "hours_text": _format_hours(dec19, 1),
         },
+        {
+            "period": "2026-12-23",
+            "task": "算法注释补充与第8页图形真实感扩展",
+            "work": (
+                "先补充核心算法实现思路注释；再按教师追加要求在原有七页之外新增图形"
+                "真实感串联页：引入 Poly Haven CC0 花瓶模型并预处理 OBJ/线框笼/PBR 贴图，"
+                "用同一模型与相机展示线框、Phong 着色、PBR 纹理和地面投影阴影四阶段；"
+                "接入页签、标签、面板、快捷键与八页 golden 回归。"
+            ),
+            "evidence": "提交5c049e2、16d4018、图2-8、8-overview.png、overview golden",
+            "hours": dec23,
+            "hours_text": _format_hours(dec23, 1),
+        },
     ]
 
     # 阶段显示值之和用于封面、5.1 合计与第六章引用，统一显示口径。
@@ -220,17 +234,28 @@ def build_facts() -> dict:
         {
             "name": "Tauri 桌面外壳与 Vue 界面",
             "work": (
-                "实现 Tauri 命令与 RGBA 帧通道、保存 PNG、Vue 七页面板、状态 store、"
+                "实现 Tauri 命令与 RGBA 帧通道、保存 PNG、Vue 八页面板、状态 store、"
                 "快捷键和真实界面截图。"
             ),
             "files": "src/src-tauri/src/lib.rs；src/ui/src/**",
             "hours": _format_hours(dec14_15, 2),
-            "evidence": "图1-1、图2-1—图2-7、代码9",
+            "evidence": "图1-1、图2-1—图2-8、代码9",
+        },
+        {
+            "name": "第8页图形真实感综合展示（含同日算法注释）",
+            "work": (
+                "补充核心算法注释；引入 Poly Haven Antique Ceramic Vase 01（CC0）并"
+                "预处理；实现同一花瓶、同一相机四阶段渲染，加入页签、标签、知识链路"
+                "说明与回归。"
+            ),
+            "files": "assets/antique_vase*；assets/blender/prepare_vase.py；scene/overview.rs；OverviewPanel.vue；app/几何/渲染注释",
+            "hours": _format_hours(dec23, 2),
+            "evidence": "图2-8、8-overview.png、golden/overview.png、提交5c049e2、16d4018",
         },
         {
             "name": "文档、测试与发布验证",
             "work": (
-                "编写代码统计与报告生成脚本、运行 Rust/前端测试和七页 golden 回归，"
+                "编写代码统计与报告生成脚本、运行 Rust/前端测试和八页 golden 回归，"
                 "配置 CI/release 并生成提交材料。"
             ),
             "files": "docs/scripts/**；docs/qa/**；.github/workflows/*.yml",

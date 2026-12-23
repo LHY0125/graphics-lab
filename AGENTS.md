@@ -15,7 +15,7 @@
 - **`feature/tauri-vue-ui` 是本次迁移的开发分支，其内容已合并到 `main` 并删除。**
   旧 `minifb` 位图窗口只存在于历史提交，不是当前实现；不要恢复 `minifb`、旧 `ui::pages`
   或字体图集。
-- 七页报告截图和最终报告已按新版九章模板生成；报告构建使用 `docs/assets/tauri/` 的真实界面截图。
+- 八页报告截图和最终报告已按新版九章模板生成；报告构建使用 `docs/assets/tauri/` 的真实界面截图。
 
 ## Architecture & Data Flow
 
@@ -35,7 +35,9 @@ Vue PageTabs / Panel / keyboard
 
 - **Rust 是唯一状态源**：页面、投影、二维/三维变换、裁剪算法、消隐开关和光追缓存都在
   `App`/`CoreSession`；Vue 只保存用于控件的 `Snapshot`，不复制矩阵或算法参数。
-- 页面 ID 为 `0..=6`，界面标签为 `1..=7`；`App::mode` 与 `Snapshot.page` 使用 0 基。
+- 页面 ID 为 `0..=7`，界面标签为 `1..=8`；`App::mode` 与 `Snapshot.page` 使用 0 基。
+- 第8页为教师追加的固定图形真实感四阶段展示：同一 Poly Haven CC0 花瓶模型、同一相机，
+  依次展示线框、Phong 着色、PBR 纹理与地面投影阴影。
 - `Command` 是 `kind` 标记的 camelCase JSON；当前有 SetPage、SetFlag、Set2d/3d、
   SetMirror2d/3d、SetRay、SetCamera、LoadObj、ResetPage、AlignProjection 等变体；
   ResetPage 只重置当前页。
@@ -63,16 +65,16 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 | `src/src-core/src/app.rs` | `App` 渲染状态、投影、二维/三维变换、光追缓存 |
 | `src/src-core/src/config.rs` | 逻辑画布、视口、面板、光追尺寸、`SHOT_PAGES` |
 | `src/src-core/src/core/` | `CoreSession`、`Command`、`Snapshot`、`Frame`、`RenderResult`、统计 |
-| `src/src-core/src/scene/` | 七页视口：图元、变换、裁剪、模型、光照、纹理、光追 |
+| `src/src-core/src/scene/` | 八页视口：图元、变换、裁剪、模型、光照、纹理、光追、真实感 |
 | `src/src-core/src/render/` | `canvas`、`pipeline`、`shade`、`texture`、`raytrace` |
 | `src/src-core/src/geometry/` | `geom2d`（裁剪/仿射）、`geom3d`（矩阵/LookAt/投影） |
 | `src/src-core/src/model/` | OBJ 解析、属性补全、程序化球体 |
-| `src/src-core/src/bin/shot.rs` | `graphics-lab-shot --shot` 七页视口 PPM 回归 |
+| `src/src-core/src/bin/shot.rs` | `graphics-lab-shot --shot` 八页视口 PPM 回归 |
 | `src/src-tauri/` | Tauri 2 命令、Channel、保存对话框、窗口配置与 NSIS 打包 |
-| `src/ui/` | Vue 3 界面、store、组件、七个页面面板、Vitest |
+| `src/ui/` | Vue 3 界面、store、组件、八个页面面板、Vitest |
 | `assets/` | Blender OBJ/贴图、图标、资产生成脚本 |
 | `docs/qa/` | golden 基线、shot 比较/生成脚本、真实 UI 截图脚本 |
-| `docs/assets/tauri/` | 七页真实 Tauri + Vue 截图；报告与 README 的唯一截图源 |
+| `docs/assets/tauri/` | 八页真实 Tauri + Vue 截图；报告与 README 的唯一截图源 |
 | `docs/assets/report/` | 报告流程图 `.drawio` 与用户导出的 `.drawio.svg` |
 | `docs/scripts/report/` | 新版报告正文、Word 构建、代码块、OMML 公式、PDF 导出 |
 | `docs/scripts/count_code.py` | Rust 端与前端 GUI 端有效代码行统计 |
@@ -84,7 +86,7 @@ src/ui (Vue) → src-tauri → core → scene → render/geometry/model
 所有 `pnpm` 命令从 `src/` 执行；`cargo` 命令从仓库根执行。
 
 ```powershell
-# Rust 核心测试：69 项
+# Rust 核心测试：73 项
 cargo test -p graphics-lab-core
 
 # 格式、静态检查、Tauri 编译检查
@@ -92,7 +94,7 @@ cargo fmt --all --check
 cargo clippy -p graphics-lab-core --all-targets -- -D warnings
 cargo check -p graphics-lab-tauri
 
-# 前端测试（7 项）与类型检查/构建
+# 前端测试（8 项）与类型检查/构建
 cd src
 pnpm --dir ui run test:unit
 pnpm --dir ui build
@@ -106,7 +108,7 @@ pnpm tauri dev
 pnpm tauri build
 pnpm tauri build --no-bundle
 
-# 七页视口 PPM 回归
+# 八页视口 PPM 回归
 cd ..
 cargo run -p graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir target/phase6-shot
 python docs/qa/compare_shot.py --current target/phase6-shot --viewport
@@ -148,7 +150,7 @@ python docs/build_report.py
 - Canvas 只调用 `putImageData`，禁止 `lineTo`/`arc`/`fill`/`stroke` 画必做内容。
 - 颜色、间距、圆角集中在 `src/ui/src/styles/tokens.css`；页面元数据和快捷键提示在
   `src/ui/src/config/pages.ts`。
-- 组件在 `src/ui/src/components/`，七页面板在 `src/ui/src/pages/`；store 在
+- 组件在 `src/ui/src/components/`，八页面板在 `src/ui/src/pages/`；store 在
   `src/ui/src/stores/scene.ts`。
 - 键盘映射集中在 `src/ui/src/lib/keyboard.ts`；输入框/textarea/select/
   contenteditable 聚焦时禁用全局快捷键。
@@ -175,7 +177,7 @@ python docs/build_report.py
 | `src/ui/src/lib/backend.ts` | Tauri Channel 与 PNG 保存封装 |
 | `src/ui/src/lib/keyboard.ts` | 数字键、P、Shift 组合、2D/3D 变换键映射 |
 | `docs/qa/compare_shot.py` | 视口 golden 逐字节比较 |
-| `docs/qa/capture_ui.mjs` | 真实 WebView2 七页截图 |
+| `docs/qa/capture_ui.mjs` | 真实 WebView2 八页截图 |
 | `docs/scripts/report/export.py` | Word COM、SVG 替换、页码更新、PDF 导出与结构校验 |
 | `docs/scripts/report/code_blocks.py` | 第三章关键代码的 Rust 语法着色 |
 | `docs/scripts/report/omml.py` | Word OMML 公式片段 |
@@ -202,16 +204,16 @@ python docs/build_report.py
 
 ## Testing & QA
 
-- **Rust**：`cargo test -p graphics-lab-core`，当前 **69 项**内联单元测试。
+- **Rust**：`cargo test -p graphics-lab-core`，当前 **73 项**内联单元测试。
   覆盖矩阵/裁剪/光栅化/OBJ/着色/纹理/光追/场景/PNG 写盘。
-- **Vue**：`pnpm --dir ui run test:unit`，当前 **7 项**；覆盖命令映射、旧帧丢弃、
+- **Vue**：`pnpm --dir ui run test:unit`，当前 **8 项**；覆盖命令映射、旧帧丢弃、
   快捷键、输入框保护和 PNG 保存调用。
 - **静态检查**：`cargo fmt --all --check`、`cargo clippy -p graphics-lab-core --all-targets -- -D warnings`、
   `cargo check -p graphics-lab-tauri`、`pnpm --dir ui build`。
-- **算法回归**：`--shot` 七页与 `docs/qa/golden/` 逐字节比较，无容差。
+- **算法回归**：`--shot` 八页与 `docs/qa/golden/` 逐字节比较，无容差。
   `compare_shot.py` 读取 PNG RGB 原始字节，不读取 `golden.sha256`；有意改画面时用
   `make_golden.py --viewport` 更新基线并提交。
-- **真实 UI**：启动 Tauri 窗口，检查七页、面板、保存对话框；CDP 截图需要
+- **真实 UI**：启动 Tauri 窗口，检查八页、面板、保存对话框；CDP 截图需要
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`，
   输出到 `docs/assets/tauri/`（可用 `CDP_ENDPOINT`、`CAPTURE_OUT`）。
 - **报告**：`python docs/build_report.py`；读取新版模板，通过 Word COM 替换 SVG、更新页码、
@@ -220,12 +222,12 @@ python docs/build_report.py
   `content.py` 写九章正文/表格/图注 → `export.py` 通过 Word COM 替换 SVG、更新页码并导出 PDF；
   `facts.py` 按 Git 密集开发段（间隔>3h 断开、单提交段按 1h）计算工时，`count_code.py`
   统计有效代码行，`omml.py` 生成 Word 公式对象；旧版报告材料已归档。
-- **报告图片**：七页 UI 图来自 `docs/assets/tauri/`；流程图只用
+- **报告图片**：八页 UI 图来自 `docs/assets/tauri/`；流程图只用
   `docs/assets/report/*.drawio.svg`，不要手改导出 SVG，`.drawio` 源文件由用户用
   draw.io 重新导出。
 - **CI**：`.github/workflows/ci.yml` 在 GitHub Actions 的 `windows-latest` 上使用
   GNU Rust 工具链和 MSYS2 MinGW，执行前端单测/构建、核心测试、库 Clippy、Tauri
-  编译检查和七页 golden 对比。
+  编译检查和八页 golden 对比。
 - **发布**：推送 `v*` tag（或手动触发）运行 `.github/workflows/release.yml`；
   使用 GNU Rust + NSIS 编译 release，上传 NSIS 安装包和可执行文件到 GitHub Release。
 - **无覆盖率门禁**：不要编造覆盖率或“已自动测试”的结论；Tauri IPC、保存对话框和

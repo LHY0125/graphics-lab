@@ -57,12 +57,13 @@ def build_content(report: ReportBuilder) -> None:
         "图形API、游戏引擎或GPU渲染管线。"
     )
     report.body(
-        "程序以七个可交互页面组织任务书要求：第1页图元光栅化，第2页二维变换，"
+        "程序以七个可交互页面组织任务书14项要求：第1页图元光栅化，第2页二维变换，"
         "第3页直线裁剪，第4页三维模型与消隐，第5页光照与着色，第6页纹理映射，"
-        "第7页光线跟踪与阴影。七页均可通过页签或数字键切换；第2、3、4页可在右侧面板"
-        "调整参数，第7页可调整阴影、反射与采样数，参数变化后由Rust重新渲染；第1、5、6页"
-        "为固定对照展示。功能清单见表1-1，证据编号指向第二章运行结果图、第三章"
-        "关键代码或正文算法说明。"
+        "第7页光线跟踪与阴影。按教师追加要求新增第8页图形真实感串联：同一花瓶模型按"
+        "线框、Phong着色、PBR纹理和地面投影阴影四阶段并列展示。八页均可通过页签或"
+        "数字键1—8切换；第2、3、4页可在右侧面板调整参数，第7页可调整阴影、反射与"
+        "采样数，参数变化后由Rust重新渲染；第1、5、6页和第8页为展示页。功能清单见表1-1，"
+        "证据编号指向第二章运行结果图、第三章关键代码或正文算法说明。"
     )
     report.add_table(
         "表1-1 任务目标与功能清单",
@@ -82,6 +83,7 @@ def build_content(report: ReportBuilder) -> None:
             ["12", "纹理映射（颜色纹理、几何纹理、环境纹理）", "程序化纹理与PNG纹理采样", "自编（Rust CPU）", "已完成", "图2-6、图2-4、代码6、代码7"],
             ["13", "光线跟踪", "球/平面求交与递归反射", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
             ["14", "阴影", "阴影射线与偏移", "自编（Rust CPU）", "已完成", "图2-7、代码8"],
+            ["追加", "图形真实感串联展示（教师追加）", "同一模型四阶段：线框、光照、纹理、阴影", "自编（Rust CPU）", "已完成", "图2-8、第8页面板"],
         ],
         [0.9, 3.0, 3.2, 3.5, 2.0, 3.4],
         center_columns={0, 3, 4, 5},
@@ -115,20 +117,20 @@ def build_content(report: ReportBuilder) -> None:
             ["Rust核心库（src/src-core）", "保存唯一状态；实现几何、场景、光栅化、着色、纹理、光追和离线回归", "app.rs、config.rs、core/、geometry/、model/、render/、scene/、bin/shot.rs"],
             ["Tauri桌面外壳（src/src-tauri）", "提供命令入口、后台渲染线程、RGBA帧Channel、保存对话框和图标资源", "src/lib.rs、src/main.rs、tauri.conf.json、build.rs"],
             ["Vue 3界面（src/ui）", "渲染页签、参数滑杆、开关、状态栏与快捷键，显示Rust帧缓冲", "App.vue、components/、pages/、stores/scene.ts、lib/backend.ts、lib/keyboard.ts、styles/"],
-            ["Blender资源脚本（assets）", "生成并导出内嵌OBJ模型与基色、法线、AO、粗糙度、金属度、自发光PNG贴图", "assets/blender/make_model.py、blender_model.obj、blender_model_*.png"],
+            ["Blender资源脚本（assets）", "原有第4页科技箱体及第8页花瓶的OBJ、线框笼、PBR PNG贴图与导出脚本", "assets/blender/make_model.py、prepare_vase.py、blender_model.*、antique_vase*"],
         ],
         [3.8, 4.6, 7.6],
     )
     report.body(
         "操作系统与运行环境：Windows 10/11（x64），运行Tauri应用需要WebView2运行时；"
-        "开发与验证机使用Windows 11，界面在125%缩放下捕获为1800×1200像素，"
+        "开发与验证机使用Windows 11，界面捕获为1800×1200像素，"
         "对应程序1440×960逻辑窗口。"
     )
     report.body(
         "编程语言与开发工具：Rust 1.100.1（stable-x86_64-pc-windows-gnu，Cargo 1.100.1）、"
         "Tauri 2.13.1、Node.js 24.24.0、pnpm 12.29.0（仓库与CI锁定，本机CLI为12.30.1）、"
         "Vue 3.5.47、TypeScript 5.9.3、Vite 8.4.3、Vitest 5.1.2；模型与贴图由Blender 5.3"
-        "离线生成。"
+        "离线生成/处理；第8页原始花瓶为Poly Haven的Antique Ceramic Vase 01（CC0）。"
     )
     report.body(
         "第三方依赖：Rust侧直接依赖serde、png、tauri、tauri-plugin-dialog和构建依赖"
@@ -138,7 +140,7 @@ def build_content(report: ReportBuilder) -> None:
         "版本、许可证和未修改源码的说明见7.2。"
     )
     report.body(
-        "编译与运行步骤：在仓库根目录执行cargo test -p graphics-lab-core运行69项Rust"
+        "编译与运行步骤：在仓库根目录执行cargo test -p graphics-lab-core运行73项Rust"
         "单元测试，执行cargo clippy -p graphics-lab-core --all-targets -- -D warnings"
         "与cargo fmt --all --check做静态检查；进入src目录执行pnpm install安装前端依赖，"
         "执行pnpm --dir ui build构建前端资源，再在仓库根目录执行cargo check -p "
@@ -147,7 +149,7 @@ def build_content(report: ReportBuilder) -> None:
         "windres在PATH中；由于仓库路径含中文，还需把CARGO_TARGET_DIR设为纯ASCII路径，"
         "例如用户目录下的graphics-lab-target。离线回归可在仓库根目录执行cargo run -p "
         "graphics-lab-core --bin graphics-lab-shot --release -- --shot --out-dir "
-        "target/phase6-shot，生成七页视口PPM并执行python docs/qa/compare_shot.py --current "
+        "target/phase6-shot，生成八页视口PPM并执行python docs/qa/compare_shot.py --current "
         "target/phase6-shot --viewport与golden基线比较。"
     )
     report.body_with_link(
@@ -157,18 +159,18 @@ def build_content(report: ReportBuilder) -> None:
         "（GitHub），包含本项目源码、测试、CI配置和版本发布记录。",
     )
     report.body(
-        "测试与验证概况：Rust核心库包含69项单元测试，覆盖矩阵复合、两种裁剪、"
+        "测试与验证概况：Rust核心库包含73项单元测试，覆盖矩阵复合、两种裁剪、"
         "图元边界、OBJ解析、法线补全、透视校正、镜像剔除、共享边、光照/纹理分支、"
-        "光追求交、PNG写盘和确定性渲染；Vue侧包含7项Vitest测试，覆盖页面命令、"
-        "PNG保存调用、旧帧丢弃、数字键与变换快捷键、输入框聚焦保护。另用七页"
-        "视口PPM做逐字节golden回归，报告中的七页截图来自最终Tauri+Vue界面。"
+        "光追求交、花瓶四阶段渲染、PNG写盘和确定性渲染；Vue侧包含8项Vitest测试，"
+        "覆盖页面命令、PNG保存调用、旧帧丢弃、数字键1—8与变换快捷键、输入框聚焦保护。"
+        "另用八页视口PPM做逐字节golden回归，报告中的八页截图来自最终Tauri+Vue界面。"
     )
 
     # =========================== 二、程序结果展示 ===========================
 
     report.heading("二、程序结果展示", 1)
     report.body(
-        "本章按表1-1的功能清单展示最终程序的七页运行结果，逐项汇总于表2-1。截图均由"
+        "本章按表1-1的功能清单展示最终程序的八页运行结果，逐项汇总于表2-1。截图均由"
         "运行中的Tauri 2 + Vue 3窗口通过WebView2 CDP捕获，来源为当前提交的最终程序；"
         "每行分别给出对应功能、截图图名、运行条件、结果说明及验证方法，不以截图代替"
         "算法说明。"
@@ -264,6 +266,20 @@ def build_content(report: ReportBuilder) -> None:
                 "渲染，截图显示完整Tauri+Vue界面；当前“重新渲染”按钮未绑定重算命令。验证："
                 "shadows_and_reflections_change_the_image确认开关改变画面；"
                 "render_is_deterministic确认同参数连续两次渲染像素完全一致；结果按页面缓存。"
+            ),
+        },
+        {
+            "function": "教师追加 图形真实感串联",
+            "image": "tauri/8-overview.png",
+            "caption": "图2-8 第8页图形真实感串联",
+            "note": "（同一花瓶：Model→Shading→Textures→Shadow）",
+            "explanation": (
+                "运行条件：第8页固定同一花瓶、同一相机、同一投影与光照。预期：四格分别"
+                "显示线框、Phong灰模、PBR青花瓷贴图和地面投影硬阴影，模型取景与姿态一致。"
+                "实际：四格均非空且阶段画面互异；线框按完整模型包围盒对齐，阴影由方向光"
+                "地面投影生成。验证：overview_renders_four_nonblank_panels、"
+                "overview_stages_are_visually_distinct与overview_render_is_deterministic"
+                "通过；八页golden逐字节比较通过。"
             ),
         },
     ]
@@ -822,7 +838,7 @@ def build_content(report: ReportBuilder) -> None:
         "发回Vue；save_png由Rust按路径重新渲染并写出PNG。帧头固定16字节，依次为魔数"
         "GLF2、u16宽、u16高、u8格式、u8页号、u16保留和u32 frame_id，之后跟RGBA8原始"
         "像素；前端用递增的nextFrameId生成请求帧号，并通过isStaleFrame判断并丢弃过期帧。"
-        "键盘映射把1—7映射为切页、P循环投影、"
+        "键盘映射把1—8映射为切页、P循环投影、"
         "Shift+1/2切换光追阴影/反射、Shift+5/6/7切换三轴镜像，输入框聚焦时暂停全局快捷键。",
     )
     code9 = _join_snippets(
@@ -854,10 +870,34 @@ def build_content(report: ReportBuilder) -> None:
     )
     report.lead_body(
         "正确性与性能。",
-        "前端7项Vitest测试覆盖页面命令映射、保存PNG调用、旧帧丢弃、数字键切页、方向键"
-        "变换、Shift镜像/裁剪快捷键和输入框焦点保护；Rust69项测试覆盖全部算法模块。"
+        "前端8项Vitest测试覆盖页面命令映射、保存PNG调用、旧帧丢弃、数字键1—8切页、方向键"
+        "变换、Shift镜像/裁剪快捷键和输入框焦点保护；Rust73项测试覆盖全部算法模块。"
         "Rust渲染放在spawn_blocking线程，避免阻塞Tauri事件循环；截图由WebView2 CDP捕获，"
         "不依赖高DPI下会裁切的PrintWindow。",
+    )
+
+    report.heading("3.8 图形真实感串联（教师追加）", 2)
+    report.body(
+        "第8页使用同一花瓶模型的四阶段并列展示图形真实感，模型为Poly Haven的"
+        "Antique Ceramic Vase 01[24]，经Blender 5.3导出为三角化OBJ与PBR贴图。"
+        "四格共享同一相机、投影、模型姿态和方向光，仅按渲染阶段增加效果。"
+    )
+    report.lead_body(
+        "实现流程。",
+        "Scene::overview在1005×726视口内划分2×2面板，统一使用固定look_at视角和"
+        "透视投影。第1格用由同一模型导出的206三角面稀疏线框笼，将顶点经模型、"
+        "观察、投影矩阵变换并做近平面保护后逐边投影，经Liang–Barsky裁到面板内绘制"
+        "（接入模型读取、变换、投影、裁剪和直线图元）；第2格调用pipeline::draw_mesh，"
+        "以中性灰材质、Phong着色、背面剔除和Z缓冲绘制实体；第3格在同一光照下切换"
+        "Texture::VasePbr，采样基色、法线、AO、粗糙度和金属度贴图；第4格再添加地面"
+        "平面，按Light::default的方向将同一网格投影到地面平面，经同一投影矩阵光栅化"
+        "为硬阴影后绘制模型。Vue在Viewport.vue叠加四个阶段标签，OverviewPanel.vue"
+        "列出四阶段与知识链对应，不改变Rust唯一状态源和Canvas putImageData显示边界。"
+    )
+    report.body(
+        "原始花瓶约9.4K三角面，仅作离线资产预处理；线框笼减面后按完整模型包围盒"
+        "中心与最大距离归一化，保证四格轮廓对齐。测试覆盖四格非空、画面互异、重复"
+        "渲染一致及五张PBR贴图解码，并通过八页golden与真实界面截图检查。"
     )
 
     # =========================== 四、程序设计所遇问题及解决 ===========================
@@ -999,7 +1039,7 @@ def build_content(report: ReportBuilder) -> None:
         [
             "计划功能完成度",
             "完成14项/计划14项",
-            "与表1-1功能清单一致；七个页面均可切换并显示Rust渲染帧；第2、3、4、7页可调整参数，第1、5、6页为固定展示。",
+            "与表1-1功能清单一致；八个页面均可切换并显示Rust渲染帧；第2、3、4、7页可调整参数，第1、5、6、8页为固定展示。",
         ],
         [
             "未完成或已知缺陷",
@@ -1020,7 +1060,8 @@ def build_content(report: ReportBuilder) -> None:
     report.body_with_link(
         "下表按Git提交历史列出关键版本和事件。前期旧黑洞渲染器尝试只作为选题探索记录，"
         "没有并入最终图形学程序；图形学主线从v0.1.0开始形成完整七页和PBR模型，"
-        "随后完成边界修复、Tauri + Vue迁移和v0.2.0 CI发布。完整提交记录见GitHub提交历史（",
+        "随后完成边界修复、Tauri + Vue迁移和v0.2.0 CI发布，并按教师追加要求新增第8页"
+        "图形真实感串联。完整提交记录见GitHub提交历史（",
         "https://github.com/LHY0125/graphics-lab/commits/main/",
         "Commits · LHY0125/graphics-lab",
         "）。",
@@ -1061,6 +1102,20 @@ def build_content(report: ReportBuilder) -> None:
             "自动测试与构建，发布NSIS安装包和release可执行文件",
             "tag v0.2.0、.github/workflows、5.1",
         ],
+        [
+            "5c049e2",
+            "2026-12-23",
+            "补充核心算法实现思路注释",
+            "加强几何、光栅化、光照、纹理与光追源码的可读性说明",
+            "源码注释、README",
+        ],
+        [
+            "16d4018 / feat/page8-realism",
+            "2026-12-23",
+            "引入Poly Haven CC0花瓶资产，新增第8页图形真实感串联：线框、Phong、PBR纹理与地面投影阴影四阶段",
+            "将原有图元、变换、投影、消隐、光照、纹理与阴影知识点串联到同一模型展示页",
+            "图2-8、8-overview.png、golden/overview.png",
+        ],
     ]
     report.add_table(
         "表5-3 开发日志与版本演进",
@@ -1085,7 +1140,7 @@ def build_content(report: ReportBuilder) -> None:
         "帧头和frame_id过滤保证前后端边界清晰。当前不足在于CPU渲染性能有限、几何格式和"
         "光追效果仍为课程范围内的简化实现，后续可加入BVH、抗锯齿、MTL多材质、软阴影和"
         "折射等扩展。证据位置见表1-1、表1-2、表4-1、表5-1—表5-3、图1-1、图1-2、"
-        "图2-1—图2-7及第3章关键代码。"
+        "图2-1—图2-8及第3章关键代码。"
     )
 
     # =========================== 六、个人独立完成情况 ===========================
@@ -1140,8 +1195,8 @@ def build_content(report: ReportBuilder) -> None:
                 "oh my pi 智能体（omp 19.8.2）\n模型：DeepSeek-V4.1 flash",
                 "程序代码开发与重构、测试与构建脚本编写及问题排查辅助",
                 "采纳代码实现修改、测试用例与构建脚本修订；所有代码改动经人工审核后提交",
-                "对照源码、任务书与构建输出复核AI建议；运行cargo test（69项）、"
-                "前端7项Vitest、七页golden回归与构建检查，并修正不合格改动",
+                "对照源码、任务书与构建输出复核AI建议；运行cargo test（73项）、"
+                "前端8项Vitest、八页golden回归与构建检查，并修正不合格改动",
             ],
         ]
     else:
@@ -1161,7 +1216,8 @@ def build_content(report: ReportBuilder) -> None:
     report.body(
         "以下列出课程资料、论文、书籍、第三方开源资源、本项目自建资源及本人仓库。程序"
         "运行与构建所用的第三方依赖通过Cargo或pnpm安装，未将第三方源码复制进仓库，也未"
-        "修改其源码；模型与贴图为本项目自建资源。"
+        "修改其源码；原有第4页科技箱体模型与贴图为本项目自建资源，第8页花瓶采用"
+        "Poly Haven的Antique Ceramic Vase 01开源CC0资产，来源与修改见[24]。"
     )
     references = [
         "《计算机图形学》课程考查任务书. 河南理工大学计算机学院, 2026—2027学年第一学期.",
@@ -1184,9 +1240,10 @@ def build_content(report: ReportBuilder) -> None:
         "TypeScript. TypeScript Documentation[EB/OL]. https://www.typescriptlang.org/，访问日期2026-12-19. 许可证：Apache-2.0；版本5.9.3，配合vue-tsc 3.4.1（MIT）进行类型检查；使用文件：src/ui/tsconfig.json；未复制或修改源码。",
         "Vitest. Vitest Documentation[EB/OL]. https://vitest.dev/，访问日期2026-12-19. 许可证：MIT；版本5.1.2；使用文件：src/ui/src/stores/scene.test.ts；jsdom 31.3.0（MIT）提供测试DOM环境；未复制或修改源码。",
         "pnpm. Fast, disk space efficient package manager[EB/OL]. https://pnpm.io/，访问日期2026-12-19. 许可证：MIT；用于安装前端依赖和管理pnpm-lock.yaml；未复制或修改源码。",
-        "Blender Foundation. Blender Documentation[EB/OL]. https://docs.blender.org/，访问日期2026-12-19. Blender 5.3（GPL-3.0-or-later）仅作为离线建模与贴图烘焙工具，调用本人编写的assets/blender/make_model.py生成资源；程序运行时不链接Blender源码，未复制或修改Blender源码。",
-        "自制模型与贴图资源：assets/blender_model.obj及assets/blender_model_*.png由assets/blender/make_model.py在Blender 5.3中生成；未从网络下载第三方模型或纹理，不涉及第三方模型/纹理许可。",
+        "Blender Foundation. Blender Documentation[EB/OL]. https://docs.blender.org/，访问日期2026-12-19. Blender 5.3（GPL-3.0-or-later）仅作为离线建模与贴图烘焙工具，调用本人编写的assets/blender/make_model.py与prepare_vase.py生成/处理资源；程序运行时不链接Blender源码，未复制或修改Blender源码。",
+        "原有第4页自制模型与贴图资源：assets/blender_model.obj及assets/blender_model_*.png由assets/blender/make_model.py在Blender 5.3中生成；未从网络下载第三方模型或纹理，不涉及第三方模型/纹理许可。",
         "刘航宇. 小型图形绘制程序（Graphics Lab）源代码仓库[EB/OL]. https://github.com/LHY0125/graphics-lab，访问日期2026-12-19. 本项目自行编写并提交的课程源码、测试与CI配置；未复制第三方源码，未声明对外复用许可证。",
+        "James Ray Cock. Antique Ceramic Vase 01[EB/OL]. https://polyhaven.com/a/antique_ceramic_vase_01，访问日期2026-12-23. 许可证：CC0 1.0；使用文件：assets/antique_vase.obj、assets/antique_vase_*.png、assets/blender/prepare_vase.py；修改：仅保留花瓶主体、三角化、减面导出线框笼、贴图重命名；未复制或修改源代码。",
     ]
     for index, reference in enumerate(references, start=1):
         report.reference(index, reference)
