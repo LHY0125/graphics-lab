@@ -151,7 +151,15 @@ def _replace_paragraph_text(paragraph, text: str) -> None:
         _set_cover_run_font(run, 11)
 
 
+def _clear_cover_cell_shading(cell) -> None:
+    """清除模板中用于标记填写区域的浅黄色底纹，提交版使用白底。"""
+    tc_pr = cell._tc.get_or_add_tcPr()
+    for shading in tc_pr.findall(qn("w:shd")):
+        tc_pr.remove(shading)
+
+
 def _fill_cover_cell(cell, lines: list[str] | str) -> None:
+    _clear_cover_cell_shading(cell)
     values = [lines] if isinstance(lines, str) else list(lines)
     paragraphs = list(cell.paragraphs)
     while len(paragraphs) < len(values):
